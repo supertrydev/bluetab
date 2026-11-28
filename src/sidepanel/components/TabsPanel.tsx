@@ -471,7 +471,7 @@ export function TabsPanel() {
         await updateGroup(groupId, { color });
     };
 
-    const handleOrganize = async () => {
+    const handleApplyFlow = async () => {
         try {
             const enabledRules = await FlowStorageService.getEnabledRules();
             if (enabledRules.length === 0) return;
@@ -526,7 +526,7 @@ export function TabsPanel() {
             }
             if (skippedSingleTabGroup) toast.info(t('sidepanel.tabsPanel.operaGroupMinimum'));
         } catch (err) {
-            console.error('[BlueTab] Organize failed:', err);
+            console.error('[BlueTab] Applying Flow rules failed:', err);
         }
     };
 
@@ -717,7 +717,7 @@ export function TabsPanel() {
                 onToggleSelectionMode={handleToggleSelectionMode}
                 onClearSelection={() => setSelectedTabIds(new Set())}
                 onNewGroup={handleNewGroup}
-                onOrganize={handleOrganize}
+                onApplyFlow={handleApplyFlow}
                 onSaveToBlueTab={(tabs) => handleSaveToBlueTab(tabs, translate('contextMenu.generatedGroups.selected', { date: formatDate(Date.now()) }))}
                 onMoveToGroup={async (tabIds, groupId) => {
                     await chrome.tabs.group({ tabIds, groupId });

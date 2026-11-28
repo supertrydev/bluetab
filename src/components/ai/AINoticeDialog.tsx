@@ -33,7 +33,7 @@ import { hasSeenAINotice, markAINoticeSeen } from '@/services/ai-notice';
 
 const PRIVACY_POLICY_URL = 'https://supertry.net/privacy';
 
-const ITEM_KEYS = ['chat', 'naming', 'summary', 'history'] as const;
+const ITEM_KEYS = ['chat', 'openTabs', 'naming', 'summary', 'history'] as const;
 
 interface AINoticeDialogProps {
   open: boolean;
@@ -45,7 +45,7 @@ export function AINoticeDialog({ open, onClose }: AINoticeDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden" data-testid="ai-notice-dialog">
+      <DialogContent className="sm:max-w-lg p-0 gap-0" data-testid="ai-notice-dialog">
         <DialogHeader className="px-5 pt-5 pb-4 border-b border-border pe-12">
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-primary" />

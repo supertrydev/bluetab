@@ -102,6 +102,7 @@ describe('Brazilian Portuguese copy quality', () => {
     'settingsTabs.brainDump',
     'settingsTabs.mcp',
     'settingsTabs.pomodoro',
+    'sidepanel.actionBar.flow', // Flow is the feature name.
     'sidepanel.aiPanel.chat',
     'sidepanel.aiPanel.messages_one',
     'sidepanel.aiPanel.messages_other',

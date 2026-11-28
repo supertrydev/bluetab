@@ -78,6 +78,7 @@ describe('Arabic copy quality', () => {
     'settingsTabs.brainDump',
     'settingsTabs.mcp',
     'settingsTabs.pomodoro',
+    'sidepanel.actionBar.flow',
     'sidepanel.brainDump',
     'sidepanel.teams',
     'sidepanel.teamsPreSession.codePlaceholder',

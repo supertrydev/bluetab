@@ -100,6 +100,7 @@ describe('Spanish copy quality', () => {
     'settingsTabs.general',
     'settingsTabs.mcp',
     'settingsTabs.pomodoro',
+    'sidepanel.actionBar.flow', // Flow is the feature name.
     'sidepanel.aiPanel.chat',
     'sidepanel.brainDump',
     'sidepanel.tabsPanel.loadError',

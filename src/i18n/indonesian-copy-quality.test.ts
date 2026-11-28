@@ -112,6 +112,8 @@ describe('Indonesian copy quality', () => {
     'settingsTabs.brainDump',
     'settingsTabs.mcp',
     'settingsTabs.pomodoro',
+    'sidepanel.actionBar.flow', // Flow is the feature name.
+    'sidepanel.actionBar.organizedTabs_one', // Both languages use the term tab.
     'sidepanel.aiPanel.chat',
     'sidepanel.brainDump',
     'sidepanel.teams',

@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react';
-import { Plus, Zap, Check, CircleStar, SquareMousePointer, LayersPlus, FileSliders } from 'lucide-react';
+import { useEffect, useState, useRef } from 'react';
+import { Plus, Zap, Check, CircleStar, SquareMousePointer, LayersPlus, FileSliders, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
 import {
@@ -16,6 +16,12 @@ import { getAuthState } from '../../utils/auth-state';
 import { cn } from '@/lib/utils';
 import { minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { useTranslation } from 'react-i18next';
+import { useAINotice } from '@/components/ai/AINoticeDialog';
+import { toast } from '@/components/Toast';
+import { formatDateTime } from '@/i18n/format';
+import { isolateBidi } from '@/i18n/bidi';
+
+const actionButtonClass = 'flex-1 min-w-0 min-h-8 h-auto px-2 py-1 text-xs gap-1 whitespace-normal [overflow-wrap:anywhere] max-[340px]:flex-col max-[340px]:gap-0.5 max-[340px]:px-1';
 
 interface ActionBarProps {
     selectedTabs: BrowserTab[];
@@ -24,7 +30,7 @@ interface ActionBarProps {
     onToggleSelectionMode: () => void;
     onClearSelection: () => void;
     onNewGroup: () => void;
-    onOrganize: () => void;
+    onApplyFlow: () => void;
     onSaveToBlueTab: (tabs: BrowserTab[]) => void;
     onMoveToGroup: (tabIds: number[], groupId: number) => void;
 }
@@ -36,33 +42,114 @@ export function ActionBar({
     onToggleSelectionMode,
     onClearSelection,
     onNewGroup,
-    onOrganize,
+    onApplyFlow,
     onSaveToBlueTab,
     onMoveToGroup
 }: ActionBarProps) {
     const { t } = useTranslation();
-    const [showProModal, setShowProModal] = useState(false);
-    const [noRulesMessage, setNoRulesMessage] = useState(false);
-    const noRulesTimeout = useRef<ReturnType<typeof setTimeout>>();
+    const [proFeature, setProFeature] = useState<'flow' | 'organize' | null>(null);
+    const [organizing, setOrganizing] = useState(false);
+    const organizeInProgress = useRef(false);
+    const [inlineMessage, setInlineMessage] = useState<'noFlowRules' | 'organizeTooFew' | null>(null);
+    const messageTimeout = useRef<ReturnType<typeof setTimeout>>();
+    const { showNoticeOnce, noticeDialog } = useAINotice();
+
+    useEffect(() => () => clearTimeout(messageTimeout.current), []);
+
+    const showInlineMessage = (message: typeof inlineMessage) => {
+        clearTimeout(messageTimeout.current);
+        setInlineMessage(message);
+        if (message) messageTimeout.current = setTimeout(() => setInlineMessage(null), 3000);
+    };
+
+    const handleFlowClick = async () => {
+        const authState = await getAuthState();
+        if (!authState.isPro) {
+            setProFeature('flow');
+            return;
+        }
+
+        const settings = await FlowStorageService.getFlowSettings();
+        if (!settings.enabled || !settings.rules.some(rule => rule.enabled)) {
+            showInlineMessage('noFlowRules');
+            return;
+        }
+
+        showInlineMessage(null);
+        onApplyFlow();
+    };
+
+    const openOrganizeSignIn = () => {
+        toast.info(t('sidepanel.actionBar.organizeSignIn'), {
+            action: {
+                label: t('auth.account.signIn'),
+                onClick: () => { void chrome.tabs.create({ url: chrome.runtime.getURL('src/account/index.html') }); },
+            },
+        });
+    };
 
     const handleOrganizeClick = async () => {
-        const authState = await getAuthState();
-        const settings = await FlowStorageService.getFlowSettings();
-        const hasRules = settings.enabled && settings.rules.some(r => r.enabled);
+        if (organizeInProgress.current) return;
+        organizeInProgress.current = true;
+        setOrganizing(true);
+        showInlineMessage(null);
+        let organizer: typeof import('../organize-open-tabs') | undefined;
 
-        if (!authState.isPro) {
-            setShowProModal(true);
-            return;
+        try {
+            const auth = await getAuthState();
+            if (!auth.isLoggedIn) {
+                openOrganizeSignIn();
+                return;
+            }
+            if (!auth.isPro) {
+                setProFeature('organize');
+                return;
+            }
+
+            organizer = await import('../organize-open-tabs');
+            const result = await organizer.organizeOpenTabs(showNoticeOnce);
+            if (result.status === 'too_few_tabs') {
+                showInlineMessage('organizeTooFew');
+                return;
+            }
+            if (result.skippedSmallGroups) toast.info(t('sidepanel.tabsPanel.operaGroupMinimum'));
+            if (result.tabCount > 0) {
+                toast.success(t('sidepanel.actionBar.organizeSuccess', {
+                    tabs: t('sidepanel.actionBar.organizedTabs', { count: result.tabCount }),
+                    groups: t('sidepanel.actionBar.organizedGroups', { count: result.groupCount }),
+                }));
+            } else if (!result.skippedSmallGroups) {
+                toast.info(t('sidepanel.actionBar.organizeNoChanges'));
+            }
+        } catch (error) {
+            if (organizer && error instanceof organizer.AIGroupOrganizerError) {
+                switch (error.code) {
+                    case 'auth_required':
+                        openOrganizeSignIn();
+                        return;
+                    case 'not_pro':
+                        setProFeature('organize');
+                        return;
+                    case 'allowance_exhausted':
+                        toast.error(error.retryAt === undefined
+                            ? t('sidepanel.actionBar.organizeAllowance')
+                            : t('sidepanel.actionBar.organizeAllowanceRetry', {
+                                time: isolateBidi(formatDateTime(error.retryAt)),
+                            }));
+                        return;
+                    case 'rate_limited':
+                        toast.error(t('sidepanel.actionBar.organizeRateLimited'));
+                        return;
+                    case 'network_error':
+                        toast.error(t('sidepanel.actionBar.organizeNetwork'));
+                        return;
+                }
+            }
+            toast.error(t('sidepanel.actionBar.organizeFailed'));
+        } finally {
+            organizeInProgress.current = false;
+            setOrganizing(false);
         }
-
-        if (!hasRules) {
-            setNoRulesMessage(true);
-            if (noRulesTimeout.current) clearTimeout(noRulesTimeout.current);
-            noRulesTimeout.current = setTimeout(() => setNoRulesMessage(false), 3000);
-            return;
-        }
-
-        onOrganize();
     };
 
     const hasSelection = selectedTabs.length > 0;
@@ -74,7 +161,7 @@ export function ActionBar({
 
     return (
         <TooltipProvider delayDuration={300}>
-            <div className="flex gap-2 px-2 py-2">
+            <div className="flex gap-1.5 px-2 py-2">
                 {isSelectionMode ? (
                     <>
                         {/* Selection info */}
@@ -197,10 +284,10 @@ export function ActionBar({
                                 <Button
                                     onClick={onToggleSelectionMode}
                                     size="sm"
-                                    className="flex-1 h-8 text-xs gap-1.5"
+                                    className={actionButtonClass}
                                 >
                                     <SquareMousePointer className="w-3.5 h-3.5" />
-                                    {t('sidepanel.actionBar.select')}
+                                    <span>{t('sidepanel.actionBar.select')}</span>
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
@@ -210,36 +297,55 @@ export function ActionBar({
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button
-                                    onClick={handleOrganizeClick}
+                                    onClick={handleFlowClick}
                                     size="sm"
                                     variant="secondary"
-                                    className={cn(
-                                        "flex-1 h-8 text-xs gap-1.5 transition-all duration-300",
-                                        noRulesMessage && "text-warning border-warning/30"
-                                    )}
+                                    className={cn(actionButtonClass, inlineMessage === 'noFlowRules' && 'text-warning border-warning/30')}
                                 >
-                                    <Zap className="w-3 h-3" />
-                                    <span className={cn(
-                                        "transition-all duration-300",
-                                        noRulesMessage && "animate-pulse"
-                                    )}>
-                                        {noRulesMessage
-                                            ? t('sidepanel.actionBar.noFlowRules')
-                                            : t('sidepanel.actionBar.organize')}
-                                    </span>
+                                    <Zap aria-hidden="true" />
+                                    <span>{t('sidepanel.actionBar.flow')}</span>
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                {t('sidepanel.actionBar.autoOrganize')}
+                                {t('sidepanel.actionBar.applyFlow')}
+                            </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    onClick={handleOrganizeClick}
+                                    size="sm"
+                                    variant="secondary"
+                                    className={cn(actionButtonClass, inlineMessage === 'organizeTooFew' && 'text-warning border-warning/30')}
+                                    disabled={organizing}
+                                    aria-busy={organizing}
+                                >
+                                    {organizing ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Sparkles aria-hidden="true" />}
+                                    <span>{t('sidepanel.actionBar.organize')}</span>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                {t('sidepanel.actionBar.organizeTooltip')}
                             </TooltipContent>
                         </Tooltip>
                     </>
                 )}
             </div>
 
+            <div role="status" className={!isSelectionMode && inlineMessage
+                ? 'px-2 pb-2 text-xs text-warning'
+                : 'sr-only'}
+            >
+                {inlineMessage && t(`sidepanel.actionBar.${inlineMessage}`)}
+            </div>
+            <div className="sr-only" role="status">
+                {organizing && t('sidepanel.actionBar.organizing')}
+            </div>
+            {noticeDialog}
+
             {/* Pro Upgrade Modal */}
-            {showProModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowProModal(false)}>
+            {proFeature && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setProFeature(null)}>
                     <div
                         className="bg-bg-1 border border-border rounded-2xl shadow-xl max-w-sm mx-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
                         onClick={e => e.stopPropagation()}
@@ -252,7 +358,7 @@ export function ActionBar({
                                 {t('sidepanel.actionBar.proFeature')}
                             </h3>
                             <p className="text-sm text-text-muted mb-1">
-                                {t('sidepanel.actionBar.proDescription1')}
+                                {t(proFeature === 'flow' ? 'sidepanel.actionBar.proDescription1' : 'sidepanel.actionBar.organizeProDescription')}
                             </p>
                             <p className="text-sm text-text-muted">
                                 {t('sidepanel.actionBar.proDescription2')}
@@ -260,23 +366,25 @@ export function ActionBar({
                         </div>
                         <div className="flex border-t border-border">
                             <button
-                                onClick={() => setShowProModal(false)}
+                                onClick={() => setProFeature(null)}
                                 className="flex-1 py-3 text-sm text-text-muted hover:bg-accent transition-colors"
                             >
                                 {t('common.cancel')}
                             </button>
+                            {proFeature === 'flow' && (
+                                <button
+                                    onClick={() => {
+                                        setProFeature(null);
+                                        chrome.tabs.create({ url: chrome.runtime.getURL('src/flow/index.html') });
+                                    }}
+                                    className="flex-1 py-3 text-sm font-medium text-text hover:bg-accent transition-colors border-s border-border"
+                                >
+                                    {t('components.actionBar.viewFlow')}
+                                </button>
+                            )}
                             <button
                                 onClick={() => {
-                                    setShowProModal(false);
-                                    chrome.tabs.create({ url: chrome.runtime.getURL('src/flow/index.html') });
-                                }}
-                                className="flex-1 py-3 text-sm font-medium text-text hover:bg-accent transition-colors border-s border-border"
-                            >
-                                {t('components.actionBar.viewFlow')}
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setShowProModal(false);
+                                    setProFeature(null);
                                     chrome.tabs.create({ url: 'https://supertry.net/dashboard?upgrade=bluetab-pro' });
                                 }}
                                 className="flex-1 py-3 text-sm font-medium text-primary hover:bg-primary/5 transition-colors border-s border-border"

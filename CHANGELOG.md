@@ -17,6 +17,13 @@ and Firefox Add-ons.
   copy button on each saved tab. The free AI view is one message and one button.
 - Share menus show the real logos of the places you can share to.
 
+### Side panel
+
+- Flow applies your rules to ungrouped tabs. The new Pro Organize action uses
+  Bluetab AI to group unpinned, ungrouped web tabs in the current window.
+- Open-tab Organize sends tab titles, addresses without query strings or
+  fragments, and existing browser group names from that window to Bluetab AI.
+
 ### Feeds, rebuilt
 
 - Feeds live in folders instead of free-text categories. Existing categories

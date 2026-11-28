@@ -79,12 +79,14 @@ export class AIGroupOrganizerError extends Error {
   constructor(
     public readonly code:
       | 'auth_required'
+      | 'not_pro'
       | 'allowance_exhausted'
       | 'rate_limited'
       | 'network_error'
       | 'backend_error'
       | 'empty_result',
     message: string,
+    public readonly retryAt?: number,
   ) {
     super(message)
     this.name = 'AIGroupOrganizerError'
@@ -361,16 +363,32 @@ export async function runAtomicGroupOrganize(
   return result
 }
 
+interface OrganizeApiErrorPayload {
+  error?: string
+  message?: string
+  resetAt?: string | null
+  allowance?: { periodEnd?: string | null }
+  retryAfter?: number
+}
+
 function mapOrganizeApiError(
   response: Response,
-  payload: { error?: string; message?: string; retryAfter?: number } | null,
+  payload: OrganizeApiErrorPayload | null,
 ): AIGroupOrganizerError {
   if (response.status === 401) {
     return new AIGroupOrganizerError('auth_required', 'Sign in again to organize your groups.')
   }
 
+  if (response.status === 403 && payload?.error === 'not_pro') {
+    return new AIGroupOrganizerError('not_pro', 'Organize requires Bluetab Pro.')
+  }
+
   if (response.status === 429 && payload?.error === 'token_cap_exceeded') {
-    return new AIGroupOrganizerError('allowance_exhausted', 'Your AI allowance is used up for this billing period.')
+    const resetAt = Date.parse(payload.resetAt ?? payload.allowance?.periodEnd ?? '')
+    const retryAt = Number.isFinite(resetAt) ? resetAt
+      : typeof payload.retryAfter === 'number' ? Date.now() + payload.retryAfter * 1000
+        : undefined
+    return new AIGroupOrganizerError('allowance_exhausted', 'Your AI allowance is used up for this billing period.', retryAt)
   }
 
   if (response.status === 429) {
@@ -381,6 +399,65 @@ function mapOrganizeApiError(
     'backend_error',
     payload?.message?.trim() || payload?.error?.trim() || `Organize request failed (${response.status}).`,
   )
+}
+
+interface OrganizeApiRequest {
+  tabs: Array<{ id: number; title: string; url: string; sourceGroupName?: string }>
+  seedCategories?: string[]
+  projectId?: string | null
+  batchIndex?: number
+  totalBatches?: number
+}
+
+export async function requireOrganizeToken(): Promise<string> {
+  const token = await getAccessToken()
+  if (!token) {
+    throw new AIGroupOrganizerError('auth_required', 'Sign in again to organize your groups.')
+  }
+  return token
+}
+
+export async function requestOrganizeCategories(
+  request: OrganizeApiRequest,
+  token: string,
+): Promise<OrganizeBatchResponse> {
+  let response: Response
+
+  try {
+    response = await fetch(`${config.supertry.apiUrl}${config.ai.organizeEndpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        ...request,
+        tabs: request.tabs.map(({ id, title, url, sourceGroupName }) => ({
+          id, title: title.slice(0, 160), url, sourceGroupName: sourceGroupName?.slice(0, 120),
+        })),
+      }),
+      signal: AbortSignal.timeout(MAX_ORGANIZE_TIMEOUT_MS),
+    })
+  } catch (error) {
+    throw new AIGroupOrganizerError(
+      'network_error',
+      `Organize request failed: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+
+  await AIAllowanceService.syncFromAIResponse(response)
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as OrganizeApiErrorPayload | null
+    throw mapOrganizeApiError(response, payload)
+  }
+
+  const data = await response.json().catch(() => null) as OrganizeBatchResponse | null
+  if (!data || !Array.isArray(data.categories) || data.categories.length === 0) {
+    throw new AIGroupOrganizerError('empty_result', 'Organize returned no categories.')
+  }
+
+  return data
 }
 
 export class AIGroupOrganizerService {
@@ -397,65 +474,13 @@ export class AIGroupOrganizerService {
     now?: number
     onProgress?: (progress: OrganizeProgress) => void
   } = {}): Promise<OrganizeSnapshotResult> {
-    const token = await getAccessToken()
-    if (!token) {
-      throw new AIGroupOrganizerError('auth_required', 'Sign in again to organize your groups.')
-    }
+    const token = await requireOrganizeToken()
 
-    const result = await runAtomicGroupOrganize({
+    return runAtomicGroupOrganize({
       now: options.now,
       onProgress: options.onProgress,
-      organizeBatch: async ({ tabs, seedCategories, projectId, batchIndex, totalBatches }) => {
-        let response: Response
-
-        try {
-          response = await fetch(`${config.supertry.apiUrl}${config.ai.organizeEndpoint}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              projectId,
-              batchIndex,
-              totalBatches,
-              seedCategories,
-              tabs: tabs.map((tab) => ({
-                id: tab.id,
-                title: tab.title.slice(0, 160),
-                url: tab.url,
-                sourceGroupName: tab.sourceGroupName.slice(0, 120),
-              })),
-            }),
-            signal: AbortSignal.timeout(MAX_ORGANIZE_TIMEOUT_MS),
-          })
-        } catch (error) {
-          throw new AIGroupOrganizerError(
-            'network_error',
-            `Organize request failed: ${error instanceof Error ? error.message : String(error)}`,
-          )
-        }
-
-        await AIAllowanceService.syncFromAIResponse(response)
-
-        if (!response.ok) {
-          const payload = await response.clone().json().catch(() => null) as {
-            error?: string
-            message?: string
-            retryAfter?: number
-          } | null
-          throw mapOrganizeApiError(response, payload)
-        }
-
-        const data = await response.json().catch(() => null) as OrganizeBatchResponse | null
-        if (!data || !Array.isArray(data.categories) || data.categories.length === 0) {
-          throw new AIGroupOrganizerError('empty_result', 'Organize returned no categories.')
-        }
-
-        return data
-      },
+      organizeBatch: ({ tabs, seedCategories, projectId, batchIndex, totalBatches }) =>
+        requestOrganizeCategories({ tabs, seedCategories, projectId, batchIndex, totalBatches }, token),
     })
-
-    return result
   }
 }

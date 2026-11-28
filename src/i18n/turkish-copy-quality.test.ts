@@ -35,6 +35,9 @@ const turkish = flattenResource(loadResource('tr.json'))
 const MIGRATED_HARDCODED_COPY = Object.fromEntries(
     Object.keys(english)
         .filter((key) => key.startsWith('components.')
+            || key.startsWith('sidepanel.actionBar.')
+            || key === 'aiNotice.items.chat'
+            || key === 'aiNotice.items.openTabs'
             || key === 'sidepanel.teamsSession.noGroupsSharedYet'
             || key.startsWith('sidepanel.teamsPreSession.') && [
                 'signInToHost',
@@ -97,6 +100,7 @@ const INTENTIONAL_IDENTICAL_COPY = new Set([
     'flow.ruleCard.not',
     'flow.page.title',
     'managerWelcome.tabs.bluetab', // Product name stays unchanged in every locale.
+    'sidepanel.actionBar.flow',
     'sidepanel.brainDump',
     'sidepanel.teams',
     'sidepanel.hardFocus.label',
@@ -107,7 +111,7 @@ const INTENTIONAL_IDENTICAL_COPY = new Set([
 ])
 
 describe('Turkish product copy quality', () => {
-    it('keeps every migrated English literal unchanged and records its Turkish counterpart', () => {
+    it('records reviewed English and Turkish copy', () => {
         expect(MIGRATED_HARDCODED_COPY).toMatchSnapshot()
     })
 

@@ -24,7 +24,7 @@ import { Storage } from '../utils/storage';
 export const AI_NOTICE_STORAGE_KEY = 'ai_data_notice_seen';
 
 /** Bump when the notice text changes enough that users should see it again. */
-export const AI_NOTICE_VERSION = 1;
+export const AI_NOTICE_VERSION = 2;
 
 interface AINoticeRecord {
   version: number;
