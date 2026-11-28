@@ -1,3 +1,4 @@
+import { StatsService } from '@/services/stats-service';
 import { useCallback } from 'react';
 import { useTabSelectionContext } from '../contexts/TabSelectionContext';
 import type { TabGroup, TabItem } from '../types/models';
@@ -192,6 +193,7 @@ export function useTabSelectionActions({ groups, setGroups }: UseTabSelectionAct
         new Set([...sourceGroupIds, newGroupId]),
       );
       await Storage.set('groups', nextGroups);
+      await StatsService.recordGroupSaved();
       setGroups(nextGroups);
 
       ToastManager.getInstance().success(

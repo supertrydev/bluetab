@@ -1,3 +1,4 @@
+import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import { GroupMemoryNotice } from '@/components/GroupMemoryNotice';
@@ -233,14 +234,14 @@ function App() {
             if (shouldCreateNewWindow) {
                 // Create new window with first tab
                 if (group.tabs.length > 0) {
-                    const newWindow = await chrome.windows.create({
+                    const newWindow = await createUncountedWindow({
                         url: group.tabs[0].url,
                         focused: !showNotice
                     });
 
                     // Add remaining tabs to the new window
                     for (let i = 1; i < group.tabs.length; i++) {
-                        await chrome.tabs.create({
+                        await createUncountedTab({
                             url: group.tabs[i].url,
                             active: !showNotice,
                             windowId: newWindow.id
@@ -250,7 +251,7 @@ function App() {
             } else {
                 // Add tabs to current window
                 for (const tab of group.tabs) {
-                    await chrome.tabs.create({ url: tab.url, active: !showNotice });
+                    await createUncountedTab({ url: tab.url, active: !showNotice });
                 }
             }
 

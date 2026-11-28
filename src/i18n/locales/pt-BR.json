@@ -405,8 +405,11 @@
     "stats": {
       "title": "Estatísticas",
       "trackingLabel": "Acompanhamento de uso do navegador",
-      "trackingDescription": "Acompanhe aberturas e fechamentos de abas e visitas a domínios no painel de estatísticas",
-      "trackingAria": "Acompanhamento de uso do navegador"
+      "trackingDescription": "Registra neste dispositivo o tempo ativo de navegação, as abas abertas, os grupos salvos e a atividade de foco.",
+      "trackingAria": "Acompanhamento de uso do navegador",
+      "clear": "Apagar estatísticas",
+      "clearConfirm": "Apagar todas as estatísticas salvas neste dispositivo?",
+      "error": "Não foi possível atualizar as configurações de estatísticas. Tente novamente."
     },
     "backup": {
       "collapseFolder": "Recolher pasta",
@@ -1764,16 +1767,16 @@
     "pastWrapped": {
       "title": "Wrapped anteriores",
       "empty": "Ainda não há histórico do Wrapped. Volte entre 25 de nov. e 7 de jan.!",
-      "tabsSaved": "{{count}} abas salvas",
+      "tabsSaved": "{{count}} abas abertas",
       "replay": "Reproduzir novamente"
     },
     "wrappedShare": {
       "title": "Compartilhe seu ano",
       "copiedForPost": "Cartão do Wrapped copiado — cole na sua publicação!",
       "copiedForMessage": "Cartão do Wrapped copiado — cole na sua mensagem!",
-      "tabsSaved": "abas salvas",
+      "tabsSaved": "abas abertas",
       "groups": "grupos",
-      "topSites": "Sites mais acessados",
+      "topSites": "Sites com mais tempo ativo",
       "saveAsPng": "Salvar como PNG",
       "copyToClipboard": "Copiar para a área de transferência",
       "linkedinTitle": "Compartilhar no LinkedIn exige uma URL do Bluet — disponível em breve",
@@ -1860,26 +1863,13 @@
     },
     "stats": {
       "title": "Estatísticas",
-      "subtitle": "Informações sobre o uso de abas e sua produtividade",
+      "subtitle": "As estatísticas de navegação ficam neste dispositivo.",
       "loading": "Carregando estatísticas...",
-      "heroTitle": "Sua pegada digital.",
-      "heroDescription": "Visualize como você navega na web. O Bluetab ajuda a recuperar o foco analisando hábitos de abas e eficiência de armazenamento.",
       "trackingDisabledTitle": "O acompanhamento de estatísticas está desativado",
-      "trackingDisabledDescriptionPrefix": "Novos dados não estão sendo coletados. Ative o acompanhamento em",
       "settingsLink": "Configurações",
-      "trackingDisabledDescriptionSuffix": "para voltar a registrar.",
-      "tabsUnit": "abas",
       "noData": "--",
-      "organizedWorkspaces": "espaços de trabalho organizados",
-      "visits": "{{count}} visitas",
-      "focusMinutesShort": "{{count}}min",
       "focusHours": "{{hours}}h",
-      "focusHoursMinutes": "{{hours}}h {{minutes}}min",
-      "focusMinutesLong": "{{count}} minutos de foco",
-      "acrossGroups_one": "em {{count}} grupo",
-      "acrossGroups_other": "em {{count}} grupos",
-      "dailyTabActivity": "Atividade diária das abas",
-      "topSites": "Sites mais acessados",
+      "topSites": "Sites com mais tempo ativo",
       "noActivity": "Nenhuma atividade registrada neste período.",
       "noSiteData": "Nenhum dado de site neste período.",
       "periods": {
@@ -1889,40 +1879,47 @@
         "year": "Ano"
       },
       "trend": {
-        "yesterday": "ontem",
-        "lastWeek": "semana passada",
-        "lastMonth": "mês passado",
-        "lastYear": "ano passado",
-        "fromYesterday": "em relação a ontem"
+        "day": "ontem",
+        "week": "semana passada",
+        "month": "mês passado",
+        "year": "ano passado"
       },
       "cards": {
-        "totalTabsSaved": "Total de abas salvas",
-        "activeGroups": "Grupos ativos",
+        "activeTime": "Tempo ativo",
+        "mostTime": "Site com mais tempo",
         "focusTime": "Tempo de foco",
-        "topSite": "Site mais acessado",
-        "tabsOpenedToday": "Abas abertas hoje",
-        "tabActions": "Ações nas abas",
         "focusSessions": "Sessões de foco",
-        "groupsSaved": "Grupos salvos"
+        "tabsOpened": "Abas que você abriu",
+        "groupsSaved": "Grupos salvos",
+        "savedTabsNow": "Abas salvas agora",
+        "savedGroupsNow": "Grupos salvos agora"
       },
       "sessionCount": {
-        "pomodoro_one": "{{count}} Pomodoro",
-        "pomodoro_other": "{{count}} Pomodoros",
-        "flowtime_one": "{{count}} Flowtime",
-        "flowtime_other": "{{count}} Flowtimes"
+        "pomodoro_one": "{{numeric}} Pomodoro",
+        "pomodoro_other": "{{numeric}} Pomodoros",
+        "flowtime_one": "{{numeric}} Flowtime",
+        "flowtime_other": "{{numeric}} Flowtimes"
       },
-      "activityDescriptions": {
-        "day": "Atividade por hora hoje",
-        "week": "Níveis de atividade nesta semana",
-        "month": "Níveis de atividade neste mês",
-        "year": "Níveis de atividade neste ano"
+      "descriptions": {
+        "activeTime": "Tempo na página selecionada enquanto a janela do navegador está em foco e você está ativo ou a página reproduz áudio.",
+        "mostTime": "O site com mais tempo ativo e sua porcentagem do total.",
+        "focusTime": "Tempo de trabalho no Pomodoro, no Flowtime e no Foco Rigoroso. Períodos sobrepostos contam uma vez.",
+        "focusSessions": "Sessões de trabalho do Pomodoro e do Flowtime concluídas.",
+        "tabsOpened": "Abas que você abriu, inclusive em branco. Abas restauradas ficam de fora.",
+        "groupsSaved": "Novos grupos que você salvou no período selecionado.",
+        "savedTabsNow": "Abas que estão nos seus grupos salvos agora.",
+        "savedGroupsNow": "Grupos que estão salvos no Bluetab agora."
       },
-      "topSiteDescriptions": {
-        "day": "Sites mais acessados hoje",
-        "week": "Sites mais acessados nesta semana",
-        "month": "Sites mais acessados neste mês",
-        "year": "Sites mais acessados neste ano"
-      }
+      "chartTitle": "Tempo ativo por período",
+      "measuredFrom": "O tempo ativo é medido desde {{date}}.",
+      "periodLabel": "Período das estatísticas",
+      "timeSlot": "Intervalo de tempo",
+      "future": "Futuro",
+      "chartValue": "{{label}}, tempo ativo {{value}}",
+      "comparison": "{{change}} em relação a {{period}}",
+      "comparisonNoData": "Sem dados do período anterior",
+      "comparisonZero": "Nenhuma atividade no período de comparação ({{period}})",
+      "local": "Arquivos e servidores locais"
     },
     "readerPanel": {
       "saveToBluetab": "Salvar no Bluetab",
@@ -3118,14 +3115,15 @@
       "remindersSet": "lembretes definidos",
       "longestStreak_one": "Maior sequência: {{count}} dia",
       "longestStreak_other": "Maior sequência: {{count}} dias",
-      "thisYear": "Neste ano, você salvou",
+      "thisYear": "Seu ano em abas",
       "groupsCreated": "grupos criados",
       "comparisonLifetime": "São mais abas do que a maioria das pessoas abre durante a vida.",
       "comparisonImpressive": "Produtividade impressionante. Seu eu do futuro agradece.",
       "comparisonSteady": "Constante e consistente. É assim que se faz.",
       "comparisonQuality": "Qualidade acima da quantidade. Cada salvamento contou.",
-      "topSites": "Seus sites mais acessados",
-      "topSitesSubtitle": "Onde você realmente passou seu tempo",
+      "topSites": "Seus principais sites",
+      "historicalSiteCounts": "Contagem histórica de sites",
+      "topSitesSubtitle": "Em ordem de tempo ativo",
       "noSiteData": "Nenhum dado de site registrado neste ano.",
       "rank1": "1º",
       "rank2": "2º",

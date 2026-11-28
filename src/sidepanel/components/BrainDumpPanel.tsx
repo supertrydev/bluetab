@@ -1,3 +1,4 @@
+import { StatsService } from '@/services/stats-service';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module sidepanel/components/BrainDumpPanel
@@ -400,6 +401,7 @@ export function BrainDumpPanel() {
     try {
       const existing = (await Storage.get<TabGroup[]>('groups')) ?? [];
       await Storage.set('groups', [...existing, newGroup]);
+      await StatsService.recordGroupSaved();
       // Remove the converted entry from the Inbox (triage is terminal).
       await BrainDumpService.delete(entry.id);
       toast.success(t('components.brainDumpPanel.savedAsGroup', { name: newGroup.name }));

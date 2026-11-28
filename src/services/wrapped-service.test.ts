@@ -199,7 +199,9 @@ describe('WrappedService.generateSnapshot', () => {
       tabsCreated: 10,
       tabsRemoved: 5,
       tabsActivated: 20,
-      domainCounts: { 'github.com': 8, 'stackoverflow.com': 4 },
+      domainCounts: { 'baseline.test': 8000, 'stackoverflow.com': 4 },
+      activeBySite: { 'github.com': 180_000, 'stackoverflow.com': 120_000 },
+      activeMs: 300_000,
       groupsSaved: 2,
     }));
 
@@ -215,7 +217,10 @@ describe('WrappedService.generateSnapshot', () => {
     expect(result!.totalTabsSaved).toBeGreaterThan(0);
     expect(result!.totalGroupsCreated).toBeGreaterThan(0);
     expect(Array.isArray(result!.topDomains)).toBe(true);
-    expect(result!.topDomains.length).toBeGreaterThan(0);
+    expect(result!.topDomains).toEqual([
+      { domain: 'github.com', title: 'Github', activeMs: 1_800_000 },
+      { domain: 'stackoverflow.com', title: 'Stackoverflow', activeMs: 1_200_000 },
+    ]);
     expect(result!.derivedMetrics).toBeDefined();
     expect(typeof result!.generatedAt).toBe('number');
     expect(result!.dataWindow.from).toBeDefined();

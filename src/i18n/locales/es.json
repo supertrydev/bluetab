@@ -405,8 +405,11 @@
     "stats": {
       "title": "Estadísticas",
       "trackingLabel": "Seguimiento del uso del navegador",
-      "trackingDescription": "Registra las aperturas y cierres de pestañas y las visitas a dominios para el panel de estadísticas",
-      "trackingAria": "Seguimiento del uso del navegador"
+      "trackingDescription": "Registra en este dispositivo el tiempo activo de navegación, las pestañas abiertas, los grupos guardados y la actividad de concentración.",
+      "trackingAria": "Seguimiento del uso del navegador",
+      "clear": "Borrar estadísticas",
+      "clearConfirm": "¿Quieres borrar todas las estadísticas guardadas en este dispositivo?",
+      "error": "No se pudo actualizar la configuración de estadísticas. Inténtalo de nuevo."
     },
     "backup": {
       "collapseFolder": "Contraer carpeta",
@@ -1764,16 +1767,16 @@
     "pastWrapped": {
       "title": "Wrapped anteriores",
       "empty": "Aún no hay historial de Wrapped. Vuelve entre el 25 de nov. y el 7 de ene.",
-      "tabsSaved": "{{count}} pestañas guardadas",
+      "tabsSaved": "{{count}} pestañas abiertas",
       "replay": "Volver a ver"
     },
     "wrappedShare": {
       "title": "Comparte tu año",
       "copiedForPost": "Tarjeta Wrapped copiada. Pégala en tu publicación.",
       "copiedForMessage": "Tarjeta Wrapped copiada. Pégala en tu mensaje.",
-      "tabsSaved": "pestañas guardadas",
+      "tabsSaved": "pestañas abiertas",
       "groups": "grupos",
-      "topSites": "Sitios principales",
+      "topSites": "Sitios con más tiempo activo",
       "saveAsPng": "Guardar como PNG",
       "copyToClipboard": "Copiar al portapapeles",
       "linkedinTitle": "Compartir en LinkedIn requiere una URL de Bluet; estará disponible próximamente",
@@ -1860,26 +1863,13 @@
     },
     "stats": {
       "title": "Estadísticas",
-      "subtitle": "Información sobre tu uso de pestañas y productividad",
+      "subtitle": "Las estadísticas de navegación se guardan en este dispositivo.",
       "loading": "Cargando estadísticas...",
-      "heroTitle": "Tu huella digital.",
-      "heroDescription": "Visualiza cómo navegas por la web. Bluetab te ayuda a recuperar la concentración analizando tus hábitos de pestañas y la eficiencia del almacenamiento.",
       "trackingDisabledTitle": "El seguimiento de estadísticas está desactivado",
-      "trackingDisabledDescriptionPrefix": "No se están recopilando datos nuevos. Activa el seguimiento en",
       "settingsLink": "Configuración",
-      "trackingDisabledDescriptionSuffix": "para volver a registrar datos.",
-      "tabsUnit": "pestañas",
       "noData": "--",
-      "organizedWorkspaces": "espacios de trabajo organizados",
-      "visits": "{{count}} visitas",
-      "focusMinutesShort": "{{count}} min",
       "focusHours": "{{hours}} h",
-      "focusHoursMinutes": "{{hours}} h {{minutes}} min",
-      "focusMinutesLong": "{{count}} minutos de concentración",
-      "acrossGroups_one": "en {{count}} grupo",
-      "acrossGroups_other": "en {{count}} grupos",
-      "dailyTabActivity": "Actividad diaria de pestañas",
-      "topSites": "Sitios principales",
+      "topSites": "Sitios con más tiempo activo",
       "noActivity": "No se registró actividad en este periodo.",
       "noSiteData": "No hay datos de sitios para este periodo.",
       "periods": {
@@ -1889,40 +1879,47 @@
         "year": "Año"
       },
       "trend": {
-        "yesterday": "ayer",
-        "lastWeek": "la semana pasada",
-        "lastMonth": "el mes pasado",
-        "lastYear": "el año pasado",
-        "fromYesterday": "desde ayer"
+        "day": "ayer",
+        "week": "la semana pasada",
+        "month": "el mes pasado",
+        "year": "el año pasado"
       },
       "cards": {
-        "totalTabsSaved": "Total de pestañas guardadas",
-        "activeGroups": "Grupos activos",
+        "activeTime": "Tiempo activo",
+        "mostTime": "Sitio con más tiempo",
         "focusTime": "Tiempo de concentración",
-        "topSite": "Sitio principal",
-        "tabsOpenedToday": "Pestañas abiertas hoy",
-        "tabActions": "Acciones de pestañas",
         "focusSessions": "Sesiones de concentración",
-        "groupsSaved": "Grupos guardados"
+        "tabsOpened": "Pestañas que abriste",
+        "groupsSaved": "Grupos guardados",
+        "savedTabsNow": "Pestañas guardadas ahora",
+        "savedGroupsNow": "Grupos guardados ahora"
       },
       "sessionCount": {
-        "pomodoro_one": "{{count}} Pomodoro",
-        "pomodoro_other": "{{count}} Pomodoro",
-        "flowtime_one": "{{count}} Flowtime",
-        "flowtime_other": "{{count}} Flowtime"
+        "pomodoro_one": "{{numeric}} Pomodoro",
+        "pomodoro_other": "{{numeric}} Pomodoro",
+        "flowtime_one": "{{numeric}} Flowtime",
+        "flowtime_other": "{{numeric}} Flowtime"
       },
-      "activityDescriptions": {
-        "day": "Actividad por hora de hoy",
-        "week": "Niveles de actividad de esta semana",
-        "month": "Niveles de actividad de este mes",
-        "year": "Niveles de actividad de este año"
+      "descriptions": {
+        "activeTime": "Tiempo en la página seleccionada mientras la ventana del navegador tiene el foco y estás activo o se reproduce audio.",
+        "mostTime": "El sitio con más tiempo activo y su porcentaje del total.",
+        "focusTime": "Trabajo de Pomodoro, Flowtime y concentración estricta. El tiempo superpuesto se cuenta una sola vez.",
+        "focusSessions": "Sesiones de trabajo de Pomodoro y de Flowtime completadas.",
+        "tabsOpened": "Pestañas que abriste, incluidas las vacías. No se cuentan las pestañas restauradas.",
+        "groupsSaved": "Grupos nuevos que guardaste en el período seleccionado.",
+        "savedTabsNow": "Pestañas que están ahora en tus grupos guardados.",
+        "savedGroupsNow": "Grupos que están guardados en Bluetab en este momento."
       },
-      "topSiteDescriptions": {
-        "day": "Sitios más visitados hoy",
-        "week": "Sitios más visitados esta semana",
-        "month": "Sitios más visitados este mes",
-        "year": "Sitios más visitados este año"
-      }
+      "chartTitle": "Tiempo activo por período",
+      "measuredFrom": "El tiempo activo se mide desde el {{date}}.",
+      "periodLabel": "Período de estadísticas",
+      "timeSlot": "Intervalo",
+      "future": "Futuro",
+      "chartValue": "{{label}}, tiempo activo {{value}}",
+      "comparison": "{{change}} con respecto a {{period}}",
+      "comparisonNoData": "No hay datos del período anterior",
+      "comparisonZero": "Sin actividad en el período de comparación ({{period}})",
+      "local": "Archivos y servidores locales"
     },
     "readerPanel": {
       "saveToBluetab": "Guardar en Bluetab",
@@ -3118,14 +3115,15 @@
       "remindersSet": "recordatorios establecidos",
       "longestStreak_one": "Racha más larga: {{count}} día",
       "longestStreak_other": "Racha más larga: {{count}} días",
-      "thisYear": "Este año guardaste",
+      "thisYear": "Tu año en pestañas",
       "groupsCreated": "grupos creados",
       "comparisonLifetime": "Son más pestañas de las que la mayoría abre en toda una vida.",
       "comparisonImpressive": "Una productividad impresionante. Tu yo del futuro te lo agradece.",
       "comparisonSteady": "Constancia y regularidad. Así se hace.",
       "comparisonQuality": "Calidad antes que cantidad. Cada guardado contó.",
       "topSites": "Tus sitios principales",
-      "topSitesSubtitle": "Dónde pasaste el tiempo realmente",
+      "historicalSiteCounts": "Recuentos históricos de sitios",
+      "topSitesSubtitle": "Ordenados por tiempo activo",
       "noSiteData": "No se registraron datos de sitios este año.",
       "rank1": "1.º",
       "rank2": "2.º",

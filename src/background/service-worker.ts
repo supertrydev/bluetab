@@ -1,3 +1,4 @@
+import { createUncountedTab } from '@/services/stats-service';
 import { showSaveNotification } from '@/services/save-notification';
 import { markManagerWelcomePending } from '@/services/manager-welcome';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
@@ -67,7 +68,7 @@ import {
     INTEGRATION_REGISTRY_MAP,
 } from '../services/integrations/registry';
 import { FocusService } from '../services/focus-service';
-import { StatsService } from '../services/stats-service';
+import { registerStatistics } from './stats-background';
 import { RSSService } from '../services/rss-service';
 import { AutoSuspendService } from '../services/auto-suspend-service';
 import { ENABLE_READINGS } from '../config/feature-flags';
@@ -1831,7 +1832,7 @@ chrome.runtime.onStartup.addListener(async () => {
     const startupBehavior = settings?.startupBehavior || 'manual';
 
     if (startupBehavior === 'show') {
-        await openBlueTabPage('src/options/index.html');
+        await openBlueTabPage('src/options/index.html', false);
     }
 
     // Phase 11 — kill-switch startup fetch. Fail-open.
@@ -1911,7 +1912,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     if (details.reason === 'install') {
         const onboardingState = await Storage.get<{ completed: boolean }>('onboarding_state');
         if (!onboardingState?.completed) {
-            await chrome.tabs.create({
+            await createUncountedTab({
                 url: chrome.runtime.getURL('src/onboarding/index.html')
             });
         }
@@ -2020,19 +2021,12 @@ chrome.storage.onChanged.addListener(async (changes) => {
             }
         }
 
-        // Phase 3: Track group saves (when new groups are added to the array)
-        const newLen = (changes.groups.newValue || []).length;
-        const oldLen = (changes.groups.oldValue || []).length;
-        if (newLen > oldLen) {
-            StatsService.recordGroupSaved(newLen - oldLen).catch(() => {});
-        }
     }
 });
 
-// --- Phase 3: Statistics tab event listeners ---
-chrome.tabs.onCreated.addListener((tab) => {
-    StatsService.recordTabEvent('created', tab.url || tab.pendingUrl).catch(() => {});
+registerStatistics();
 
+chrome.tabs.onCreated.addListener((tab) => {
     // Phase 12 — VTL: a new tab may push the visible count over the limit.
     if (tab.windowId !== undefined) {
         void (async () => {
@@ -2049,8 +2043,6 @@ chrome.tabs.onCreated.addListener((tab) => {
 });
 
 chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {
-    StatsService.recordTabEvent('removed').catch(() => {});
-
     // Phase 12 — VTL: a removed tab may free up a slot (H:* tabs may graduate).
     if (!removeInfo.isWindowClosing) {
         void (async () => {
@@ -2067,15 +2059,6 @@ chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {
 });
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
-    try {
-        const tab = await chrome.tabs.get(activeInfo.tabId);
-        if (tab?.url) {
-            await StatsService.recordTabEvent('activated', tab.url);
-        }
-    } catch {
-        // Tab may have already closed — ignore
-    }
-
     // Phase 12 — VTL: activation may trigger tab movement out of H:* (non-displacing).
     try {
         const adhd = await ADHDService.getSettings();
@@ -2891,7 +2874,7 @@ async function restoreLastGroup(): Promise<void> {
 
     const lastGroup = groups[groups.length - 1];
     for (const tab of lastGroup.tabs) {
-        await chrome.tabs.create({ url: tab.url });
+        await createUncountedTab({ url: tab.url });
     }
 }
 
@@ -3081,7 +3064,7 @@ async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: stri
  * If the page is already open, focuses it. Otherwise, creates a new tab.
  * Also closes any duplicate tabs of the same page.
  */
-async function openBlueTabPage(pagePath: string): Promise<void> {
+async function openBlueTabPage(pagePath: string, countAsOpen = true): Promise<void> {
     const pageUrl = chrome.runtime.getURL(pagePath);
 
     // Check if this page is already open
@@ -3103,7 +3086,8 @@ async function openBlueTabPage(pagePath: string): Promise<void> {
         }
     } else {
         // Page doesn't exist, create one
-        await chrome.tabs.create({ url: pageUrl });
+        if (countAsOpen) await chrome.tabs.create({ url: pageUrl });
+        else await createUncountedTab({ url: pageUrl });
     }
 }
 
@@ -3118,7 +3102,7 @@ async function openBlueTabManager(): Promise<void> {
 async function openBlueTabManagerIfEnabled(): Promise<void> {
     const settings = await Storage.getSettings();
     if (settings.openManagerAfterSave !== false) {
-        await openBlueTabManager();
+        await openBlueTabPage('src/options/index.html', false);
     }
 }
 

@@ -31,7 +31,7 @@ export const ALARM_NAMES = {
   SESSION_BACKUP: 'bluetab-session-backup',
 
   // Phase 3 — reserved
-  STATS_PRUNE: 'bluetab-stats-prune',
+  STATS_CHECKPOINT: 'bluetab-stats-checkpoint',
 
   // Phase 4 — reserved
   RSS_REFRESH: 'bluetab-rss-refresh',

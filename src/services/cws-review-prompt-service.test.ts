@@ -13,7 +13,6 @@ jest.mock('@/utils/storage', () => ({
 jest.mock('./stats-service', () => ({
   StatsService: {
     getDailyStats: jest.fn(),
-    getAggregateStats: jest.fn(),
   },
 }));
 
@@ -39,28 +38,14 @@ beforeEach(() => {
   mockedStorage.set.mockResolvedValue(undefined);
   mockedStorage.get.mockResolvedValue(null);
   mockedStats.getDailyStats.mockResolvedValue([]);
-  mockedStats.getAggregateStats.mockResolvedValue({
-    totalCreated: 0,
-    totalRemoved: 0,
-    totalActivated: 0,
-    totalGroupsSaved: 0,
-    topDomains: [],
-  });
 });
 
 describe('CWSReviewPromptService', () => {
   it('does not show before the active-day and saved-group threshold', async () => {
     mockedStats.getDailyStats.mockResolvedValue([
-      daily('2026-06-09'),
-      daily('2026-06-10'),
+      { ...daily('2026-06-09', 0), activeMs: 1000 },
+      { ...daily('2026-06-10', 0), activeMs: 1000 },
     ]);
-    mockedStats.getAggregateStats.mockResolvedValue({
-      totalCreated: 0,
-      totalRemoved: 0,
-      totalActivated: 0,
-      totalGroupsSaved: 2,
-      topDomains: [],
-    });
 
     const decision = await CWSReviewPromptService.evaluateAfterValueAction(now);
 
@@ -78,16 +63,9 @@ describe('CWSReviewPromptService', () => {
       daily('2026-06-06'),
       daily('2026-06-07'),
       daily('2026-06-08'),
-      daily('2026-06-09'),
-      daily('2026-06-10'),
+      { ...daily('2026-06-09', 0), activeMs: 1000 },
+      { ...daily('2026-06-10', 0), activeMs: 1000 },
     ]);
-    mockedStats.getAggregateStats.mockResolvedValue({
-      totalCreated: 0,
-      totalRemoved: 0,
-      totalActivated: 0,
-      totalGroupsSaved: 5,
-      topDomains: [],
-    });
 
     const decision = await CWSReviewPromptService.evaluateAfterValueAction(now);
 

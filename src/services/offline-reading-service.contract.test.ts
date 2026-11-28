@@ -43,8 +43,8 @@ describe('OfflineReadingService OFFL-02 invariant', () => {
       lines.forEach((line, i) => {
         if (/chrome\.scripting\.executeScript\s*\(/.test(line)) {
           const before = lines.slice(Math.max(0, i - 25), i).join('\n');
-          // If executeScript appears, tabs.create must have appeared in the 25 lines above it.
-          expect(before).toMatch(/chrome\.tabs\.create\s*\(/);
+          // If executeScript appears, the uncounted tab creation must have appeared in the 25 lines above it.
+          expect(before).toMatch(/createUncountedTab\s*\(/);
         }
       });
     },

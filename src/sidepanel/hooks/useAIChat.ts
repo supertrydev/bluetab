@@ -1,3 +1,5 @@
+import { createUncountedTab } from '@/services/stats-service';
+import { StatsService } from '@/services/stats-service';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module sidepanel/hooks/useAIChat
@@ -195,7 +197,7 @@ async function ensureManagerTabOpen(tabIdsToClose: number[]): Promise<void> {
     .map((t) => t.id!);
   const allWouldClose = tabIdsToClose.length >= nonManagerIds.length;
   if (allWouldClose && !hasManager) {
-    await chrome.tabs.create({ url: managerUrl });
+    await createUncountedTab({ url: managerUrl });
   }
 }
 
@@ -501,6 +503,7 @@ export function useAIChat(): UseAIChatReturn {
           const existingGroups = (await Storage.get<TabGroup[]>('groups')) ?? [];
           // We'll accumulate updates: new groups to create, existing groups to update
           const newGroupsToAdd: TabGroup[] = [];
+          let groupsRecreatedFromMemory = 0;
           const groupUpdates = new Map<string, TabGroup>(); // existing group id -> updated group
 
           // Build tab items ONCE for all pipeline steps.
@@ -552,6 +555,7 @@ export function useAIChat(): UseAIChatReturn {
                   });
                 } else {
                   // Recreate restored group from remembered properties.
+                  groupsRecreatedFromMemory++;
                   newGroupsToAdd.push({
                     id: remembered.id,
                     name: remembered.name,
@@ -677,6 +681,8 @@ export function useAIChat(): UseAIChatReturn {
           // ---- Merge updates and save atomically ----
           const finalGroups = existingGroups.map((g) => groupUpdates.get(g.id) ?? g);
           await Storage.set('groups', [...newGroupsToAdd, ...finalGroups]);
+          const groupsSaved = newGroupsToAdd.length - groupsRecreatedFromMemory;
+          if (groupsSaved) await StatsService.recordGroupSaved(groupsSaved);
 
           // ---- Close tabs if setting allows ----
           if (await shouldCloseTabs()) {
@@ -1231,7 +1237,6 @@ export function useAIChat(): UseAIChatReturn {
           if (source === 'stats') {
             const days = typeof args.statsDays === 'number' ? args.statsDays : 7;
             try {
-              const { StatsService } = await import('@/services/stats-service');
               const stats = await StatsService.getAggregateStats(days);
               return { source: 'stats', period: days, ...stats };
             } catch {
@@ -1305,7 +1310,6 @@ export function useAIChat(): UseAIChatReturn {
             const days = typeof args.statsDays === 'number' ? args.statsDays : 7;
             let stats = null;
             try {
-              const { StatsService } = await import('@/services/stats-service');
               stats = await StatsService.getAggregateStats(days);
             } catch { /* stats not available */ }
             const pomState = await Storage.get<PomodoroState>('pomodoroState');
@@ -1605,6 +1609,7 @@ export function useAIChat(): UseAIChatReturn {
             };
             const remaining = groups.filter((g) => !groupIds.includes(g.id));
             await Storage.set('groups', [merged, ...remaining]);
+            await StatsService.recordGroupSaved();
             return { status: 'success', mergedCount: targets.length, newGroupId: merged.id, name: merged.name };
           }
 
@@ -1630,6 +1635,7 @@ export function useAIChat(): UseAIChatReturn {
 
             const updated = groups.map((g) => (g.id === groupId ? firstGroup : g));
             await Storage.set('groups', [secondGroup, ...updated]);
+            await StatsService.recordGroupSaved();
 
             return {
               status: 'success',

@@ -9,7 +9,6 @@
 
 import { FocusService } from './focus-service';
 import { Storage } from '@/utils/storage';
-import { StatsService } from '@/services/stats-service';
 import { FOCUS_RULE_ID_START, BLOCK_PAGE_PATH } from '@/config/focus-presets';
 import type { FocusSettings, FocusState, PomodoroState } from '@/types/productivity';
 
@@ -21,14 +20,8 @@ jest.mock('@/utils/storage', () => ({
   },
 }));
 
-jest.mock('@/services/stats-service', () => ({
-  StatsService: {
-    recordFocusMinutes: jest.fn().mockResolvedValue(undefined),
-  },
-}));
 
 const mockedStorage = Storage as jest.Mocked<typeof Storage>;
-const mockedStats = StatsService as jest.Mocked<typeof StatsService>;
 
 function makeSettings(overrides: Partial<FocusSettings> = {}): FocusSettings {
   return {
@@ -73,7 +66,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Date, 'now').mockReturnValue(1000000);
   mockedStorage.set.mockResolvedValue(undefined);
-  mockedStats.recordFocusMinutes.mockResolvedValue(undefined);
   (chrome.tabs.query as jest.Mock).mockResolvedValue([]);
 });
 
@@ -234,26 +226,6 @@ describe('FocusService', () => {
       );
     });
 
-    it('records only the active counted window for manual focus', async () => {
-      (chrome.declarativeNetRequest.getDynamicRules as jest.Mock).mockResolvedValue([]);
-      mockedStorage.get.mockImplementation(async (key: string) => {
-        if (key === 'focusState') {
-          return makeState({
-            isActive: true,
-            activatedAt: 500000,
-            source: 'manual',
-            countingStartedAt: 880000,
-          });
-        }
-        if (key === 'focusSettings') return makeSettings({ enabled: true });
-        return null;
-      });
-
-      await FocusService.disable();
-
-      expect(mockedStats.recordFocusMinutes).toHaveBeenCalledWith(2);
-    });
-
     it('does not flip the manual focus toggle off when disabling pomodoro-managed focus', async () => {
       (chrome.declarativeNetRequest.getDynamicRules as jest.Mock).mockResolvedValue([]);
       mockedStorage.get.mockImplementation(async (key: string) => {
@@ -275,26 +247,6 @@ describe('FocusService', () => {
         'focusSettings',
         expect.objectContaining({ enabled: false })
       );
-    });
-
-    it('does not double-count stats when disabling flowtime-managed focus', async () => {
-      (chrome.declarativeNetRequest.getDynamicRules as jest.Mock).mockResolvedValue([]);
-      mockedStorage.get.mockImplementation(async (key: string) => {
-        if (key === 'focusState') {
-          return makeState({
-            isActive: true,
-            activatedAt: 880000,
-            source: 'flowtime',
-            countingStartedAt: 880000,
-          });
-        }
-        if (key === 'focusSettings') return makeSettings({ enabled: true });
-        return null;
-      });
-
-      await FocusService.disable();
-
-      expect(mockedStats.recordFocusMinutes).not.toHaveBeenCalled();
     });
 
     it('can clear runtime rules without flipping the manual focus toggle off', async () => {
@@ -477,14 +429,13 @@ describe('FocusService', () => {
 
       await FocusService.cleanupStaleRules();
 
-      expect(mockedStats.recordFocusMinutes).not.toHaveBeenCalled();
       expect(mockedStorage.set).toHaveBeenCalledWith(
         'focusState',
         { isActive: false, activatedAt: 0, source: undefined, countingStartedAt: undefined }
       );
     });
 
-    it('flushes work minutes and pauses counting during breaks when break blocking stays on', async () => {
+    it('pauses counting during breaks when break blocking stays on', async () => {
       mockedStorage.get.mockImplementation(async (key: string) => {
         if (key === 'focusState') {
           return makeState({
@@ -501,7 +452,6 @@ describe('FocusService', () => {
 
       await FocusService.cleanupStaleRules();
 
-      expect(mockedStats.recordFocusMinutes).toHaveBeenCalledWith(2);
       expect(mockedStorage.set).toHaveBeenCalledWith(
         'focusState',
         expect.objectContaining({
@@ -531,7 +481,6 @@ describe('FocusService', () => {
 
       await FocusService.cleanupStaleRules();
 
-      expect(mockedStats.recordFocusMinutes).not.toHaveBeenCalled();
       expect(mockedStorage.set).toHaveBeenCalledWith(
         'focusState',
         { isActive: false, activatedAt: 0, source: undefined, countingStartedAt: undefined }

@@ -16,6 +16,8 @@
  * NOT:  Does not render any React UI — pure export utility module.
  */
 
+import { LOCAL_SITE } from '@/services/stats-sites';
+import { formatStatsDuration } from '@/utils/stats-time';
 import { ToastManager } from '../../../components/Toast';
 import type { WrappedSnapshot } from '../../../types/wrapped';
 import { getLocaleTag, t as translate } from '@/i18n';
@@ -218,16 +220,16 @@ export async function generateStatCardBlob(snapshot: WrappedSnapshot): Promise<B
       ctx.fillText(rankLabels[i], 84, rowY + 4);
 
       // Domain/title name — show title if available, fall back to cleaned domain
-      const displayName = d.title || d.domain.replace(/^www\./, '');
+      const displayName = d.domain === LOCAL_SITE ? translate('options.stats.local') : d.title || d.domain.replace(/^www\./, '');
       ctx.fillStyle = rankColors[i];
       ctx.font = `bold 30px ${FONT_FAMILY}`;
       ctx.fillText(displayName, 130, rowY + 6);
 
-      // Visit count (right-aligned)
+      // Recorded site value (right-aligned)
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.font = `26px ${FONT_FAMILY}`;
       ctx.textAlign = 'right';
-      ctx.fillText(d.visits.toLocaleString(getLocaleTag()), S - 84, rowY + 6);
+      ctx.fillText(d.activeMs === undefined ? (d.visits ?? 0).toLocaleString(getLocaleTag()) : formatStatsDuration(d.activeMs, getLocaleTag()), S - 84, rowY + 6);
       ctx.textAlign = 'left';
     });
   }

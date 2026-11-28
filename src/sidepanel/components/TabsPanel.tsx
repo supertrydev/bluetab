@@ -1,3 +1,4 @@
+import { StatsService } from '@/services/stats-service';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { createBrowserTabGroup, minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
@@ -144,6 +145,7 @@ async function saveSuspendedTabsAs(
     try {
         const existing = (await Storage.get<TabGroup[]>('groups')) || [];
         await Storage.set('groups', [...existing, newGroup]);
+        await StatsService.recordGroupSaved();
     } catch (error) {
         return { kind: 'error', error };
     }

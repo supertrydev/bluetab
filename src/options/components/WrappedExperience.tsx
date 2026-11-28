@@ -25,7 +25,6 @@ import { X, ChevronLeft, Loader2, CalendarDays } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDirection } from '@radix-ui/react-direction';
 import { WrappedService } from '../../services/wrapped-service';
-import { Storage } from '../../utils/storage';
 import type { WrappedSnapshot } from '../../types/wrapped';
 
 import { SlideProgress } from './wrapped/SlideProgress';
@@ -87,28 +86,6 @@ export function WrappedExperience({ year, onClose }: WrappedExperienceProps) {
           if (snap) {
             await WrappedService.saveSnapshot(snap);
           }
-        }
-        // Enrich topDomains with titles from stored groups if missing
-        if (snap && snap.topDomains.some(d => !d.title)) {
-          try {
-            const groups = (await Storage.get<Array<{ tabs: Array<{ url: string; title: string }> }>>('groups')) || [];
-            const allTabs = groups.flatMap(g => g.tabs);
-            for (const td of snap.topDomains) {
-              if (!td.title) {
-                const cleanDomain = td.domain.replace(/^www\./, '');
-                const match = allTabs.find(tab => {
-                  try {
-                    return new URL(tab.url).hostname.replace(/^www\./, '') === cleanDomain;
-                  } catch { return false; }
-                });
-                if (match?.title) {
-                  const parts = match.title.split(/\s[-|–]\s/);
-                  td.title = parts.length > 1 ? parts[parts.length - 1].trim() : match.title.trim();
-                  if (td.title.length > 30) td.title = td.title.slice(0, 27) + '...';
-                }
-              }
-            }
-          } catch { /* non-critical */ }
         }
         if (!cancelled) {
           setSnapshot(snap);

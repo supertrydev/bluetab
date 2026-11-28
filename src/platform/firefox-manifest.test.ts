@@ -29,7 +29,7 @@ describe('toFirefoxManifest', () => {
     for (const permission of ['system.memory', 'sidePanel', 'offscreen', 'favicon', 'windows', 'commands']) {
       expect(firefox.permissions).not.toContain(permission);
     }
-    expect(firefox.permissions).toEqual(expect.arrayContaining(['tabs', 'tabGroups', 'storage', 'declarativeNetRequest']));
+    expect(firefox.permissions).toEqual(expect.arrayContaining(['tabs', 'tabGroups', 'storage', 'declarativeNetRequest', 'idle']));
     expect(firefox.key).toBeUndefined();
   });
 

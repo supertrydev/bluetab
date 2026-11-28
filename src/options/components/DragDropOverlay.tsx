@@ -1,3 +1,4 @@
+import { StatsService } from '@/services/stats-service';
 import { useState, useCallback } from 'react';
 import { FolderPlus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -402,6 +403,7 @@ export function useDragDrop({ groups, setGroups, bluet_sharedRefs = [] }: UseDra
                     new Set([...sourceGroupIds, newGroupId]),
                 );
                 await Storage.set('groups', nextGroups);
+                await StatsService.recordGroupSaved();
                 setGroups(nextGroups);
                 ToastManager.getInstance().success(t('options.dragDrop.createdNewGroupWithTabs', { count: tabsToMove.length }));
                 clearTabSelection();
@@ -440,6 +442,7 @@ export function useDragDrop({ groups, setGroups, bluet_sharedRefs = [] }: UseDra
                     [draggedTab.sourceGroupId, newGroupId],
                 );
                 await Storage.set('groups', nextGroups);
+                await StatsService.recordGroupSaved();
                 setGroups(nextGroups);
                 ToastManager.getInstance().success(t('options.dragDrop.createdNewGroup'));
             } catch (error) {

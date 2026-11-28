@@ -1,3 +1,4 @@
+import { createUncountedTab } from '@/services/stats-service';
 import { readAvailableMemory, measureFreedMemory } from './freed-memory';
 import { saveTabsToBlueTab, type SaveTabsToBlueTabResult } from './saved-tab-actions';
 import { getAuthState } from '../utils/auth-state';
@@ -67,7 +68,7 @@ export async function ensureManagerTabOpenBeforeClosing(
     .filter((tabId): tabId is number => typeof tabId === 'number');
 
   if (!hasManager && savableTabs.length >= nonManagerIds.length) {
-    await chrome.tabs.create({ url: managerUrl });
+    await createUncountedTab({ url: managerUrl });
   }
 }
 

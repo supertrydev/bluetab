@@ -25,6 +25,7 @@
  *       logic directly (returns snapshot data for the caller to handle).
  */
 
+import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import { isBrowserInternalUrl } from '@/platform/extension-platform';
 import { ALARM_NAMES } from '@/config/alarms';
@@ -214,7 +215,7 @@ export class BackupService {
 
     // mode === 'window': recreate windows with tabs and tab groups
     for (const win of snapshot.windows) {
-      const newWindow = await chrome.windows.create({ focused: win.focused });
+      const newWindow = await createUncountedWindow({ focused: win.focused });
       const newWindowId = newWindow.id!;
 
       // Track mapping from old groupId -> new tab IDs
@@ -222,7 +223,7 @@ export class BackupService {
       const tabIdMap: number[] = [];
 
       for (const tab of win.tabs) {
-        const createdTab = await chrome.tabs.create({
+        const createdTab = await createUncountedTab({
           url: tab.url,
           pinned: tab.pinned,
           windowId: newWindowId,

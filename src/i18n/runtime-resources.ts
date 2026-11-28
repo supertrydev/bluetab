@@ -406,8 +406,11 @@ export const EN_RESOURCES = {
     "stats": {
       "title": "Statistics",
       "trackingLabel": "Browser Usage Tracking",
-      "trackingDescription": "Track tab opens, closes, and domain visits for statistics dashboard",
-      "trackingAria": "Browser Usage Tracking"
+      "trackingDescription": "Record active browsing time, tab opens, group saves, and focus activity on this device.",
+      "trackingAria": "Browser Usage Tracking",
+      "clear": "Clear statistics",
+      "clearConfirm": "Clear all statistics stored on this device?",
+      "error": "Could not update statistics settings. Try again."
     },
     "backup": {
       "collapseFolder": "Collapse folder",
@@ -1765,14 +1768,14 @@ export const EN_RESOURCES = {
     "pastWrapped": {
       "title": "Past Wrapped",
       "empty": "No Wrapped history yet. Come back during Nov 25 - Jan 7!",
-      "tabsSaved": "{{count}} tabs saved",
+      "tabsSaved": "{{count}} tabs opened",
       "replay": "Replay"
     },
     "wrappedShare": {
       "title": "Share your year",
       "copiedForPost": "Wrapped card copied - paste it in your post!",
       "copiedForMessage": "Wrapped card copied - paste it in your message!",
-      "tabsSaved": "tabs saved",
+      "tabsSaved": "tabs opened",
       "groups": "groups",
       "topSites": "Top sites",
       "saveAsPng": "Save as PNG",
@@ -1861,25 +1864,12 @@ export const EN_RESOURCES = {
     },
     "stats": {
       "title": "Statistics",
-      "subtitle": "Your tab usage and productivity insights",
+      "subtitle": "Your browser statistics stay on this device.",
       "loading": "Loading statistics...",
-      "heroTitle": "Your digital footprint.",
-      "heroDescription": "Visualizing how you navigate the web. Bluetab helps you reclaim focus by analyzing tab habits and storage efficiency.",
       "trackingDisabledTitle": "Statistics tracking is disabled",
-      "trackingDisabledDescriptionPrefix": "New data is not being collected. Enable tracking in",
       "settingsLink": "Settings",
-      "trackingDisabledDescriptionSuffix": "to start recording again.",
-      "tabsUnit": "tabs",
       "noData": "--",
-      "organizedWorkspaces": "organized workspaces",
-      "visits": "{{count}} visits",
-      "focusMinutesShort": "{{count}}m",
       "focusHours": "{{hours}}h",
-      "focusHoursMinutes": "{{hours}}h {{minutes}}m",
-      "focusMinutesLong": "{{count}} focus minutes",
-      "acrossGroups_one": "across {{count}} group",
-      "acrossGroups_other": "across {{count}} groups",
-      "dailyTabActivity": "Daily Tab Activity",
       "topSites": "Top Sites",
       "noActivity": "No activity recorded for this period.",
       "noSiteData": "No site data for this period.",
@@ -1890,40 +1880,47 @@ export const EN_RESOURCES = {
         "year": "Year"
       },
       "trend": {
-        "yesterday": "yesterday",
-        "lastWeek": "last week",
-        "lastMonth": "last month",
-        "lastYear": "last year",
-        "fromYesterday": "from yesterday"
+        "day": "yesterday",
+        "week": "last week",
+        "month": "last month",
+        "year": "last year"
       },
       "cards": {
-        "totalTabsSaved": "Total Tabs Saved",
-        "activeGroups": "Active Groups",
-        "focusTime": "Focus Time",
-        "topSite": "Top Site",
-        "tabsOpenedToday": "Tabs Opened Today",
-        "tabActions": "Tab Actions",
-        "focusSessions": "Focus Sessions",
-        "groupsSaved": "Groups Saved"
+        "activeTime": "Active time",
+        "mostTime": "Most time on",
+        "focusTime": "Focus time",
+        "focusSessions": "Focus sessions",
+        "tabsOpened": "Tabs you opened",
+        "groupsSaved": "Groups saved",
+        "savedTabsNow": "Saved tabs, now",
+        "savedGroupsNow": "Saved groups, now"
       },
       "sessionCount": {
-        "pomodoro_one": "{{count}} Pomodoro",
-        "pomodoro_other": "{{count}} Pomodoros",
-        "flowtime_one": "{{count}} Flowtime",
-        "flowtime_other": "{{count}} Flowtimes"
+        "pomodoro_one": "{{numeric}} Pomodoro",
+        "pomodoro_other": "{{numeric}} Pomodoros",
+        "flowtime_one": "{{numeric}} Flowtime",
+        "flowtime_other": "{{numeric}} Flowtimes"
       },
-      "activityDescriptions": {
-        "day": "Hourly activity today",
-        "week": "Engagement levels this week",
-        "month": "Engagement levels this month",
-        "year": "Engagement levels this year"
+      "descriptions": {
+        "activeTime": "Time on the selected page in a focused browser window while you are active or the page is playing audio.",
+        "mostTime": "The site with the most active time and its share of the total.",
+        "focusTime": "Pomodoro work, Flowtime, and Hard Focus. Overlapping time counts once.",
+        "focusSessions": "Completed Pomodoro work and Flowtime sessions.",
+        "tabsOpened": "New tabs you opened, including blank tabs. Restored tabs are excluded.",
+        "groupsSaved": "New groups you saved during the selected period.",
+        "savedTabsNow": "Tabs currently stored in your saved groups.",
+        "savedGroupsNow": "Groups currently stored in Bluetab."
       },
-      "topSiteDescriptions": {
-        "day": "Most visited sites today",
-        "week": "Most visited sites this week",
-        "month": "Most visited sites this month",
-        "year": "Most visited sites this year"
-      }
+      "chartTitle": "Active time by period",
+      "measuredFrom": "Active time is measured from {{date}}.",
+      "periodLabel": "Statistics period",
+      "timeSlot": "Time slot",
+      "future": "Future",
+      "chartValue": "{{label}}, active time {{value}}",
+      "comparison": "{{change}} compared with {{period}}",
+      "comparisonNoData": "No data for the previous period",
+      "comparisonZero": "Previous total was zero ({{period}})",
+      "local": "Local files and servers"
     },
     "readerPanel": {
       "saveToBluetab": "Save to Bluetab",
@@ -3119,14 +3116,15 @@ export const EN_RESOURCES = {
       "remindersSet": "reminders set",
       "longestStreak_one": "Longest streak: {{count}} day",
       "longestStreak_other": "Longest streak: {{count}} days",
-      "thisYear": "This year you saved",
+      "thisYear": "Your year in tabs",
       "groupsCreated": "groups created",
       "comparisonLifetime": "That's more tabs than most people open in a lifetime.",
       "comparisonImpressive": "Impressively productive. Your future self thanks you.",
       "comparisonSteady": "Steady and consistent. That's how it's done.",
       "comparisonQuality": "Quality over quantity. Every save counted.",
       "topSites": "Your Top Sites",
-      "topSitesSubtitle": "Where you actually spent time",
+      "historicalSiteCounts": "Historical site counts",
+      "topSitesSubtitle": "Ranked by active time",
       "noSiteData": "No site data recorded this year.",
       "rank1": "1st",
       "rank2": "2nd",

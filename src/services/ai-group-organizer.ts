@@ -1,3 +1,4 @@
+import { StatsService } from '@/services/stats-service';
 import { config } from '@/config/config'
 import { AIAllowanceService } from '@/services/ai-allowance-service'
 import { getAccessToken } from '@/utils/auth-state'
@@ -356,6 +357,7 @@ export async function runAtomicGroupOrganize(
   const groups = (await Storage.get<TabGroup[]>('groups')) ?? []
   const result = await organizeGroupsSnapshot(groups, options)
   await Storage.set('groups', result.groups)
+  if (result.createdGroupCount > 0) await StatsService.recordGroupSaved(result.createdGroupCount);
   return result
 }
 

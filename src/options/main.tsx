@@ -1,3 +1,4 @@
+import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import { consumeManagerWelcome } from '@/services/manager-welcome';
 import { ManagerWelcome } from './components/ManagerWelcome';
@@ -770,18 +771,18 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
             if (shouldCreateNewWindow) {
                 if (group.tabs.length > 0) {
-                    const newWindow = await chrome.windows.create({ url: group.tabs[0].url, focused: !showNotice });
+                    const newWindow = await createUncountedWindow({ url: group.tabs[0].url, focused: !showNotice });
                     targetWindowId = newWindow.id;
                     if (newWindow.tabs && newWindow.tabs[0].id) createdTabIds.push(newWindow.tabs[0].id);
 
                     for (let i = 1; i < group.tabs.length; i++) {
-                        const newTab = await chrome.tabs.create({ url: group.tabs[i].url, windowId: newWindow.id, active: false });
+                        const newTab = await createUncountedTab({ url: group.tabs[i].url, windowId: newWindow.id, active: false });
                         if (newTab.id) createdTabIds.push(newTab.id);
                     }
                 }
             } else {
                 for (const tab of group.tabs) {
-                    const newTab = await chrome.tabs.create({ url: tab.url, active: false });
+                    const newTab = await createUncountedTab({ url: tab.url, active: false });
                     if (newTab.id) createdTabIds.push(newTab.id);
                 }
             }

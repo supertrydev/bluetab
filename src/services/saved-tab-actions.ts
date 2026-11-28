@@ -1,3 +1,5 @@
+import { createUncountedTab } from '@/services/stats-service';
+import { StatsService } from '@/services/stats-service';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from './group-memory-notice';
 import { FlowService } from './flow-service';
 import { Storage } from '../utils/storage';
@@ -138,6 +140,7 @@ async function appendNewGroup(
     };
 
     await Storage.set('groups', [...groups, newGroup]);
+    await StatsService.recordGroupSaved();
     return newGroup;
 }
 
@@ -301,7 +304,7 @@ export async function saveTabsToBlueTab(
                     .filter((tabId): tabId is number => typeof tabId === 'number');
 
                 if (!hasManager && tabIdsToClose.length >= nonManagerIds.length) {
-                    await chrome.tabs.create({ url: managerUrl });
+                    await createUncountedTab({ url: managerUrl });
                 }
 
                 await chrome.tabs.remove(tabIdsToClose);

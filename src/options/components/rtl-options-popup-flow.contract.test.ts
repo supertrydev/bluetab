@@ -74,7 +74,10 @@ describe('popup, options, feeds, and flow RTL presentation contract', () => {
     expect(source('feeds/components/ArticleRow.tsx')).toContain('<bdi dir="auto">{article.title}</bdi>');
     expect(source('feeds/components/AddFeedDialog.tsx')).toContain('dir="ltr"');
     expect(source('options/components/OfflineFailureBanner.tsx')).toContain('<bdi dir="ltr">{f.url}</bdi>');
-    expect(source('options/components/StatsDashboard.tsx')).toContain('dir="ltr"');
+    const stats = source('options/components/StatsDashboard.tsx');
+    expect(stats).toContain('dir={i18n.dir()}');
+    expect(stats).toContain('<bdi');
+    expect(stats).toContain("'start-0' : 'end-0'");
 
     expect(source('flow/main.tsx')).toContain('<bdi dir="auto">{rule.name}</bdi>');
     expect(source('flow/main.tsx')).toContain('<bdi dir="auto">{template.name}</bdi>');

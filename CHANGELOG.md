@@ -48,6 +48,27 @@ and Firefox Add-ons.
   window and connects by itself. There is no code to copy and paste any more.
   This needs the new Bluet, so 2.0.0 is published after it is live.
 
+### Statistics
+
+- Statistics measures active time: the time a web page is in front while the
+  browser window has focus and you are at the computer (a playing video keeps
+  counting, a locked screen never does). The chart shows it as columns per
+  hour, day or month, and sites are ranked by the time spent on them.
+- Site names come from the address, with the right spelling for known sites (X,
+  YouTube, Gmail, Google Docs, ChatGPT and others). Local files and servers are
+  one entry. Every card says what it measures.
+- Comparisons use the same length of time: this week so far against the same
+  days of last week. Saved tabs and saved groups show what is saved now.
+- Counts are no longer lost when events arrive at once. New tabs count, also
+  blank ones; tabs restored by the browser or by Bluetab do not. Saved groups
+  count only when you save one, not when they arrive by sync or a backup.
+  Focus time includes Pomodoro work and counts overlapping focus once.
+- Site icons come from the browser itself; visited sites are no longer sent to
+  Google for icons. Statistics can be cleared in Settings. Existing statistics
+  stay on the device.
+- The new `idle` permission tells Bluetab whether you are at the computer. It
+  shows no install warning in Chrome or Firefox.
+
 ### Fixed
 
 - HTML export: addresses and icons are fully escaped.

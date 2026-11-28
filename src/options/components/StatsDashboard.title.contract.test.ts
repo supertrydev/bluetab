@@ -9,12 +9,13 @@ const english = JSON.parse(fs.readFileSync(
 ));
 
 describe('Stats dashboard site-title contract', () => {
-  it('renders saved site titles instead of formatting raw domains in the statistics UI', () => {
-    expect(dashboardSource).toContain('resolveDomainDisplayTitle');
-    expect(dashboardSource).toContain("label={translate('options.stats.cards.topSite')}");
-    expect(dashboardSource).toContain("translate('options.stats.topSites')");
-    expect(english.options.stats.cards.topSite).toBe('Top Site');
+  it('uses the shared site names and measured time in both rankings', () => {
+    expect(dashboardSource).toContain('siteNameFromTabs(site, siteTabs)');
+    expect(dashboardSource).toContain('sumSites(currentDays)');
+    expect(dashboardSource).toContain('nameFor(leading.site)');
+    expect(dashboardSource).toContain("t('options.stats.topSites')");
+    expect(english.options.stats.cards.mostTime).toBe('Most time on');
     expect(english.options.stats.topSites).toBe('Top Sites');
-    expect(dashboardSource).not.toContain('formatDomainName(d.domain)');
+    expect(dashboardSource).not.toContain('domainCounts');
   });
 });

@@ -1526,6 +1526,10 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "english": "groups created",
     "turkish": "oluşturulan grup",
   },
+  "components.wrapped.historicalSiteCounts": {
+    "english": "Historical site counts",
+    "turkish": "Geçmiş site sayıları",
+  },
   "components.wrapped.inBluetab": {
     "english": "in Bluetab",
     "turkish": "yılın",
@@ -1583,16 +1587,16 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "ayarlanan hatırlatıcı",
   },
   "components.wrapped.thisYear": {
-    "english": "This year you saved",
-    "turkish": "Bu yıl kaydettiklerin",
+    "english": "Your year in tabs",
+    "turkish": "Sekmelerle geçen yılın",
   },
   "components.wrapped.topSites": {
     "english": "Your Top Sites",
-    "turkish": "En Çok Ziyaret Ettiğin Siteler",
+    "turkish": "En Çok Zaman Geçirdiğin Siteler",
   },
   "components.wrapped.topSitesSubtitle": {
-    "english": "Where you actually spent time",
-    "turkish": "Zamanını gerçekte nerede geçirdin",
+    "english": "Ranked by active time",
+    "turkish": "Etkin süreye göre",
   },
   "components.wrapped.your": {
     "english": "Your",

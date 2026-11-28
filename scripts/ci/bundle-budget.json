@@ -225,6 +225,9 @@
         "assets/message-circle.js": [
           245
         ],
+        "assets/minus.js": [
+          121
+        ],
         "assets/modal-template.js": [
           2709
         ],
@@ -281,6 +284,9 @@
         ],
         "assets/preload-helper.js": [
           1110
+        ],
+        "assets/productivity.js": [
+          2666
         ],
         "assets/project-tints.js": [
           4743
@@ -348,6 +354,9 @@
         ],
         "assets/square.js": [
           151
+        ],
+        "assets/stats-service.js": [
+          4463
         ],
         "assets/switch.js": [
           3844
@@ -527,7 +536,7 @@
           343
         ],
         "src/background/service-worker.js": [
-          112680
+          121907
         ],
         "src/blocked/index.html": [
           1757
@@ -834,6 +843,9 @@
         "assets/message-circle.js": [
           245
         ],
+        "assets/minus.js": [
+          121
+        ],
         "assets/modal-template.js": [
           2709
         ],
@@ -890,6 +902,9 @@
         ],
         "assets/preload-helper.js": [
           1110
+        ],
+        "assets/productivity.js": [
+          2666
         ],
         "assets/project-tints.js": [
           4743
@@ -957,6 +972,9 @@
         ],
         "assets/square.js": [
           151
+        ],
+        "assets/stats-service.js": [
+          4463
         ],
         "assets/switch.js": [
           3844
@@ -1133,7 +1151,7 @@
           36096
         ],
         "src/background/service-worker.js": [
-          113008
+          122102
         ],
         "src/blocked/index.html": [
           1757

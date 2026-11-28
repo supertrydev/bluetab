@@ -18,6 +18,7 @@
  *       Does not render individual remote tabs — browser tab groups handle that.
  */
 
+import { StatsService } from '@/services/stats-service';
 import { useState, useEffect, useRef } from 'react'
 import {
     Users, Copy, CheckCircle2, Share2, Loader2, WifiOff, RefreshCw,
@@ -258,6 +259,7 @@ export function TeamsSessionView({ state }: TeamsSessionViewProps) {
                 modified: now,
             }
             await Storage.set('groups', [newGroup, ...existing])
+            await StatsService.recordGroupSaved();
             setSavedGroupId(key)
             setTimeout(() => setSavedGroupId(null), 2500)
         } catch (err) {

@@ -1,98 +1,128 @@
-import { extractSiteTitleCandidate, formatDomainName, resolveDomainDisplayTitle } from './stats-display';
-import type { TabGroup } from '@/types/models';
+import { readFileSync } from 'node:fs';
+import { buildChartSlots, chartScale, comparePeriods, getPeriods, totalsFor } from './stats-display';
+import { statsIconUrl } from '@/platform/stats-icon';
+import type { DailyStats } from '@/types/stats';
+import { addHourlyTime, forEachDay } from '@/utils/stats-time';
 
-describe('stats display helpers', () => {
-  it('prefers a compact site-name segment when titles contain separators', () => {
-    expect(extractSiteTitleCandidate('Article headline - The Verge')).toBe('The Verge');
-    expect(extractSiteTitleCandidate('Inbox | Gmail')).toBe('Gmail');
+function day(date: string, fields: Partial<DailyStats> = {}): DailyStats {
+  return { date, tabsCreated: 0, tabsRemoved: 0, tabsActivated: 0, domainCounts: {}, groupsSaved: 0, ...fields };
+}
+
+it('compares today with yesterday at exactly the same local time', () => {
+  const now = new Date(2026, 10, 28, 11, 23);
+  const yesterday = new Date(2026, 10, 27, 11, 23);
+  const { previous } = getPeriods('day', now, 1);
+  expect(new Date(previous.end)).toEqual(yesterday);
+  const previousDay = day('2026-11-27', {
+    tabsCreated: 2, tabOpenTimes: [+yesterday - 1, +yesterday + 1],
+    groupsSaved: 1, groupSaveTimes: [+yesterday + 50],
+    activeIntervals: [[+yesterday - 1000, +yesterday + 1000]], activeMs: 2000,
+    focusIntervals: [[+yesterday - 500, +yesterday + 20]],
+    sessionTimes: { pomodoro: [+yesterday - 1, +yesterday + 1], flowtime: [+yesterday - 2] },
   });
-
-  it('falls back to the formatted domain when no saved title exists for that site', () => {
-    expect(resolveDomainDisplayTitle('www.github.com', [])).toBe('Github');
-    expect(formatDomainName('www.x.com')).toBe('X');
-    expect(formatDomainName('workspace.google.com')).toBe('Google');
-    expect(formatDomainName('news.bbc.co.uk')).toBe('Bbc');
+  expect(totalsFor([previousDay], previous)).toMatchObject({
+    activeMs: 1000, focusMs: 500, created: 1, groups: 0, pomodoro: 1, flowtime: 1,
   });
+});
 
-  it('uses the most common saved title for matching hostnames across groups', () => {
-    const groups: TabGroup[] = [
-      {
-        id: 'g-1',
-        name: 'Older',
-        created: 1,
-        modified: 10,
-        tabs: [
-          {
-            id: 't-1',
-            url: 'https://www.github.com/openai/openai',
-            title: 'OpenAI · GitHub',
-            timestamp: 10,
-            groupId: 'g-1',
-          },
-        ],
-      },
-      {
-        id: 'g-2',
-        name: 'Newer',
-        created: 2,
-        modified: 20,
-        tabs: [
-          {
-            id: 't-2',
-            url: 'https://github.com/vercel/next.js',
-            title: 'next.js - GitHub',
-            timestamp: 20,
-            groupId: 'g-2',
-          },
-          {
-            id: 't-3',
-            url: 'https://github.com/tailwindlabs/tailwindcss',
-            title: 'tailwindcss - GitHub',
-            timestamp: 30,
-            groupId: 'g-2',
-          },
-        ],
-      },
-    ];
+it('compares matched calendar windows for week, month and year', () => {
+  const now = new Date(2026, 10, 28, 11);
+  const previous = (period: 'week' | 'month' | 'year') => getPeriods(period, now, 1).previous;
+  expect(new Date(previous('week').end)).toEqual(new Date(2026, 10, 21, 11));
+  expect(new Date(previous('month').end)).toEqual(new Date(2026, 9, 28, 11));
+  expect(new Date(previous('year').end)).toEqual(new Date(2025, 10, 28, 11));
 
-    expect(resolveDomainDisplayTitle('github.com', groups)).toBe('GitHub');
-  });
+  const { current, comparable, previous: february } = getPeriods('month', new Date(2026, 2, 30, 11), 1);
+  expect(new Date(february.end)).toEqual(new Date(2026, 2, 1));
+  expect(new Date(comparable.end)).toEqual(new Date(2026, 2, 29));
+  expect(comparable.end).toBeLessThan(current.end);
+});
 
-  it('prefers a domain-matching title segment and avoids generic subdomain labels', () => {
-    const groups: TabGroup[] = [
-      {
-        id: 'g-1',
-        name: 'Workspace',
-        created: 1,
-        modified: 10,
-        tabs: [
-          {
-            id: 't-1',
-            url: 'https://workspace.google.com/products',
-            title: 'Business Apps & Productivity Tools | Google Workspace',
-            timestamp: 10,
-            groupId: 'g-1',
-          },
-          {
-            id: 't-2',
-            url: 'https://accounts.google.com/signin',
-            title: 'Accounts - Google',
-            timestamp: 11,
-            groupId: 'g-1',
-          },
-          {
-            id: 't-3',
-            url: 'https://github.com/sbusso/claudeclaw',
-            title: 'sbusso/claudeclaw: Use Claude to orchestrate agents like OpenClaw',
-            timestamp: 12,
-            groupId: 'g-1',
-          },
-        ],
-      },
-    ];
+it('shows missing history and avoids a percentage when the prior value is zero', () => {
+  expect(comparePeriods(5, 0, false)).toEqual({ kind: 'missing' });
+  expect(comparePeriods(5, 0, true)).toEqual({ kind: 'zero' });
+  expect(comparePeriods(5, 4, true)).toEqual({ kind: 'percent', value: 0.25 });
+});
 
-    expect(resolveDomainDisplayTitle('workspace.google.com', groups)).toBe('Google Workspace');
-    expect(resolveDomainDisplayTitle('accounts.google.com', groups)).toBe('Google');
-    expect(resolveDomainDisplayTitle('github.com', groups)).toBe('Github');
-  });
+it.each([0, 1, 121_000, 3_600_000, 491_566_400])('gets a round scale above a peak of %d ms', peak => {
+  const scale = chartScale(peak);
+  expect(scale.max).toBeGreaterThanOrEqual(peak);
+  expect(scale.ticks).toHaveLength(4);
+  expect(scale.ticks[0]).toBe(0);
+  expect(scale.ticks[3]).toBe(scale.max);
+  expect(scale.ticks[2] - scale.ticks[1]).toBe(scale.ticks[1]);
+});
+
+it('uses extension URLs for Chrome and embedded icons or letters on Firefox', () => {
+  const chromeIcon = new URL(statsIconUrl('example.com', [], false)!);
+  expect(chromeIcon.protocol).toBe('chrome-extension:');
+  expect(chromeIcon.pathname).toBe('/_favicon/');
+  expect(chromeIcon.searchParams.get('pageUrl')).toBe('https://example.com/');
+  const externalIcon = { url: 'https://example.com', favicon: 'https://example.com/icon.png' };
+  const embeddedIcon = { url: 'https://example.com', favicon: 'data:image/png;base64,AAAAAAAA' };
+  expect(statsIconUrl('example.com', [externalIcon], true)).toBeUndefined();
+  expect(statsIconUrl('example.com', [embeddedIcon], true)).toBe(embeddedIcon.favicon);
+});
+
+it('builds no third-party favicon service URL in the stats sources', () => {
+  const sources = ['src/options/components/StatsDashboard.tsx', 'src/options/components/stats-display.ts',
+    'src/platform/stats-icon.ts', 'src/services/stats-service.ts', 'src/background/stats-background.ts'];
+  for (const path of sources) {
+    expect(readFileSync(path, 'utf8')).not.toMatch(/google\.com\/s2|faviconkit|duckduckgo\.com\/ip3|favicons\?domain/i);
+  }
+});
+
+it('uses local year buckets and splits midnight and DST in the current time zone', () => {
+  jest.useFakeTimers();
+  try {
+    jest.setSystemTime(new Date(2026, 10, 28));
+    const slots = buildChartSlots([day('2026-10-01', { activeMs: 70_000 })], 'year',
+      getPeriods('year', new Date(), 1), 'en-US', String);
+    expect(slots.slice(8, 10).map(slot => slot.value)).toEqual([0, 70_000]);
+
+    const days: Array<[string, number]> = [];
+    forEachDay(+new Date(2026, 9, 1, 23, 59), +new Date(2026, 9, 2, 0, 1),
+      (date, [start, end]) => days.push([date, end - start]));
+    expect(days).toEqual([['2026-10-01', 60_000], ['2026-10-02', 60_000]]);
+
+    const springStart = new Date(2026, 2, 8, 1, 30);
+    const springEnd = new Date(2026, 2, 8, 3, 30);
+    const fallStart = new Date(2026, 10, 1, 0, 30);
+    const fallEnd = new Date(2026, 10, 1, 2, 30);
+    const spring = Array<number>(24).fill(0), fall = Array<number>(24).fill(0);
+    addHourlyTime(spring, [+springStart, +springEnd]);
+    addHourlyTime(fall, [+fallStart, +fallEnd]);
+    const hour = 3_600_000;
+    const springOffset = springEnd.getTimezoneOffset() - springStart.getTimezoneOffset();
+    const fallOffset = fallEnd.getTimezoneOffset() - fallStart.getTimezoneOffset();
+    expect(spring.slice(1, 4)).toEqual([hour / 2, hour + springOffset * 60_000, hour / 2]);
+    expect(fall.slice(0, 3)).toEqual([hour / 2, hour + fallOffset * 60_000, hour / 2]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('matches the calendar date across leap years and omits the extra day from comparisons', () => {
+  const currentLeap = getPeriods('year', new Date(2028, 2, 1, 12), 1);
+  expect(new Date(currentLeap.previous.end)).toEqual(new Date(2027, 2, 1, 12));
+  const dayOfLeap = day('2028-02-29', { groupsSaved: 1 });
+  expect(totalsFor([dayOfLeap], currentLeap.current).groups).toBe(1);
+  expect(totalsFor([dayOfLeap], currentLeap.comparable).groups).toBe(0);
+
+  const priorLeap = getPeriods('year', new Date(2029, 2, 1, 12), 1);
+  expect(new Date(priorLeap.previous.end)).toEqual(new Date(2028, 2, 1, 12));
+  expect(totalsFor([dayOfLeap], priorLeap.previous).groups).toBe(0);
+
+  const leapDay = getPeriods('year', new Date(2028, 1, 29, 12), 1);
+  expect(new Date(leapDay.previous.end)).toEqual(new Date(2027, 2, 1));
+  expect(new Date(leapDay.comparable.end)).toEqual(new Date(2028, 1, 29));
+});
+
+it('starts the next date at its own midnight after a midnight DST jump', () => {
+  const dates: Array<[string, number]> = [];
+  forEachDay(+new Date(2026, 8, 6, 23, 59), +new Date(2026, 8, 7, 0, 1),
+    (date, [start, end]) => dates.push([date, end - start]));
+  expect(dates).toEqual([['2026-09-06', 60_000], ['2026-09-07', 60_000]]);
+  const period = getPeriods('week', new Date(2026, 8, 9, 12), 1);
+  expect(new Date(period.current.start)).toEqual(new Date(2026, 8, 7));
 });

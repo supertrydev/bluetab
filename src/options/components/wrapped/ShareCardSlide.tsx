@@ -19,6 +19,8 @@
  *       the exported PNG. Slate charcoal to indigo gradient.
  */
 
+import { LOCAL_SITE } from '@/services/stats-sites';
+import { formatStatsDuration } from '@/utils/stats-time';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Download, Copy, X, MessageCircle, Loader2 } from 'lucide-react';
@@ -40,7 +42,7 @@ function buildWrappedShareText(snapshot: WrappedSnapshot): string {
   const personalityPart = snapshot.personalityTitle
     ? ` I am a ${snapshot.personalityTitle.title}.`
     : '';
-  return `My Bluetab Wrapped ${snapshot.year}: ${sharePrefix} tabs saved!${personalityPart} #BluetabWrapped`;
+  return `My Bluetab Wrapped ${snapshot.year}: ${sharePrefix} tabs opened!${personalityPart} #BluetabWrapped`;
 }
 
 export function ShareCardSlide({ snapshot }: ShareCardSlideProps) {
@@ -180,10 +182,10 @@ export function ShareCardSlide({ snapshot }: ShareCardSlideProps) {
               {top3Domains.map((d, i) => (
                 <div key={d.domain} className="flex items-center justify-between">
                   <span className="text-xs text-white/70 font-medium">
-                    <span dir="ltr">{i + 1}.</span> <bdi dir={d.title ? 'auto' : 'ltr'}>{d.title || d.domain.replace(/^www\./, '')}</bdi>
+                    <span dir="ltr">{i + 1}.</span> <bdi dir={d.title ? 'auto' : 'ltr'}>{d.domain === LOCAL_SITE ? t('options.stats.local') : d.title || d.domain.replace(/^www\./, '')}</bdi>
                   </span>
                   <span dir="ltr" className="text-xs text-white/40 tabular-nums">
-                    {d.visits.toLocaleString(getLocaleTag())}
+                    {d.activeMs === undefined ? (d.visits ?? 0).toLocaleString(getLocaleTag()) : formatStatsDuration(d.activeMs, getLocaleTag())}
                   </span>
                 </div>
               ))}

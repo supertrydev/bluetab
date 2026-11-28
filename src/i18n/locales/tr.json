@@ -405,8 +405,11 @@
     "stats": {
       "title": "İstatistikler",
       "trackingLabel": "Tarayıcı Kullanım Takibi",
-      "trackingDescription": "İstatistik paneli için sekme açılışlarını, kapanışlarını ve alan adı ziyaretlerini izle",
-      "trackingAria": "Tarayıcı Kullanım Takibi"
+      "trackingDescription": "Etkin gezinme süresini, açtığın sekmeleri, kayıtlarını ve odaklanma süreni bu cihazda tut.",
+      "trackingAria": "Tarayıcı Kullanım Takibi",
+      "clear": "İstatistikleri temizle",
+      "clearConfirm": "Bu cihazda kayıtlı tüm istatistikler temizlensin mi?",
+      "error": "İstatistik ayarları güncellenemedi. Tekrar dene."
     },
     "backup": {
       "collapseFolder": "Klasörü daralt",
@@ -1764,16 +1767,16 @@
     "pastWrapped": {
       "title": "Geçmiş Wrapped",
       "empty": "Henüz Wrapped geçmişi yok. 25 Kasım - 7 Ocak arasında tekrar gel!",
-      "tabsSaved": "{{count}} sekme kaydedildi",
+      "tabsSaved": "{{count}} sekme açıldı",
       "replay": "Tekrar oynat"
     },
     "wrappedShare": {
       "title": "Yılını paylaş",
       "copiedForPost": "Wrapped kartı kopyalandı - gönderine yapıştır!",
       "copiedForMessage": "Wrapped kartı kopyalandı - mesajına yapıştır!",
-      "tabsSaved": "kaydedilen sekme",
+      "tabsSaved": "açılan sekmeler",
       "groups": "grup",
-      "topSites": "En çok ziyaret edilen siteler",
+      "topSites": "En Çok Zaman Geçirdiğin Siteler",
       "saveAsPng": "PNG olarak kaydet",
       "copyToClipboard": "Panoya kopyala",
       "linkedinTitle": "LinkedIn paylaşımı bir Bluet URL'si gerektiriyor - yakında",
@@ -1860,26 +1863,13 @@
     },
     "stats": {
       "title": "İstatistikler",
-      "subtitle": "Sekme kullanımın ve üretkenlik içgörüleri",
+      "subtitle": "Tarayıcı istatistiklerin bu cihazda kalır.",
       "loading": "İstatistikler yükleniyor...",
-      "heroTitle": "Dijital izin.",
-      "heroDescription": "Web'de nasıl gezindiğini görünür hale getirir. Bluetab sekme alışkanlıklarını ve depolama verimliliğini analiz ederek odağını geri kazanmanı sağlar.",
       "trackingDisabledTitle": "İstatistik takibi kapalı",
-      "trackingDisabledDescriptionPrefix": "Yeni veri toplanmıyor. Yeniden kayda başlamak için",
       "settingsLink": "Ayarlar",
-      "trackingDisabledDescriptionSuffix": "içinde takibi etkinleştir.",
-      "tabsUnit": "sekme",
       "noData": "--",
-      "organizedWorkspaces": "düzenli çalışma alanları",
-      "visits": "{{count}} ziyaret",
-      "focusMinutesShort": "{{count}}dk",
       "focusHours": "{{hours}}sa",
-      "focusHoursMinutes": "{{hours}}sa {{minutes}}dk",
-      "focusMinutesLong": "{{count}} odak dakikası",
-      "acrossGroups_one": "{{count}} grup genelinde",
-      "acrossGroups_other": "{{count}} grup genelinde",
-      "dailyTabActivity": "Günlük Sekme Etkinliği",
-      "topSites": "En Çok Ziyaret Edilen Siteler",
+      "topSites": "En Çok Zaman Geçirdiğin Siteler",
       "noActivity": "Bu dönem için kayıtlı etkinlik yok.",
       "noSiteData": "Bu dönem için site verisi yok.",
       "periods": {
@@ -1889,40 +1879,47 @@
         "year": "Yıl"
       },
       "trend": {
-        "yesterday": "dünden",
-        "lastWeek": "geçen haftadan",
-        "lastMonth": "geçen aydan",
-        "lastYear": "geçen yıldan",
-        "fromYesterday": "dünden"
+        "day": "dün",
+        "week": "geçen hafta",
+        "month": "geçen ay",
+        "year": "geçen yıl"
       },
       "cards": {
-        "totalTabsSaved": "Toplam Kaydedilen Sekme",
-        "activeGroups": "Aktif Gruplar",
-        "focusTime": "Odak Süresi",
-        "topSite": "En Çok Ziyaret Edilen Site",
-        "tabsOpenedToday": "Bugün Açılan Sekmeler",
-        "tabActions": "Sekme İşlemleri",
-        "focusSessions": "Odak Oturumları",
-        "groupsSaved": "Kaydedilen Gruplar"
+        "activeTime": "Etkin süre",
+        "mostTime": "En çok zaman geçirilen site",
+        "focusTime": "Odaklanma süresi",
+        "focusSessions": "Odaklanma oturumları",
+        "tabsOpened": "Açtığın sekmeler",
+        "groupsSaved": "Kaydedilen gruplar",
+        "savedTabsNow": "Şu an kayıtlı sekmeler",
+        "savedGroupsNow": "Şu an kayıtlı gruplar"
       },
       "sessionCount": {
-        "pomodoro_one": "{{count}} Pomodoro",
-        "pomodoro_other": "{{count}} Pomodoro",
-        "flowtime_one": "{{count}} Flowtime",
-        "flowtime_other": "{{count}} Flowtime"
+        "pomodoro_one": "{{numeric}} Pomodoro",
+        "pomodoro_other": "{{numeric}} Pomodoro",
+        "flowtime_one": "{{numeric}} Flowtime",
+        "flowtime_other": "{{numeric}} Flowtime"
       },
-      "activityDescriptions": {
-        "day": "Bugünkü saatlik etkinlik",
-        "week": "Bu haftaki etkileşim düzeyleri",
-        "month": "Bu aydaki etkileşim düzeyleri",
-        "year": "Bu yıldaki etkileşim düzeyleri"
+      "descriptions": {
+        "activeTime": "Tarayıcı penceresi odaktayken ve sen etkinken ya da ses çalarken seçili sayfada geçen süre.",
+        "mostTime": "En çok etkin zaman geçirilen site ve toplam süredeki payı.",
+        "focusTime": "Pomodoro çalışma süresi, Flowtime ve Hard Focus. Çakışan süreler bir kez sayılır.",
+        "focusSessions": "Tamamlanan Pomodoro çalışma ve Flowtime oturumları.",
+        "tabsOpened": "Boş sekmeler dahil açtığın yeni sekmeler. Geri yüklenen sekmeler sayılmaz.",
+        "groupsSaved": "Seçili dönemde kaydettiğin yeni gruplar.",
+        "savedTabsNow": "Şu anda kayıtlı gruplarında bulunan sekmeler.",
+        "savedGroupsNow": "Şu anda Bluetab’de kayıtlı gruplar."
       },
-      "topSiteDescriptions": {
-        "day": "Bugün en çok ziyaret edilen siteler",
-        "week": "Bu hafta en çok ziyaret edilen siteler",
-        "month": "Bu ay en çok ziyaret edilen siteler",
-        "year": "Bu yıl en çok ziyaret edilen siteler"
-      }
+      "chartTitle": "Döneme göre etkin süre",
+      "measuredFrom": "Etkin süre {{date}} tarihinden itibaren ölçülüyor.",
+      "periodLabel": "İstatistik dönemi",
+      "timeSlot": "Zaman aralığı",
+      "future": "Henüz gelmedi",
+      "chartValue": "{{label}}, etkin süre {{value}}",
+      "comparison": "{{period}} ile karşılaştırma ({{change}})",
+      "comparisonNoData": "Önceki dönem için veri yok",
+      "comparisonZero": "{{period}} döneminde sıfır",
+      "local": "Yerel dosyalar ve sunucular"
     },
     "readerPanel": {
       "saveToBluetab": "Bluetab'e Kaydet",
@@ -3118,14 +3115,15 @@
       "remindersSet": "ayarlanan hatırlatıcı",
       "longestStreak_one": "En uzun seri: {{count}} gün",
       "longestStreak_other": "En uzun seri: {{count}} gün",
-      "thisYear": "Bu yıl kaydettiklerin",
+      "thisYear": "Sekmelerle geçen yılın",
       "groupsCreated": "oluşturulan grup",
       "comparisonLifetime": "Bu, çoğu kişinin ömrü boyunca açtığından daha fazla sekme.",
       "comparisonImpressive": "Etkileyici bir üretkenlik. Gelecekteki sen sana teşekkür ediyor.",
       "comparisonSteady": "İstikrarlı ve tutarlı. İşte böyle yapılır.",
       "comparisonQuality": "Nicelikten önce nitelik. Her kayıt değerliydi.",
-      "topSites": "En Çok Ziyaret Ettiğin Siteler",
-      "topSitesSubtitle": "Zamanını gerçekte nerede geçirdin",
+      "topSites": "En Çok Zaman Geçirdiğin Siteler",
+      "historicalSiteCounts": "Geçmiş site sayıları",
+      "topSitesSubtitle": "Etkin süreye göre",
       "noSiteData": "Bu yıl için site verisi kaydedilmedi.",
       "rank1": "1.",
       "rank2": "2.",

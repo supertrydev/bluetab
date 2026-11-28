@@ -51,6 +51,7 @@
  *   4. All rule IDs fall in [20000, 24999].
  */
 
+import { StatsService } from '@/services/stats-service';
 import { Storage } from '@/utils/storage';
 import type { HardFocusState } from '@/types/productivity';
 import type { ADHDSettings } from '@/types/adhd';
@@ -148,6 +149,7 @@ export class HardFocusService {
    * Always clears the full [20000..24999] ID range first (idempotent).
    */
   static async start(): Promise<void> {
+    const previous = await HardFocusService.getState();
     const adhdSettings = await Storage.get<ADHDSettings>(ADHD_SETTINGS_STORAGE_KEY);
     const domainMode = adhdSettings?.hardFocus?.domainMode ?? false;
 
@@ -177,7 +179,7 @@ export class HardFocusService {
     // NOT used for rule reconstruction — dNR rules persist on disk.
     await Storage.set(HARD_FOCUS_STATE_KEY, {
       isActive: true,
-      activatedAt: Date.now(),
+      activatedAt: previous.isActive ? previous.activatedAt : Date.now(),
       domainMode: effectiveDomainMode,
       snapshotUrls: urls,
     } satisfies HardFocusState);
@@ -190,11 +192,16 @@ export class HardFocusService {
    * clear persisted state.
    */
   static async stop(): Promise<void> {
+    const state = await HardFocusService.getState();
+    const stoppedAt = Date.now();
     await chrome.declarativeNetRequest.updateDynamicRules({
       removeRuleIds: allHardFocusIds(),
       addRules: [],
     });
 
+    if (state.isActive && state.activatedAt > 0) {
+      await StatsService.recordFocusInterval(state.activatedAt, stoppedAt);
+    }
     await Storage.set(HARD_FOCUS_STATE_KEY, {
       isActive: false,
       activatedAt: 0,

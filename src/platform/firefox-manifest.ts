@@ -62,7 +62,9 @@ export function toFirefoxManifest(chromeManifest: Manifest): Manifest {
   // Chrome pins the unpacked extension ID with `key`; Firefox uses gecko.id.
   delete manifest.key;
 
-  manifest.permissions = (manifest.permissions ?? []).filter((p) => !CHROME_ONLY_PERMISSIONS.has(p));
+  const permissions = new Set(manifest.permissions ?? []);
+  permissions.add('idle');
+  manifest.permissions = [...permissions].filter(permission => !CHROME_ONLY_PERMISSIONS.has(permission));
 
   manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), ...FIREFOX_EXTRA_HOST_PERMISSIONS])];
 

@@ -32,7 +32,6 @@ import {
   normalizeFocusSettings,
 } from '@/config/focus-presets';
 import { Storage } from '@/utils/storage';
-import { StatsService } from '@/services/stats-service';
 import { ADHDService } from '@/services/adhd-service';
 import type { FocusSettings, FocusState, PomodoroState } from '@/types/productivity';
 
@@ -75,17 +74,6 @@ type FocusBlockMatch = {
   value: string;
   displayDomain: string;
 };
-
-async function recordCountedMinutes(focusState: FocusState): Promise<void> {
-  const startedAt = focusState.countingStartedAt ?? focusState.activatedAt;
-  if (!focusState.isActive || startedAt <= 0) return;
-
-  const elapsedMs = Date.now() - startedAt;
-  const minutes = Math.round(elapsedMs / 60000);
-  if (minutes > 0) {
-    await StatsService.recordFocusMinutes(minutes);
-  }
-}
 
 export class FocusService {
   static async syncActiveRulesForSettingsChange(
@@ -199,7 +187,6 @@ export class FocusService {
 
   /**
    * Disable focus blocking: remove all dynamic rules in the focus ID range.
-   * Records elapsed focus time to StatsService before clearing state.
    */
   static async disable(): Promise<void> {
     await this.disableInternal();
@@ -213,7 +200,6 @@ export class FocusService {
     const focusState = await Storage.get<FocusState>('focusState');
     if (!focusState?.isActive || focusState.source !== 'pomodoro') return;
 
-    await recordCountedMinutes(focusState);
     await Storage.set('focusState', {
       ...focusState,
       countingStartedAt: undefined,
@@ -230,12 +216,8 @@ export class FocusService {
     });
   }
 
-  private static async disableInternal(options?: { skipStats?: boolean; preserveManualSetting?: boolean }): Promise<void> {
+  private static async disableInternal(options?: { preserveManualSetting?: boolean }): Promise<void> {
     const focusState = await Storage.get<FocusState>('focusState');
-    if (focusState?.isActive && !options?.skipStats && focusState.source !== 'flowtime') {
-      await recordCountedMinutes(focusState);
-    }
-
     const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
     const focusRuleIds = existingRules
       .filter((r: { id: number }) => r.id >= FOCUS_RULE_ID_START && r.id <= FOCUS_RULE_ID_END)
@@ -434,7 +416,7 @@ export class FocusService {
   static async cleanupStaleRules(): Promise<void> {
     const focusState = await Storage.get<FocusState>('focusState');
     if (!focusState?.isActive) {
-      await this.disableInternal({ skipStats: true });
+      await this.disableInternal();
       return;
     }
 
@@ -451,7 +433,7 @@ export class FocusService {
         (adhdSettings.flowtimeTimer?.autoFocusEnabled ?? false);
 
       if (!autoFocusEnabled || !pomodoroState?.isActive || pomodoroState.isPaused || pomodoroState.mode !== 'flowtime') {
-        await this.disableInternal({ skipStats: true });
+        await this.disableInternal();
       }
       return;
     }
@@ -463,7 +445,7 @@ export class FocusService {
 
     const autoEnableWithPomodoro = focusSettings?.autoEnableWithPomodoro ?? true;
     if (!autoEnableWithPomodoro || !pomodoroState?.isActive || pomodoroState.isPaused || pomodoroState.mode === 'flowtime' || pomodoroState.mode === 'flowtime-break') {
-      await this.disableInternal({ skipStats: true });
+      await this.disableInternal();
       return;
     }
 
@@ -473,7 +455,7 @@ export class FocusService {
           await this.pausePomodoroCounting();
         }
       } else {
-        await this.disableInternal({ skipStats: true });
+        await this.disableInternal();
       }
     }
   }

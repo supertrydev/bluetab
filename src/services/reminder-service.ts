@@ -27,6 +27,7 @@
  *       Does not handle notification button click routing (service-worker.ts).
  */
 
+import { createUncountedTab } from '@/services/stats-service';
 import { IS_FIREFOX } from '@/platform/browser-target';
 import { ALARM_NAMES } from '@/config/alarms';
 import { initI18n, t as translate } from '@/i18n';
@@ -202,7 +203,7 @@ export class ReminderService {
     // even if the notification fails or is dismissed without interaction
     for (const url of reminder.targetUrls) {
       try {
-        await chrome.tabs.create({ url, active: false });
+        await createUncountedTab({ url, active: false });
       } catch (tabErr) {
         console.error(`${LOG_PREFIX} Could not open tab ${url}:`, tabErr);
       }
@@ -276,7 +277,7 @@ export class ReminderService {
     }
 
     for (const url of reminder.targetUrls) {
-      await chrome.tabs.create({ url });
+      await createUncountedTab({ url });
     }
 
     console.log(

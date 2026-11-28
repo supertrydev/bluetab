@@ -1,706 +1,298 @@
-/**
- * @module options/components/StatsDashboard
- *
- * WHY:  Users need a way to see their tab usage patterns over time —
- *       how many tabs they've saved, which domains they visit most,
- *       and how their Pomodoro focus sessions relate to browsing activity.
- *
- * WHAT: Craft.do-inspired statistics dashboard with glass metric cards,
- *       trend indicators, SVG bar chart, top sites with favicons,
- *       pill period switcher, and hero section.
- *
- * HOW:  - Loads data from StatsService, PomodoroService, and getStorageUsage
- *       - Computes retroactive baseline on first visit if not yet done
- *       - Fetches 2x period for trend comparison (current vs previous)
- *       - Pure SVG chart — no charting library
- *       - Radix Tabs with pill styling for period switching
- *
- * NOT:  Does not write stats — that is the service worker's job via StatsService.
- *       Does not manage opt-out — that is StatsSettings in the settings page.
- */
-
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import {
-  BarChart2,
-  Globe,
-  Layers,
-  MousePointerClick,
-  Timer,
-  Zap,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-  AlertTriangle,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { StatsService } from '@/services/stats-service';
-import { PomodoroService } from '@/services/pomodoro-service';
-import { Storage } from '@/utils/storage';
-import type { DailyStats } from '@/types/stats';
-import type { PomodoroSession } from '@/types/productivity';
-import type { TabGroup } from '@/types/models';
-import { getLocaleTag, t as translate } from '@/i18n';
+import { BarChart2, Globe, Layers, MousePointerClick, Timer } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { getLocaleTag } from '@/i18n';
 import { formatHourOfDay, getLocaleWeekInfo } from '@/i18n/format';
-import { resolveDomainDisplayTitle } from './stats-display';
+import { cn } from '@/lib/utils';
+import { statsIconUrl, type StatsSiteTab } from '@/platform/stats-icon';
+import { StatsService, STATS_STORAGE_KEY } from '@/services/stats-service';
+import { LOCAL_SITE, siteNameFromTabs } from '@/services/stats-sites';
+import type { TabGroup } from '@/types/models';
+import type { HardFocusState, PomodoroSession, PomodoroState } from '@/types/productivity';
+import type { StatsState } from '@/types/stats';
+import { Storage } from '@/utils/storage';
+import { formatStatsDuration, runningFocusIntervals, sumSites } from '@/utils/stats-time';
+import {
+  buildChartSlots, chartScale, comparePeriods, daysFor, focusFor, getPeriods, hasCountHistory, PERIODS,
+  totalsFor, type Period,
+} from './stats-display';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type Period = 'day' | 'week' | 'month' | 'year';
-
-interface AggregateResult {
-  totalCreated: number;
-  totalRemoved: number;
-  totalActivated: number;
-  topDomains: { domain: string; count: number }[];
-  totalGroupsSaved: number;
-}
-
-interface Trend {
-  value: number; // percentage change
-  label: string; // e.g. "from yesterday"
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function getPeriodDays(period: Period): number {
-  return period === 'day' ? 1 : period === 'week' ? 7 : period === 'month' ? 30 : 365;
-}
-
-/** Get the start-of-period ISO date string (local timezone). */
-function getPeriodStartIso(period: Period): string {
-  const now = new Date();
-  if (period === 'day') {
-    return toLocalIso(now);
-  }
-  if (period === 'week') {
-    return toLocalIso(getStartOfWeek(now));
-  }
-  if (period === 'month') {
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-  }
-  // year
-  return `${now.getFullYear()}-01-01`;
-}
-
-function getPeriodLabel(period: Period): string {
-  return period === 'day'
-    ? translate('options.stats.trend.yesterday')
-    : period === 'week'
-      ? translate('options.stats.trend.lastWeek')
-      : period === 'month'
-        ? translate('options.stats.trend.lastMonth')
-        : translate('options.stats.trend.lastYear');
-}
-
-function calcTrend(current: number, previous: number, label: string): Trend | undefined {
-  if (previous === 0 && current === 0) return undefined;
-  if (previous === 0) return { value: 100, label };
-  const pct = Math.round(((current - previous) / previous) * 100);
-  if (pct === 0) return undefined;
-  return { value: pct, label };
-}
-
-const MAX_TOP_DOMAINS = 10;
-
-/**
- * Phase 12 (ADHD-27): Format labeled session counts for display.
- *
- * Rules (from CONTEXT.md §Flowtime Timer §decisions "Honest Flowtime stats model"):
- *   - If both modes have non-zero counts: "N Pomodoro(s) · M Flowtime(s)"
- *   - If only one mode is non-zero: show that mode only (hide-when-zero)
- *   - If both zero: return null (caller shows "--" per Phase 7 Wrapped precedent)
- *
- * Singular/plural: 1 Pomodoro / N Pomodoros; 1 Flowtime / N Flowtimes.
- *
- * @returns formatted string or null (if both counts are 0)
- */
-export function formatSessionCounts(pomodoro: number, flowtime: number): string | null {
-  if (pomodoro === 0 && flowtime === 0) return null;
-
-  const pomodoroStr = pomodoro > 0
-    ? translate('options.stats.sessionCount.pomodoro', { count: pomodoro })
-    : null;
-  const flowtimeStr = flowtime > 0
-    ? translate('options.stats.sessionCount.flowtime', { count: flowtime })
-    : null;
-
-  return [pomodoroStr, flowtimeStr].filter(Boolean).join(' · ');
-}
-
-function buildAggregate(entries: DailyStats[]): AggregateResult {
-  let totalCreated = 0;
-  let totalRemoved = 0;
-  let totalActivated = 0;
-  let totalGroupsSaved = 0;
-  const domainMap: Record<string, number> = {};
-
-  for (const entry of entries) {
-    totalCreated += entry.tabsCreated;
-    totalRemoved += entry.tabsRemoved;
-    totalActivated += entry.tabsActivated;
-    totalGroupsSaved += entry.groupsSaved;
-    for (const [domain, count] of Object.entries(entry.domainCounts)) {
-      domainMap[domain] = (domainMap[domain] ?? 0) + count;
-    }
-  }
-
-  const topDomains = Object.entries(domainMap)
-    .map(([domain, count]) => ({ domain, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, MAX_TOP_DOMAINS);
-
-  return { totalCreated, totalRemoved, totalActivated, topDomains, totalGroupsSaved };
-}
-
-interface ChartSlot {
-  label: string;
-  fullLabel: string;
-  value: number;
-}
-
-/** First day of the week containing `date`, using the locale's week rules. */
-function getStartOfWeek(date: Date): Date {
-  const { firstDay } = getLocaleWeekInfo();
-  const start = new Date(date);
-  start.setDate(date.getDate() - ((date.getDay() - firstDay + 7) % 7));
-  return start;
-}
-
-/** Format a Date as YYYY-MM-DD in local timezone (not UTC). */
-function toLocalIso(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function buildChartData(stats: DailyStats[], period: Period): ChartSlot[] {
-  const now = new Date();
-  const statsMap = new Map(stats.map((s) => [s.date, s]));
-  const localeTag = getLocaleTag();
-
-  if (period === 'day') {
-    // 24 hourly slots using real hourlyCounts data
-    const todayIso = toLocalIso(now);
-    const entry = statsMap.get(todayIso);
-    const hourly = entry?.hourlyCounts;
-    const currentHour = now.getHours();
-    // Hour labels follow the locale and Settings > Time format ("09:00" / "9:00 AM").
-    return Array.from({ length: 24 }, (_, h) => ({
-      label: h % 4 === 0 ? formatHourOfDay(h) : '',
-      fullLabel: formatHourOfDay(h),
-      value: h <= currentHour ? (hourly?.[h] ?? 0) : 0,
-    }));
-  }
-
-  if (period === 'week') {
-    // 7 slots from the locale's first day of the week (Monday in tr/en-GB,
-    // Sunday in en-US, Saturday in many Arabic regions).
-    const monday = getStartOfWeek(now);
-    monday.setHours(0, 0, 0, 0);
-    const todayIso = toLocalIso(now);
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
-      const iso = toLocalIso(d);
-      const isFuture = iso > todayIso;
-      const entry = !isFuture ? statsMap.get(iso) : undefined;
-      return {
-        label: new Intl.DateTimeFormat(localeTag, { weekday: 'short' }).format(d),
-        fullLabel: d.toLocaleDateString(localeTag, { weekday: 'long', month: 'short', day: 'numeric' }),
-        value: entry ? entry.tabsCreated + entry.tabsActivated : 0,
-      };
-    });
-  }
-
-  if (period === 'month') {
-    // Days in current month
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayIso = toLocalIso(now);
-    return Array.from({ length: daysInMonth }, (_, i) => {
-      const d = new Date(year, month, i + 1);
-      const iso = toLocalIso(d);
-      const isFuture = iso > todayIso;
-      const entry = !isFuture ? statsMap.get(iso) : undefined;
-      return {
-        label: (i + 1) % 5 === 1 ? `${i + 1}` : '',
-        fullLabel: d.toLocaleDateString(localeTag, { month: 'short', day: 'numeric' }),
-        value: entry ? entry.tabsCreated + entry.tabsActivated : 0,
-      };
-    });
-  }
-
-  // Year: 12 equal slots (months), aggregate daily stats per month
-  const year = now.getFullYear();
-  const currentMonth = now.getMonth();
-  return Array.from({ length: 12 }, (_, m) => {
-    let total = 0;
-    if (m <= currentMonth) {
-      for (const [date, entry] of statsMap) {
-        const d = new Date(date);
-        if (d.getFullYear() === year && d.getMonth() === m) {
-          total += entry.tabsCreated + entry.tabsActivated;
-        }
-      }
-    }
-    const monthDate = new Date(year, m, 1);
-    const monthLabel = new Intl.DateTimeFormat(localeTag, { month: 'short' }).format(monthDate);
-    return {
-      label: monthLabel,
-      fullLabel: new Intl.DateTimeFormat(localeTag, { month: 'long', year: 'numeric' }).format(monthDate),
-      value: total,
-    };
+function ActivityChart({ slots, locale }: {
+  slots: ReturnType<typeof buildChartSlots>;
+  locale: string;
+}) {
+  const { t } = useTranslation();
+  const scale = chartScale(Math.max(...slots.map(slot => slot.value ?? 0)));
+  const units = new Intl.NumberFormat(locale, {
+    style: 'unit', unit: scale.useHours ? 'hour' : 'minute', unitDisplay: 'short', maximumFractionDigits: 2,
   });
-}
-
-function sumStats(entries: DailyStats[]): { created: number; activated: number; groupsSaved: number } {
-  let created = 0, activated = 0, groupsSaved = 0;
-  for (const e of entries) {
-    created += e.tabsCreated;
-    activated += e.tabsActivated;
-    groupsSaved += e.groupsSaved;
-  }
-  return { created, activated, groupsSaved };
-}
-
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  subtext,
-  trend,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string | number;
-  subtext?: string;
-  trend?: Trend;
-}) {
-  return (
-    <div className="relative rounded-lg bg-glass-bg backdrop-blur-md border border-border-glass p-5 space-y-2 hover-lift transition-all duration-300 overflow-hidden">
-      {/* Icon — top right, subtle */}
-      <Icon className="absolute top-5 end-5 w-4 h-4 text-muted-foreground" />
-
-      {/* Label */}
-      <p className="pe-6 text-sm text-muted-foreground">
-        {label}
-      </p>
-
-      {/* Value */}
-      <p dir="auto" className="text-2xl font-semibold tracking-tight text-text-strong tabular-nums">
-        {typeof value === 'number' ? value.toLocaleString(getLocaleTag()) : value}
-      </p>
-
-      {/* Trend + Subtext */}
-      <div className="flex items-center gap-2 min-h-[18px]">
-        {trend && (
-          <span className={cn(
-            'flex items-center gap-0.5 text-xs font-medium',
-            trend.value > 0 ? 'text-success' : trend.value < 0 ? 'text-danger' : 'text-muted-foreground'
-          )}>
-            {trend.value > 0 ? <TrendingUp className="w-3 h-3" /> : trend.value < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
-            {new Intl.NumberFormat(getLocaleTag(), { style: 'percent', signDisplay: 'exceptZero' }).format(trend.value / 100)}
-            <span className="text-muted-foreground font-normal ms-0.5">{trend.label}</span>
-          </span>
-        )}
-        {!trend && subtext && (
-          <span className="text-xs text-muted-foreground">{subtext}</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ActivityChart({ data }: { data: ChartSlot[] }) {
-  const maxValue = Math.max(...data.map((d) => d.value), 1);
-  const n = data.length;
-  const gapPx = n <= 7 ? 4 : n <= 12 ? 3 : n <= 24 ? 2 : 1;
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const cellValue = (value?: number) =>
+    value === undefined ? t('options.stats.future') : formatStatsDuration(value, locale);
 
   return (
-    <div dir="ltr" className="flex-1 flex flex-col overflow-hidden relative">
-      {/* Tooltip */}
-      {hoveredIdx !== null && (
-        <div className="absolute top-0 right-0 px-2.5 py-1.5 rounded-sm bg-bg-2 border border-border-glass text-xs shadow-md z-10">
-          <span className="text-muted-foreground">{data[hoveredIdx].fullLabel}</span>
-          <span className="ml-2 font-mono font-semibold text-text-strong">{data[hoveredIdx].value}</span>
-          <span className="ml-1 text-muted-foreground">{translate('options.stats.tabsUnit')}</span>
+    <>
+      <div className="flex min-w-0 gap-2 sm:gap-3">
+        <div aria-hidden="true" className="relative mt-8 h-44 w-12 shrink-0 sm:w-14">
+          {scale.ticks.map(tick => (
+            <span key={tick} className="absolute end-0 -translate-y-1/2 whitespace-nowrap text-xs tabular-nums"
+              style={{ top: `${100 - tick / scale.max * 100}%` }}>
+              {units.format(tick / scale.unit)}
+            </span>
+          ))}
         </div>
-      )}
-
-      {/* Horizontal bars — each row: label | bar | value */}
-      <div className="flex-1 flex flex-col justify-between" style={{ gap: `${gapPx}px` }}>
-        {data.map((d, i) => {
-          const pct = d.value === 0 ? 0 : Math.max(3, (d.value / maxValue) * 100);
-          return (
-            <div
-              key={`row-${i}`}
-              className="flex items-center gap-2 cursor-pointer group"
-              onMouseEnter={() => setHoveredIdx(i)}
-              onMouseLeave={() => setHoveredIdx(null)}
-            >
-              {/* Label */}
-              <span className="w-10 text-xs text-muted-foreground text-right shrink-0 tabular-nums">
-                {d.label}
-              </span>
-              {/* Bar */}
-              <div className="flex-1 flex items-center">
-                <div
-                  className={cn(
-                    'rounded-r-[4px] transition-all duration-200',
-                    d.value === 0 ? 'bg-border' : hoveredIdx === null || hoveredIdx === i ? 'bg-chart' : 'bg-chart/40',
+        <div className="min-w-0 flex-1">
+          <div className="relative mt-8 h-44">
+            {scale.ticks.map(tick => (
+              <div key={tick} aria-hidden="true" className="absolute inset-x-0 border-t border-foreground/25"
+                style={{ bottom: `${tick / scale.max * 100}%` }} />
+            ))}
+            <div className="relative grid h-full" style={{ gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))` }}>
+              {slots.map((slot, index) => (
+                <div key={slot.fullLabel} tabIndex={0} role="img"
+                  aria-label={slot.value === undefined ? `${slot.fullLabel}, ${cellValue()}`
+                    : t('options.stats.chartValue', { label: slot.fullLabel, value: cellValue(slot.value) })}
+                  aria-current={slot.current ? 'time' : undefined}
+                  className={cn('group/column relative flex min-w-0 flex-col justify-end outline-offset-2 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
+                    slot.current && 'bg-blue-700/10 dark:bg-blue-300/15')}>
+                  {!!slot.value && (
+                    <span aria-hidden="true" className={cn('mx-[12%] rounded-t-sm',
+                      slot.current ? 'bg-blue-800 dark:bg-blue-200' : 'bg-blue-600 dark:bg-blue-400')}
+                      style={{ height: `${Math.max(1, slot.value / scale.max * 100)}%` }} />
                   )}
-                  style={{
-                    width: d.value === 0 ? '2px' : `${pct}%`,
-                    height: n <= 12 ? '12px' : n <= 24 ? '6px' : '4px',
-                  }}
-                />
-              </div>
+                  <span aria-hidden="true" className={cn(
+                    'pointer-events-none absolute bottom-full z-20 mb-2 hidden whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground shadow-sm group-hover/column:block group-focus/column:block',
+                    index < slots.length / 2 ? 'start-0' : 'end-0',
+                  )}>
+                    {slot.fullLabel} · {cellValue(slot.value)}
+                  </span>
+                </div>
+              ))}
             </div>
-          );
-        })}
+          </div>
+          <div aria-hidden="true" className="mt-2 grid text-center text-xs"
+            style={{ gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))` }}>
+            {slots.map(slot => (
+              <span key={slot.fullLabel} className="min-w-0 truncate" title={slot.label}>{slot.label}</span>
+            ))}
+          </div>
+        </div>
       </div>
-    </div>
+      <table className="sr-only">
+        <caption>{t('options.stats.chartTitle')}</caption>
+        <thead><tr><th scope="col">{t('options.stats.timeSlot')}</th><th scope="col">{t('options.stats.cards.activeTime')}</th></tr></thead>
+        <tbody>{slots.map(slot => (
+          <tr key={slot.fullLabel}>
+            <th scope="row">{slot.fullLabel}</th><td>{cellValue(slot.value)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
+function SiteIcon({ name, src }: { name: string; src?: string }) {
+  const [failure, setFailure] = useState<string>();
+  return (
+    <span aria-hidden="true" className="grid size-7 shrink-0 place-content-center overflow-hidden rounded-md bg-accent text-xs font-semibold">
+      {src && failure !== src
+        ? <img className="size-5" src={src} alt="" onError={() => setFailure(src)} />
+        : Array.from(name)[0]}
+    </span>
+  );
+}
 
-export function StatsDashboard({
-  sidebarTrigger,
-}: {
-  sidebarTrigger: React.ReactNode;
-}) {
-  const [stats, setStats] = useState<DailyStats[]>([]);
-  const [prevStats, setPrevStats] = useState<DailyStats[]>([]);
-  const [aggregate, setAggregate] = useState<AggregateResult | null>(null);
-  const [pomodoroHistory, setPomodoroHistory] = useState<PomodoroSession[]>([]);
-  const [period, setPeriod] = useState<Period>('week');
+export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const [state, setState] = useState<StatsState>();
   const [groups, setGroups] = useState<TabGroup[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isOptedOut, setIsOptedOut] = useState(false);
-
-  const loadData = useCallback(async (currentPeriod: Period) => {
-    setIsLoading(true);
-    try {
-      setIsOptedOut(await StatsService.isOptedOut());
-      const periodStart = getPeriodStartIso(currentPeriod);
-      // Fetch enough raw data to cover current + previous period for trend comparison
-      const days = getPeriodDays(currentPeriod);
-      const [rawStats, history, storedGroups] = await Promise.all([
-        StatsService.getDailyStats(days * 2),
-        PomodoroService.getHistory(),
-        Storage.get<TabGroup[]>('groups'),
-      ]);
-
-      // Current period: entries >= periodStart
-      const dailyStats = rawStats.filter((d) => d.date >= periodStart);
-      // Previous period: entries before periodStart
-      const prev = rawStats.filter((d) => d.date < periodStart);
-
-      // Build aggregate from current period entries (not raw)
-      const aggregateResult = buildAggregate(dailyStats);
-
-      setStats(dailyStats);
-      setPrevStats(prev);
-      setAggregate(aggregateResult);
-      setPomodoroHistory(history);
-      setGroups(storedGroups || []);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const [recentTabs, setRecentTabs] = useState<StatsSiteTab[]>([]);
+  const [history, setHistory] = useState<PomodoroSession[]>([]);
+  const [timer, setTimer] = useState<PomodoroState>();
+  const [hardFocus, setHardFocus] = useState<HardFocusState>();
+  const [period, setPeriod] = useState<Period>('week');
+  const [now, setNow] = useState(() => new Date());
+  const { firstDay } = getLocaleWeekInfo();
+  const locale = getLocaleTag();
 
   useEffect(() => {
-    const init = async () => {
-      const state = await StatsService.getState();
-      if (!state.baselineComputed) {
-        const storedGroups = (await Storage.get<TabGroup[]>('groups')) || [];
-        await StatsService.computeRetroactiveBaseline(storedGroups);
-      }
-      await loadData(period);
+    let disposed = false;
+    const updateState = (value: StatsState) => {
+      if (disposed) return;
+      setState(value);
+      setNow(new Date());
     };
-    init();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void StatsService.getState().then(updateState);
+    void Storage.get<TabGroup[]>('groups').then(data => { if (!disposed) setGroups(data ?? []); });
+    void Storage.get<PomodoroSession[]>('pomodoroHistory').then(data => { if (!disposed) setHistory(data ?? []); });
+    void Storage.get<PomodoroState>('pomodoroState').then(data => { if (!disposed) setTimer(data ?? undefined); });
+    void Storage.get<HardFocusState>('hardFocusState').then(data => { if (!disposed) setHardFocus(data ?? undefined); });
+    void chrome.tabs.query({}).then(tabs => {
+      if (!disposed) setRecentTabs(tabs.map(({ url, title, favIconUrl }) => ({ url, title, favicon: favIconUrl })));
+    }).catch(() => {});
+    const onChange: Parameters<typeof chrome.storage.onChanged.addListener>[0] = (changes, area) => {
+      if (area !== 'local') return;
+      if (changes[STATS_STORAGE_KEY]?.newValue) updateState(changes[STATS_STORAGE_KEY].newValue);
+      if (changes.groups) setGroups(changes.groups.newValue ?? []);
+      if (changes.pomodoroHistory) setHistory(changes.pomodoroHistory.newValue ?? []);
+      if (changes.pomodoroState) setTimer(changes.pomodoroState.newValue);
+      if (changes.hardFocusState) setHardFocus(changes.hardFocusState.newValue);
+    };
+    chrome.storage.onChanged.addListener(onChange);
+    const clock = setInterval(() => setNow(new Date()), 60_000);
+    return () => {
+      disposed = true;
+      clearInterval(clock);
+      chrome.storage.onChanged.removeListener(onChange);
+    };
   }, []);
 
-  const [didInit, setDidInit] = useState(false);
-  useEffect(() => {
-    if (!didInit) { setDidInit(true); return; }
-    loadData(period);
-  }, [period, loadData, didInit]);
+  const windows = getPeriods(period, now, firstDay);
+  const { current, comparable, previous } = windows;
+  const daily = state?.daily ?? [];
+  const currentDays = daysFor(daily, current);
+  const totals = totalsFor(daily, current, true);
+  const matchingCurrent = totalsFor(daily, comparable, comparable.end === current.end);
+  const prior = totalsFor(daily, previous);
+  const comparisonRecorded = state ? hasCountHistory(state, previous.start) : false;
+  const timeRecorded = currentDays.some(day => day.activeMs !== undefined);
+  const timeComparable = state?.activeSince !== undefined && state.activeSince <= previous.start;
+  const duration = (ms: number) => formatStatsDuration(ms, locale);
+  const number = new Intl.NumberFormat(locale);
+  const percentage = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+  const change = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0, signDisplay: 'exceptZero' });
+  const comparison = (value: number, priorValue: number, available: boolean) => {
+    const result = comparePeriods(value, priorValue, available);
+    if (result.kind === 'missing') return t('options.stats.comparisonNoData');
+    if (result.kind === 'zero') return t('options.stats.comparisonZero', { period: t(`options.stats.trend.${period}`) });
+    return t('options.stats.comparison', { change: change.format(result.value), period: t(`options.stats.trend.${period}`) });
+  };
 
-  // Derived values
-  const totalTabs = groups.reduce((sum, g) => sum + g.tabs.length, 0);
-  const activeGroups = groups.length;
-  const topDomain = aggregate?.topDomains[0]?.domain ?? '—';
-  const topDomainCount = aggregate?.topDomains[0]?.count;
-  const topSiteTitle = topDomain === '—'
-    ? translate('options.stats.noData')
-    : resolveDomainDisplayTitle(topDomain, groups);
-
-  const today = toLocalIso(new Date());
-  const yDate = new Date(); yDate.setDate(yDate.getDate() - 1);
-  const yesterday = toLocalIso(yDate);
-  const todayEntry = stats.find((s) => s.date === today);
-  const yesterdayEntry = stats.find((s) => s.date === yesterday);
-  const tabsToday = todayEntry ? todayEntry.tabsCreated : 0;
-  const tabsYesterday = yesterdayEntry ? yesterdayEntry.tabsCreated : 0;
-
-  const periodMs = getPeriodDays(period) * 24 * 60 * 60 * 1000;
-  // Phase 12 (ADHD-27): Partition by mode discriminator.
-  // Existing sessions without `mode` field default to 'pomodoro' (backward compat).
-  // Focus minutes remain mode-agnostic (both modes contribute equally).
-  const workInPeriod = pomodoroHistory.filter(
-    (s) => s.type === 'work' && s.completedAt >= Date.now() - periodMs,
-  );
-  const pomodoroInPeriod = workInPeriod.filter(
-    (s) => (s.mode ?? 'pomodoro') === 'pomodoro',
-  );
-  const flowtimeInPeriod = workInPeriod.filter(
-    (s) => s.mode === 'flowtime',
-  );
-  // Keep the combined count for trend comparison (total work sessions)
-  const allWorkInPeriod = workInPeriod;
-  const allWorkInPrev = pomodoroHistory.filter(
-    (s) => s.type === 'work' && s.completedAt >= Date.now() - periodMs * 2 && s.completedAt < Date.now() - periodMs,
-  );
-  // allWorkInPrev used for trend comparison; pomodoroInPrev alias removed (ADHD-27 refactor)
-
-  // Trend calculations
-  const currentSum = sumStats(stats);
-  const prevSum = sumStats(prevStats);
-  const trendLabel = getPeriodLabel(period);
-
-  const chartData = buildChartData(stats, period);
+  const sites = sumSites(currentDays).slice(0, 10);
+  const siteTabs = [...recentTabs, ...groups.flatMap(group => group.tabs)];
+  const nameFor = (site: string) =>
+    site === LOCAL_SITE ? t('options.stats.local') : siteNameFromTabs(site, siteTabs);
+  const siteShare = (ms: number) => percentage.format(totals.activeMs ? ms / totals.activeMs : 0);
+  const leading = sites[0];
+  const legacyWork = history.filter(session => session.type === 'work'
+    && session.completedAt >= current.start && session.completedAt < current.end
+    && session.completedAt < (state?.recordingSince ?? Infinity) && !state?.clearedAt);
+  const pomodoro = totals.pomodoro + legacyWork.filter(session => session.mode !== 'flowtime').length;
+  const flowtime = totals.flowtime + legacyWork.filter(session => session.mode === 'flowtime').length;
+  const sessionCounts = [
+    t('options.stats.sessionCount.pomodoro', { count: pomodoro, numeric: number.format(pomodoro) }),
+    t('options.stats.sessionCount.flowtime', { count: flowtime, numeric: number.format(flowtime) }),
+  ].join(' · ');
+  const live = state?.optOut ? [] : runningFocusIntervals(+now, state?.enabledSince ?? Infinity, timer, hardFocus);
+  const liveFocus = focusFor(currentDays, current, totals.focusMs, live);
+  const cards = [
+    { key: 'activeTime', icon: BarChart2, value: duration(totals.activeMs),
+      detail: comparison(matchingCurrent.activeMs, prior.activeMs, timeComparable) },
+    { key: 'mostTime', icon: Globe, value: leading ? nameFor(leading.site) : t('options.stats.noData'),
+      detail: leading && `${duration(leading.activeMs)} · ${siteShare(leading.activeMs)}` },
+    { key: 'focusTime', icon: Timer, value: duration(liveFocus) },
+    { key: 'focusSessions', icon: Timer, value: sessionCounts },
+    { key: 'tabsOpened', icon: MousePointerClick, value: number.format(totals.created),
+      detail: comparison(matchingCurrent.created, prior.created, comparisonRecorded && !prior.unknownCreated && !matchingCurrent.unknownCreated) },
+    { key: 'groupsSaved', icon: Layers, value: number.format(totals.groups),
+      detail: comparison(matchingCurrent.groups, prior.groups, comparisonRecorded && !prior.unknownGroups && !matchingCurrent.unknownGroups) },
+    { key: 'savedTabsNow', icon: Layers, value: number.format(groups.reduce((sum, group) => sum + group.tabs.length, 0)) },
+    { key: 'savedGroupsNow', icon: Layers, value: number.format(groups.length) },
+  ] as const;
 
   return (
-    <div className="flex flex-col min-h-screen">
-      {/* Header */}
-      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center gap-2 border-b border-border-glass px-4 bg-glass-bg backdrop-blur-md">
+    <div className="flex min-h-screen flex-col" dir={i18n.dir()}>
+      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center gap-2 border-b border-border-glass bg-glass-bg px-4 backdrop-blur-md">
         {sidebarTrigger}
-        <div className="flex items-center gap-2">
-          <BarChart2 className="h-5 w-5 text-primary" />
-          <div>
-            <h1 className="text-lg font-semibold text-text-strong">{translate('options.stats.title')}</h1>
-            <p className="text-xs text-text-muted">{translate('options.stats.subtitle')}</p>
-          </div>
+        <BarChart2 aria-hidden="true" className="size-5 text-primary" />
+        <div>
+          <h1 className="text-lg font-semibold text-foreground">{t('options.stats.title')}</h1>
+          <p className="text-xs text-foreground">{t('options.stats.subtitle')}</p>
         </div>
       </header>
-
-      {isOptedOut && (
-        <div className="mx-6 sm:mx-8 mt-4 flex items-center gap-3 p-3 rounded-lg bg-warning-muted border border-warning/30 text-sm">
-          <AlertTriangle className="w-5 h-5 text-warning shrink-0" />
-          <div>
-            <p className="font-medium text-warning">{translate('options.stats.trackingDisabledTitle')}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {translate('options.stats.trackingDisabledDescriptionPrefix')}{' '}
-              <a
-                href={chrome.runtime.getURL('src/settings/index.html')}
-                className="text-primary underline hover:no-underline"
-              >
-                {translate('options.stats.settingsLink')}
-              </a>{' '}
-              {translate('options.stats.trackingDisabledDescriptionSuffix')}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="flex-1 p-6 sm:p-8 space-y-8 bg-background">
-        {isLoading ? (
-          <div className="flex items-center justify-center h-48 text-muted-foreground">
-            {translate('options.stats.loading')}
-          </div>
-        ) : (
+      <div className="flex-1 space-y-6 bg-background p-4 sm:p-8">
+        {!state ? <p role="status">{t('options.stats.loading')}</p> : (
           <>
-            {/* Hero Section */}
-            <div className="space-y-2">
-              <h2 className="text-2xl font-semibold tracking-tight text-text-strong">{translate('options.stats.heroTitle')}</h2>
-              <p className="text-sm text-muted-foreground max-w-lg leading-relaxed">
-                {translate('options.stats.heroDescription')}
+            {state.optOut && (
+              <p className="rounded-lg border border-border bg-accent p-3 text-sm text-foreground">
+                {t('options.stats.trackingDisabledTitle')}{' '}
+                <a href={chrome.runtime.getURL('src/settings/index.html')} className="underline">
+                  {t('options.stats.settingsLink')}
+                </a>
               </p>
-            </div>
-
-            {/* Metric Cards Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              <StatCard
-                icon={Layers}
-                label={translate('options.stats.cards.totalTabsSaved')}
-                value={totalTabs}
-                subtext={translate('options.stats.acrossGroups', { count: activeGroups })}
-              />
-              <StatCard
-                icon={Layers}
-                label={translate('options.stats.cards.activeGroups')}
-                value={activeGroups}
-                subtext={translate('options.stats.organizedWorkspaces')}
-              />
-              <StatCard
-                icon={Timer}
-                label={translate('options.stats.cards.focusTime')}
-                value={(() => {
-                  const focusMins = stats.reduce((s, d) => s + (d.focusMinutes ?? 0), 0);
-                  if (focusMins < 60) return translate('options.stats.focusMinutesShort', { count: focusMins });
-                  const h = Math.floor(focusMins / 60);
-                  const m = focusMins % 60;
-                  return m > 0
-                    ? translate('options.stats.focusHoursMinutes', { hours: h, minutes: m })
-                    : translate('options.stats.focusHours', { hours: h });
-                })()}
-                trend={calcTrend(
-                  stats.reduce((s, d) => s + (d.focusMinutes ?? 0), 0),
-                  prevStats.reduce((s, d) => s + (d.focusMinutes ?? 0), 0),
-                  trendLabel
-                )}
-              />
-              <StatCard
-                icon={Globe}
-                label={translate('options.stats.cards.topSite')}
-                value={topSiteTitle}
-                subtext={topDomainCount !== undefined ? translate('options.stats.visits', { count: topDomainCount }) : undefined}
-              />
-              <StatCard
-                icon={MousePointerClick}
-                label={translate('options.stats.cards.tabsOpenedToday')}
-                value={tabsToday}
-                trend={calcTrend(tabsToday, tabsYesterday, translate('options.stats.trend.fromYesterday'))}
-              />
-              <StatCard
-                icon={Zap}
-                label={translate('options.stats.cards.tabActions')}
-                value={currentSum.created + currentSum.activated}
-                trend={calcTrend(
-                  currentSum.created + currentSum.activated,
-                  prevSum.created + prevSum.activated,
-                  trendLabel
-                )}
-              />
-              <StatCard
-                icon={Timer}
-                label={translate('options.stats.cards.focusSessions')}
-                value={(() => {
-                  // Phase 12 (ADHD-27): labeled mode counts with hide-when-zero rule.
-                  // formatSessionCounts returns null when both are 0 → show "--".
-                  const labeled = formatSessionCounts(pomodoroInPeriod.length, flowtimeInPeriod.length);
-                  return labeled ?? translate('options.stats.noData');
-                })()}
-                trend={calcTrend(allWorkInPeriod.length, allWorkInPrev.length, trendLabel)}
-                subtext={
-                  !calcTrend(allWorkInPeriod.length, allWorkInPrev.length, trendLabel)
-                    ? translate('options.stats.focusMinutesLong', { count: allWorkInPeriod.reduce((s, p) => s + p.duration, 0) })
-                    : undefined
-                }
-              />
-              <StatCard
-                icon={Layers}
-                label={translate('options.stats.cards.groupsSaved')}
-                value={currentSum.groupsSaved}
-                trend={calcTrend(currentSum.groupsSaved, prevSum.groupsSaved, trendLabel)}
-              />
-            </div>
-
-            {/* Pill Period Switcher */}
-            <Tabs.Root value={period} onValueChange={(v) => setPeriod(v as Period)}>
-              <div className="flex">
-                <Tabs.List className="inline-flex h-10 items-stretch gap-0.5 rounded-full border border-border-glass bg-accent p-1">
-                  {(['day', 'week', 'month', 'year'] as Period[]).map((p) => (
-                    <Tabs.Trigger
-                      key={p}
-                      value={p}
-                      className="px-5 py-1.5 text-sm font-medium capitalize rounded-full transition-all duration-300 text-muted-foreground hover:text-text-strong data-[state=active]:bg-segment data-[state=active]:text-text-strong data-[state=active]:shadow-sm"
-                    >
-                      {translate(`options.stats.periods.${p}`)}
-                    </Tabs.Trigger>
+            )}
+            <Tabs.Root value={period} dir={i18n.dir()} onValueChange={value => setPeriod(value as Period)}>
+              <Tabs.List aria-label={t('options.stats.periodLabel')}
+                className="inline-flex max-w-full gap-1 rounded-full border border-border bg-accent p-1">
+                {PERIODS.map(value => (
+                  <Tabs.Trigger key={value} value={value}
+                    className="rounded-full px-3 py-1.5 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary data-[state=active]:bg-background data-[state=active]:font-semibold sm:px-5">
+                    {t(`options.stats.periods.${value}`)}
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+              <Tabs.Content value={period} className="mt-6 space-y-6">
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                  {cards.map(({ key, icon: Icon, value, ...card }) => (
+                    <section key={key} className="min-w-0 rounded-lg border border-border bg-card p-3 text-foreground sm:p-4">
+                      <h2 className="flex items-center gap-2 text-sm font-semibold">
+                        <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                        {t(`options.stats.cards.${key}`)}
+                      </h2>
+                      <p className="mt-2 break-words text-lg font-semibold tabular-nums sm:text-xl">
+                        {key === 'mostTime' && leading ? (
+                          <span className="flex items-center gap-2">
+                            <SiteIcon name={value} src={statsIconUrl(leading.site, siteTabs)} />
+                            <bdi className="min-w-0">{value}</bdi>
+                          </span>
+                        ) : <bdi>{value}</bdi>}
+                      </p>
+                      {'detail' in card && card.detail && <p className="mt-1 text-xs tabular-nums">{card.detail}</p>}
+                      <p className="mt-2 text-xs leading-relaxed">{t(`options.stats.descriptions.${key}`)}</p>
+                    </section>
                   ))}
-                </Tabs.List>
-              </div>
-
-              {(['day', 'week', 'month', 'year'] as Period[]).map((p) => (
-                <Tabs.Content key={p} value={p} className="mt-6">
-                  {/* Chart + Domains side by side */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {/* Activity Chart */}
-                    <div className="rounded-lg bg-glass-bg backdrop-blur-md border border-border-glass p-5 flex flex-col min-h-[320px]">
-                      <div className="flex items-center justify-between mb-4">
-                        <div>
-                          <h3 className="text-sm font-semibold text-text-strong">{translate('options.stats.dailyTabActivity')}</h3>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            {translate(`options.stats.activityDescriptions.${period}`)}
-                          </p>
-                        </div>
-                      </div>
-                      {chartData.every((d) => d.value === 0) ? (
-                        <p className="text-sm text-muted-foreground py-12 text-center">
-                          {translate('options.stats.noActivity')}
-                        </p>
-                      ) : (
-                        <ActivityChart data={chartData} />
-                      )}
-                    </div>
-
-                    {/* Top Sites */}
-                    <div className="rounded-lg bg-glass-bg backdrop-blur-md border border-border-glass p-5">
-                      <div className="mb-4">
-                        <h3 className="text-sm font-semibold text-text-strong">{translate('options.stats.topSites')}</h3>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {translate(`options.stats.topSiteDescriptions.${period}`)}
-                        </p>
-                      </div>
-                      {aggregate && aggregate.topDomains.length > 0 ? (
-                        <div className="space-y-3">
-                          {aggregate.topDomains.map((d) => {
-                            const maxCount = aggregate.topDomains[0].count;
-                            const pct = maxCount > 0 ? (d.count / maxCount) * 100 : 0;
-                            return (
-                              <div key={d.domain} className="space-y-1.5">
-                                <div className="flex items-center justify-between text-sm">
-                                  <span className="flex items-center gap-2 text-text-strong font-medium">
-                                      <img
-                                          src={`https://www.google.com/s2/favicons?domain=${d.domain}&sz=16`}
-                                          alt=""
-                                          className="w-4 h-4 rounded-xs"
-                                          onError={(e) => { e.currentTarget.style.display = 'none' }}
-                                        />
-                                        <bdi dir="auto">{resolveDomainDisplayTitle(d.domain, groups)}</bdi>
-                                      </span>
-                                      <span dir="ltr" className="text-muted-foreground text-sm tabular-nums">
-                                        {d.count}
-                                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  <section className="min-w-0 rounded-lg border border-border bg-card p-4 text-foreground sm:p-5">
+                    <h2 className="text-sm font-semibold">{t('options.stats.chartTitle')}</h2>
+                    {timeRecorded ? (
+                      <ActivityChart locale={locale} slots={buildChartSlots(currentDays, period, windows, locale, formatHourOfDay)} />
+                    ) : (
+                      <p className="mt-4 text-sm">
+                        {state.activeSince === undefined ? t('options.stats.noActivity')
+                          : t('options.stats.measuredFrom', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(state.activeSince) })}
+                      </p>
+                    )}
+                  </section>
+                  <section className="min-w-0 rounded-lg border border-border bg-card p-4 text-foreground sm:p-5">
+                    <h2 className="text-sm font-semibold">{t('options.stats.topSites')}</h2>
+                    {sites.length ? (
+                      <ol className="mt-4 space-y-3">
+                        {sites.map(({ site, activeMs }) => {
+                          const name = nameFor(site);
+                          return (
+                            <li key={site} className="flex items-center gap-3">
+                              <SiteIcon name={name} src={statsIconUrl(site, siteTabs)} />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                                  <bdi className="break-all font-medium">{name}</bdi>
+                                  <bdi className="text-xs tabular-nums">
+                                    {`${duration(activeMs)} · ${siteShare(activeMs)}`}
+                                  </bdi>
                                 </div>
-                                <div className="bg-muted h-2 overflow-hidden rounded-e-[4px]">
-                                  <div
-                                    className="bg-chart h-full rounded-e-[4px] transition-all duration-500"
-                                    style={{ width: `${pct}%` }}
-                                  />
+                                <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-accent">
+                                  <div className="h-full rounded-full bg-blue-600 dark:bg-blue-400"
+                                    style={{ width: `${activeMs / sites[0].activeMs * 100}%` }} />
                                 </div>
                               </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground py-12 text-center">
-                          {translate('options.stats.noSiteData')}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </Tabs.Content>
-              ))}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    ) : <p className="mt-4 text-sm">{t('options.stats.noSiteData')}</p>}
+                  </section>
+                </div>
+              </Tabs.Content>
             </Tabs.Root>
           </>
         )}

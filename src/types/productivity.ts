@@ -57,6 +57,8 @@ export interface PomodoroState {
    * Absent in Pomodoro mode; readers must guard with `state.mode === 'flowtime'`.
    */
   startTime?: number;
+  /** Start of the currently running work slice, reset on resume. */
+  statsStartedAt?: number;
 }
 
 export interface PomodoroPreset {

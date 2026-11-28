@@ -1,3 +1,4 @@
+import { StatsService } from '@/services/stats-service';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module services/mcp-server-service
@@ -678,6 +679,7 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
 async function appendGroup(group: TabGroup): Promise<void> {
   const existing = (await Storage.get<TabGroup[]>('groups')) ?? [];
   await Storage.set('groups', [...existing, group]);
+  await StatsService.recordGroupSaved();
 }
 
 async function patchGroup(

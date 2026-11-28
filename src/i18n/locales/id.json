@@ -405,8 +405,11 @@
     "stats": {
       "title": "Statistik",
       "trackingLabel": "Pelacakan Penggunaan Browser",
-      "trackingDescription": "Lacak tab yang dibuka dan ditutup serta kunjungan domain untuk dasbor statistik",
-      "trackingAria": "Pelacakan Penggunaan Browser"
+      "trackingDescription": "Catat waktu penjelajahan aktif, tab yang dibuka, grup yang disimpan, dan aktivitas fokus di perangkat ini.",
+      "trackingAria": "Pelacakan Penggunaan Browser",
+      "clear": "Hapus statistik",
+      "clearConfirm": "Hapus semua statistik yang tersimpan di perangkat ini?",
+      "error": "Pengaturan statistik gagal diperbarui. Coba lagi."
     },
     "backup": {
       "collapseFolder": "Ciutkan folder",
@@ -1764,16 +1767,16 @@
     "pastWrapped": {
       "title": "Wrapped Sebelumnya",
       "empty": "Belum ada riwayat Wrapped. Kembali pada 25 Nov - 7 Jan!",
-      "tabsSaved": "{{count}} tab disimpan",
+      "tabsSaved": "{{count}} tab dibuka",
       "replay": "Putar ulang"
     },
     "wrappedShare": {
       "title": "Bagikan tahun Anda",
       "copiedForPost": "Kartu Wrapped disalin - tempel di postingan Anda!",
       "copiedForMessage": "Kartu Wrapped disalin - tempel di pesan Anda!",
-      "tabsSaved": "tab disimpan",
+      "tabsSaved": "tab dibuka",
       "groups": "grup",
-      "topSites": "Situs teratas",
+      "topSites": "Situs dengan waktu aktif terbanyak",
       "saveAsPng": "Simpan sebagai PNG",
       "copyToClipboard": "Salin ke papan klip",
       "linkedinTitle": "Berbagi ke LinkedIn memerlukan URL Bluet - segera hadir",
@@ -1860,26 +1863,13 @@
     },
     "stats": {
       "title": "Statistik",
-      "subtitle": "Insight penggunaan tab dan produktivitas Anda",
+      "subtitle": "Statistik penjelajahan tersimpan di perangkat ini.",
       "loading": "Memuat statistik...",
-      "heroTitle": "Jejak digital Anda.",
-      "heroDescription": "Visualisasi cara Anda menjelajahi web. Bluetab membantu Anda kembali fokus dengan menganalisis kebiasaan tab dan efisiensi penyimpanan.",
       "trackingDisabledTitle": "Pelacakan statistik dinonaktifkan",
-      "trackingDisabledDescriptionPrefix": "Data baru tidak dikumpulkan. Aktifkan pelacakan di",
       "settingsLink": "Pengaturan",
-      "trackingDisabledDescriptionSuffix": "untuk mulai merekam lagi.",
-      "tabsUnit": "tab",
       "noData": "--",
-      "organizedWorkspaces": "ruang kerja teratur",
-      "visits": "{{count}} kunjungan",
-      "focusMinutesShort": "{{count}} mnt",
       "focusHours": "{{hours}} jam",
-      "focusHoursMinutes": "{{hours}} jam {{minutes}} mnt",
-      "focusMinutesLong": "{{count}} menit fokus",
-      "acrossGroups_one": "di {{count}} grup",
-      "acrossGroups_other": "di {{count}} grup",
-      "dailyTabActivity": "Aktivitas Tab Harian",
-      "topSites": "Situs Teratas",
+      "topSites": "Situs dengan waktu aktif terbanyak",
       "noActivity": "Tidak ada aktivitas yang tercatat untuk periode ini.",
       "noSiteData": "Tidak ada data situs untuk periode ini.",
       "periods": {
@@ -1889,40 +1879,47 @@
         "year": "Tahun"
       },
       "trend": {
-        "yesterday": "kemarin",
-        "lastWeek": "minggu lalu",
-        "lastMonth": "bulan lalu",
-        "lastYear": "tahun lalu",
-        "fromYesterday": "sejak kemarin"
+        "day": "kemarin",
+        "week": "minggu lalu",
+        "month": "bulan lalu",
+        "year": "tahun lalu"
       },
       "cards": {
-        "totalTabsSaved": "Total Tab Disimpan",
-        "activeGroups": "Grup Aktif",
-        "focusTime": "Waktu Fokus",
-        "topSite": "Situs Teratas",
-        "tabsOpenedToday": "Tab Dibuka Hari Ini",
-        "tabActions": "Tindakan Tab",
-        "focusSessions": "Sesi Fokus",
-        "groupsSaved": "Grup Disimpan"
+        "activeTime": "Waktu aktif",
+        "mostTime": "Situs dengan waktu terbanyak",
+        "focusTime": "Waktu fokus",
+        "focusSessions": "Sesi fokus",
+        "tabsOpened": "Tab yang Anda buka",
+        "groupsSaved": "Grup yang disimpan",
+        "savedTabsNow": "Tab tersimpan saat ini",
+        "savedGroupsNow": "Grup tersimpan saat ini"
       },
       "sessionCount": {
-        "pomodoro_one": "{{count}} Pomodoro",
-        "pomodoro_other": "{{count}} Pomodoro",
-        "flowtime_one": "{{count}} Flowtime",
-        "flowtime_other": "{{count}} Flowtime"
+        "pomodoro_one": "{{numeric}} Pomodoro",
+        "pomodoro_other": "{{numeric}} Pomodoro",
+        "flowtime_one": "{{numeric}} Flowtime",
+        "flowtime_other": "{{numeric}} Flowtime"
       },
-      "activityDescriptions": {
-        "day": "Aktivitas per jam hari ini",
-        "week": "Tingkat aktivitas minggu ini",
-        "month": "Tingkat aktivitas bulan ini",
-        "year": "Tingkat aktivitas tahun ini"
+      "descriptions": {
+        "activeTime": "Waktu di halaman terpilih saat jendela browser aktif dan Anda aktif atau halaman memutar audio.",
+        "mostTime": "Situs dengan waktu aktif terbanyak dan persentasenya dari total.",
+        "focusTime": "Waktu kerja Pomodoro, Flowtime, dan Fokus Ketat. Waktu yang tumpang tindih dihitung sekali.",
+        "focusSessions": "Sesi kerja Pomodoro dan Flowtime yang selesai.",
+        "tabsOpened": "Tab baru yang Anda buka, termasuk tab kosong. Tab yang dipulihkan tidak dihitung.",
+        "groupsSaved": "Grup baru yang Anda simpan selama periode terpilih.",
+        "savedTabsNow": "Tab yang saat ini ada di grup tersimpan.",
+        "savedGroupsNow": "Grup yang saat ini tersimpan di Bluetab."
       },
-      "topSiteDescriptions": {
-        "day": "Situs yang paling sering dikunjungi hari ini",
-        "week": "Situs yang paling sering dikunjungi minggu ini",
-        "month": "Situs yang paling sering dikunjungi bulan ini",
-        "year": "Situs yang paling sering dikunjungi tahun ini"
-      }
+      "chartTitle": "Waktu aktif per periode",
+      "measuredFrom": "Waktu aktif diukur sejak {{date}}.",
+      "periodLabel": "Periode statistik",
+      "timeSlot": "Rentang waktu",
+      "future": "Mendatang",
+      "chartValue": "{{label}}, waktu aktif {{value}}",
+      "comparison": "{{change}} dibandingkan dengan {{period}}",
+      "comparisonNoData": "Tidak ada data untuk periode sebelumnya",
+      "comparisonZero": "Nol pada {{period}}",
+      "local": "File dan server lokal"
     },
     "readerPanel": {
       "saveToBluetab": "Simpan ke Bluetab",
@@ -3118,14 +3115,15 @@
       "remindersSet": "pengingat dibuat",
       "longestStreak_one": "Rentetan terpanjang: {{count}} hari",
       "longestStreak_other": "Rentetan terpanjang: {{count}} hari",
-      "thisYear": "Tahun ini Anda menyimpan",
+      "thisYear": "Setahun dalam tab",
       "groupsCreated": "grup dibuat",
       "comparisonLifetime": "Jumlah tab ini lebih banyak daripada yang dibuka kebanyakan orang sepanjang hidup.",
       "comparisonImpressive": "Sangat produktif. Diri Anda di masa depan berterima kasih.",
       "comparisonSteady": "Stabil dan konsisten. Begitulah caranya.",
       "comparisonQuality": "Kualitas di atas kuantitas. Setiap penyimpanan berarti.",
-      "topSites": "Situs Teratas Anda",
-      "topSitesSubtitle": "Tempat Anda benar-benar menghabiskan waktu",
+      "topSites": "Situs teratas Anda",
+      "historicalSiteCounts": "Jumlah situs historis",
+      "topSitesSubtitle": "Diurutkan menurut waktu aktif",
       "noSiteData": "Tidak ada data situs yang tercatat tahun ini.",
       "rank1": "Ke-1",
       "rank2": "Ke-2",

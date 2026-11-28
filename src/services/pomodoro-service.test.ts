@@ -7,6 +7,7 @@
  * All tests mock Storage and use chrome mocks from jest-setup.ts.
  */
 
+import { StatsService } from './stats-service';
 import { PomodoroService } from './pomodoro-service';
 import { Storage } from '@/utils/storage';
 import { ALARM_NAMES } from '@/config/alarms';
@@ -301,11 +302,13 @@ describe('PomodoroService', () => {
       );
     });
 
-    it('records the completed session in history', async () => {
+    it('records a classic work slice and its completed session', async () => {
       mockedStorage.get.mockImplementation(async (key: string) => {
         if (key === 'pomodoroState') {
           return makeState({
             isActive: true,
+            endTime: 1_000_000,
+            statsStartedAt: 880_000,
             sessionType: 'work',
             sessionsCompleted: 0,
             preset: 'classic',
@@ -317,6 +320,9 @@ describe('PomodoroService', () => {
       });
 
       await PomodoroService.handleSessionEnd();
+
+      expect(StatsService.recordFocusInterval).toHaveBeenCalledWith(880_000, 1_000_000);
+      expect(StatsService.recordSession).toHaveBeenCalledWith('pomodoro');
 
       expect(mockedStorage.set).toHaveBeenCalledWith(
         'pomodoroHistory',
@@ -665,7 +671,8 @@ jest.mock('./adhd-service', () => ({
 
 jest.mock('./stats-service', () => ({
   StatsService: {
-    recordFocusMinutes: jest.fn().mockResolvedValue(undefined),
+    recordFocusInterval: jest.fn().mockResolvedValue(undefined),
+    recordSession: jest.fn().mockResolvedValue(undefined),
   },
 }));
 

@@ -37,7 +37,8 @@ jest.mock('@/services/adhd-service', () => ({
 
 jest.mock('@/services/stats-service', () => ({
   StatsService: {
-    recordFocusMinutes: jest.fn().mockResolvedValue(undefined),
+    recordFocusInterval: jest.fn().mockResolvedValue(undefined),
+    recordSession: jest.fn().mockResolvedValue(undefined),
   },
 }));
 

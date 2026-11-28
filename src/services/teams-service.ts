@@ -28,6 +28,7 @@
  *       Does not manage tab broadcasting interval — that lives in Plan 03 UI layer.
  */
 
+import { createUncountedTab } from '@/services/stats-service';
 import { createBrowserTabGroup, minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { canAccessFeature, getFeatureGateMessage } from '@/utils/feature-gate'
 import { getAccessToken } from '@/utils/auth-state'
@@ -239,7 +240,7 @@ async function syncParticipantBrowserGroup(
         const newTabIds: number[] = []
         for (const url of wantedUrls.values()) {
             if (entry.tabMap.has(url)) continue
-            const created = await chrome.tabs.create({ url, active: false })
+            const created = await createUncountedTab({ url, active: false })
             if (created.id) {
                 entry.tabMap.set(url, created.id)
                 newTabIds.push(created.id)

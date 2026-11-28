@@ -10,6 +10,7 @@
  * NOT:  Does not store anything itself; see RSSService and useFeeds.
  */
 
+import { StatsService } from '@/services/stats-service';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDirection } from '@radix-ui/react-direction';
@@ -247,6 +248,7 @@ export function FeedsPage({ sidebarTrigger }: FeedsPageProps) {
     if (tabs.length === 0) return 0;
     const group: TabGroup = { id: groupId, name, tabs, created: Date.now(), modified: Date.now() };
     await Storage.atomicUpdate<TabGroup[]>('groups', (current) => [...(current ?? []), group], []);
+    await StatsService.recordGroupSaved();
     return tabs.length;
   }, [feedById]);
 

@@ -1,3 +1,4 @@
+import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import type { Settings, TabGroup } from '../types/models';
 
@@ -24,8 +25,8 @@ interface RestoreSidepanelGroupTabsResult {
 }
 
 const chromeApis: RestoreSidepanelGroupTabsApis = {
-  createTab: properties => chrome.tabs.create(properties),
-  createWindow: data => chrome.windows.create(data),
+  createTab: properties => createUncountedTab(properties),
+  createWindow: data => createUncountedWindow(data),
   createGroup: createBrowserTabGroup,
 };
 
