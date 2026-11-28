@@ -3,7 +3,7 @@
 All notable changes to Bluetab. Versions are the same in the Chrome Web Store
 and Firefox Add-ons.
 
-## 2.0.0 (unreleased)
+## 2.0.0
 
 ### Manager, notes and sharing
 
@@ -66,7 +66,6 @@ and Firefox Add-ons.
 
 - Account > Bluet Connection signs in with Bluet in the browser's sign-in
   window and connects by itself. There is no code to copy and paste any more.
-  This needs the new Bluet, so 2.0.0 is published after it is live.
 
 ### Statistics
 
