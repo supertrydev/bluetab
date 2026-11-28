@@ -171,8 +171,8 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "turkish": "Desteklenmiyor",
   },
   "components.bluetConnection.connect": {
-    "english": "Connect to Bluet",
-    "turkish": "Bluet’e bağlan",
+    "english": "Sign in with Bluet",
+    "turkish": "Bluet ile giriş yap",
   },
   "components.bluetConnection.connected": {
     "english": "Connected to Bluet!",
@@ -211,8 +211,8 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "turkish": "Bluet bu paylaşımı okuyamadı.",
   },
   "components.bluetConnection.errors.invalidToken": {
-    "english": "Bluet did not accept this token. Copy it again from the Bluet page.",
-    "turkish": "Bluet bu tokenı kabul etmedi. Bluet sayfasından yeniden kopyala.",
+    "english": "Bluet did not accept the sign-in. Try again.",
+    "turkish": "Bluet girişi kabul etmedi. Yeniden dene.",
   },
   "components.bluetConnection.errors.limitExceeded": {
     "english": "You reached your Bluet page or link limit.",
@@ -259,16 +259,16 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "turkish": "Bluet Pro gerekli. Bluetab Pro’ya dahildir: Bluet’e Bluetab’den bağlan.",
   },
   "components.bluetConnection.errors.tokenExpired": {
-    "english": "This token has expired. Get a new one from the Bluet page.",
-    "turkish": "Bu tokenın süresi doldu. Bluet sayfasından yenisini al.",
+    "english": "Your Bluet sign-in expired. Sign in again.",
+    "turkish": "Bluet girişinin süresi doldu. Yeniden giriş yap.",
   },
   "components.bluetConnection.includedWithBluetabPro": {
     "english": "Bluet Pro included with your Bluetab Pro",
     "turkish": "Bluet Pro, Bluetab Pro aboneliğine dahil",
   },
   "components.bluetConnection.invalidToken": {
-    "english": "Invalid token",
-    "turkish": "Geçersiz token",
+    "english": "Could not sign in to Bluet",
+    "turkish": "Bluet’e giriş yapılamadı",
   },
   "components.bluetConnection.links_one": {
     "english": "{{count}} link",
@@ -282,10 +282,6 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "english": "Sharing is paused: Bluet could not confirm an active Bluetab Pro subscription. Sharing to Bluet is part of Bluetab Pro.",
     "turkish": "Paylaşım duraklatıldı: Bluet etkin bir Bluetab Pro aboneliği doğrulayamadı. Bluet’e paylaşım Bluetab Pro’ya dahildir.",
   },
-  "components.bluetConnection.pasteToken": {
-    "english": "Paste your bridge token",
-    "turkish": "Köprü tokenını yapıştır",
-  },
   "components.bluetConnection.shareDescription": {
     "english": "Share your tab groups as Bluet pages",
     "turkish": "Sekme gruplarını Bluet sayfaları olarak paylaş",
@@ -298,6 +294,10 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "english": "{{count}} shared pages",
     "turkish": "{{count}} paylaşılan sayfa",
   },
+  "components.bluetConnection.signingIn": {
+    "english": "Finish signing in in the Bluet window",
+    "turkish": "Bluet penceresinde girişi tamamla",
+  },
   "components.bluetConnection.skippedTabs_one": {
     "english": "{{count}} tab was not shared (browser pages, private addresses or over the limit).",
     "turkish": "{{count}} sekme paylaşılmadı (tarayıcı sayfaları, özel adresler veya sınırı aşanlar).",
@@ -309,10 +309,6 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
   "components.bluetConnection.title": {
     "english": "Bluet Connection",
     "turkish": "Bluet Bağlantısı",
-  },
-  "components.bluetConnection.tokenHelp": {
-    "english": "Copy the token from the Bluet page and paste it below.",
-    "turkish": "Tokenı Bluet sayfasından kopyalayıp aşağıya yapıştır.",
   },
   "components.brainDumpPanel.added": {
     "english": "Added to Dump.",

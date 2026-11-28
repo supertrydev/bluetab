@@ -42,6 +42,12 @@ and Firefox Add-ons.
 - The HTML export is a self-contained page in the app's look, with projects,
   tags and notes, light, dark, right-to-left and print.
 
+### Bluet
+
+- Account > Bluet Connection signs in with Bluet in the browser's sign-in
+  window and connects by itself. There is no code to copy and paste any more.
+  This needs the new Bluet, so 2.0.0 is published after it is live.
+
 ### Fixed
 
 - HTML export: addresses and icons are fully escaped.

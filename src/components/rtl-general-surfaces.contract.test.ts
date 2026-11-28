@@ -45,7 +45,7 @@ describe('shared product surfaces RTL contract', () => {
 
   it('mirrors only semantic shared arrows and preserves physical controls', () => {
     expect(source('MasonryGroupCard.tsx')).toMatch(/ChevronRight className="[^"]*rtl:rotate-180/);
-    expect(source('bluet/BluetConnectionSection.tsx')).toMatch(/ArrowLeft className="[^"]*rtl:rotate-180/);
+    expect(source('bluet/BluetConnectionSection.tsx')).not.toMatch(/<ExternalLink[^>]*rtl:/);
     expect(source('auth/LoginModal.tsx')).not.toMatch(/<(?:Eye|EyeOff|ExternalLink)[^>]*rtl:/);
     expect(source('archive-modal/ArchiveDeleteModal.tsx')).not.toMatch(/<Trash2[^>]*rtl:/);
   });
