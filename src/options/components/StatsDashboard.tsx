@@ -32,8 +32,8 @@ function ActivityChart({ slots, locale }: {
 
   return (
     <>
-      <div className="flex min-w-0 gap-2 sm:gap-3">
-        <div aria-hidden="true" className="relative mt-8 h-44 w-12 shrink-0 sm:w-14">
+      <div className="flex min-w-0 gap-2 manager-sm:gap-3">
+        <div aria-hidden="true" className="relative mt-8 h-44 w-12 shrink-0 manager-sm:w-14">
           {scale.ticks.map(tick => (
             <span key={tick} className="absolute end-0 -translate-y-1/2 whitespace-nowrap text-xs tabular-nums"
               style={{ top: `${100 - tick / scale.max * 100}%` }}>
@@ -210,7 +210,7 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
           <p className="text-xs text-foreground">{t('options.stats.subtitle')}</p>
         </div>
       </header>
-      <div className="flex-1 space-y-6 bg-background p-4 sm:p-8">
+      <div className="flex-1 space-y-6 bg-background p-4 manager-sm:p-8">
         {!state ? <p role="status">{t('options.stats.loading')}</p> : (
           <>
             {state.optOut && (
@@ -226,20 +226,20 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
                 className="inline-flex max-w-full gap-1 rounded-full border border-border bg-accent p-1">
                 {PERIODS.map(value => (
                   <Tabs.Trigger key={value} value={value}
-                    className="rounded-full px-3 py-1.5 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary data-[state=active]:bg-background data-[state=active]:font-semibold sm:px-5">
+                    className="rounded-full px-3 py-1.5 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary data-[state=active]:bg-background data-[state=active]:font-semibold manager-sm:px-5">
                     {t(`options.stats.periods.${value}`)}
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>
               <Tabs.Content value={period} className="mt-6 space-y-6">
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-4 manager-md:grid-cols-3 manager-lg:grid-cols-4">
                   {cards.map(({ key, icon: Icon, value, ...card }) => (
-                    <section key={key} className="min-w-0 rounded-lg border border-border bg-card p-3 text-foreground sm:p-4">
+                    <section key={key} className="min-w-0 rounded-lg border border-border bg-card p-3 text-foreground manager-sm:p-4">
                       <h2 className="flex items-center gap-2 text-sm font-semibold">
                         <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
                         {t(`options.stats.cards.${key}`)}
                       </h2>
-                      <p className="mt-2 break-words text-lg font-semibold tabular-nums sm:text-xl">
+                      <p className="mt-2 break-words text-lg font-semibold tabular-nums manager-sm:text-xl">
                         {key === 'mostTime' && leading ? (
                           <span className="flex items-center gap-2">
                             <SiteIcon name={value} src={statsIconUrl(leading.site, siteTabs)} />
@@ -252,8 +252,8 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
                     </section>
                   ))}
                 </div>
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  <section className="min-w-0 rounded-lg border border-border bg-card p-4 text-foreground sm:p-5">
+                <div className="grid grid-cols-1 gap-4 manager-xl:grid-cols-2">
+                  <section className="min-w-0 rounded-lg border border-border bg-card p-4 text-foreground manager-sm:p-5">
                     <h2 className="text-sm font-semibold">{t('options.stats.chartTitle')}</h2>
                     {timeRecorded ? (
                       <ActivityChart locale={locale} slots={buildChartSlots(currentDays, period, windows, locale, formatHourOfDay)} />
@@ -264,7 +264,7 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
                       </p>
                     )}
                   </section>
-                  <section className="min-w-0 rounded-lg border border-border bg-card p-4 text-foreground sm:p-5">
+                  <section className="min-w-0 rounded-lg border border-border bg-card p-4 text-foreground manager-sm:p-5">
                     <h2 className="text-sm font-semibold">{t('options.stats.topSites')}</h2>
                     {sites.length ? (
                       <ol className="mt-4 space-y-3">

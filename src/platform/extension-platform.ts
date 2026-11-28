@@ -13,6 +13,8 @@
  *       `chrome` namespace with promises in Manifest V3.
  */
 
+import { configureToolbarAction, isToolbarAction, type ToolbarHandlers } from './toolbar-action';
+import type { Settings } from '@/types/models';
 import { IS_FIREFOX } from './browser-target';
 import { FIREFOX_OPTIONAL_DATA_COLLECTION } from './firefox-manifest';
 
@@ -57,23 +59,29 @@ export function storeReviewUrl(chromeExtensionId: string): string {
 // Side panel (Chrome) / sidebar (Firefox)
 // ---------------------------------------------------------------------------
 
-/**
- * Toolbar icon opens the side panel. Chrome does it declaratively; Firefox
- * needs an action click listener that toggles the sidebar. Must be called
- * synchronously at the top level of the background script.
- */
-export function configureToolbarOpensSidePanel(): void {
-  if (IS_FIREFOX) {
-    chrome.action.onClicked.addListener(() => {
-      // toggle() must run synchronously inside the click (user input).
-      void firefoxApi().sidebarAction?.toggle().catch((error: unknown) => {
-        console.error('[BlueTab] Failed to toggle sidebar:', error);
-      });
-    });
-    return;
-  }
-  chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true })
-    .catch((error) => console.error('[BlueTab] Failed to set panel behavior:', error));
+// Firefox's event page can read this synchronously after it wakes. The
+// settings remain authoritative and the cache only contains the action name.
+const FIREFOX_TOOLBAR_ACTION_KEY = 'firefoxToolbarAction';
+
+export function configureToolbar(handlers: ToolbarHandlers, readSettings: () => Promise<Settings>): void {
+  configureToolbarAction({
+    firefox: IS_FIREFOX,
+    handlers,
+    toggleSidebar: () => firefoxApi().sidebarAction?.toggle(),
+    setPanelBehavior: IS_FIREFOX
+      ? () => undefined
+      : (enabled) => chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: enabled }),
+    readSettings,
+    readFirefoxAction: () => {
+      const action = globalThis.localStorage?.getItem(FIREFOX_TOOLBAR_ACTION_KEY);
+      return isToolbarAction(action) ? action : undefined;
+    },
+    rememberFirefoxAction: (action) => globalThis.localStorage?.setItem(FIREFOX_TOOLBAR_ACTION_KEY, action),
+    onClick: (listener) => chrome.action.onClicked.addListener(listener),
+    onSettingsChange: (listener) => chrome.storage.local.onChanged.addListener((changes) => {
+      if (changes.settings) listener(changes.settings.newValue ?? {});
+    }),
+  });
 }
 
 /**

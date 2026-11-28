@@ -188,7 +188,7 @@ export function OfflineReadingPage({
             <Button
               variant="ghost"
               size="sm"
-              className="md:hidden h-8 w-8 p-0"
+              className="manager-md:hidden h-8 w-8 p-0"
               onClick={() => setSelectedId(null)}
               aria-label={t('options.offlineReadingPage.back')}
             >
@@ -223,7 +223,7 @@ export function OfflineReadingPage({
             md/lg : library + reader side by side, reader shows placeholder when empty */}
       <div className="flex flex-1 min-h-0 overflow-hidden [&>*+*]:border-s">
         {/* Library pane */}
-        <div className={`${hasSelection ? 'hidden md:flex' : 'flex'} flex-col min-h-0 w-full md:w-80 lg:w-96 md:shrink-0`}>
+        <div className={`${hasSelection ? 'hidden manager-md:flex' : 'flex'} flex-col min-h-0 w-full manager-md:w-80 manager-lg:w-96 manager-md:shrink-0`}>
           {/* Search (top row, full width) + filter chips (below) */}
           <div className="shrink-0 px-4 pt-3 pb-2 border-b border-border bg-background flex flex-col gap-2">
             <Input
@@ -354,7 +354,7 @@ export function OfflineReadingPage({
 
         {/* Reader pane — independent scroll; always visible on md+ with
             a placeholder when no article is selected (matches FeedsPage pattern). */}
-        <div className={`${hasSelection ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 min-h-0 overflow-hidden flex-col`}>
+        <div className={`${hasSelection ? 'flex' : 'hidden manager-md:flex'} flex-1 min-w-0 min-h-0 overflow-hidden flex-col`}>
           {hasSelection ? (
             <OfflineReaderView
               articleId={selectedId}

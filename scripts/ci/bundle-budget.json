@@ -49,8 +49,14 @@
         "assets/PomodoroStatus.js": [
           2668
         ],
+        "assets/ProUpgradeModal.js": [
+          95866
+        ],
         "assets/ReminderQuickPicker.js": [
           4747
+        ],
+        "assets/SearchBar.js": [
+          1118
         ],
         "assets/TeamsPanel.js": [
           38263
@@ -114,6 +120,12 @@
         ],
         "assets/bluetab-avatar.png": [
           9352
+        ],
+        "assets/brain-dump-focus.js": [
+          896
+        ],
+        "assets/brain-dump-site-match.js": [
+          708
         ],
         "assets/calendar.js": [
           261
@@ -204,6 +216,9 @@
           3729,
           3516
         ],
+        "assets/keyboard.js": [
+          588
+        ],
         "assets/kill-switch-service.js": [
           1100
         ],
@@ -259,10 +274,10 @@
           1095
         ],
         "assets/options-layout.js": [
-          178
+          48997
         ],
         "assets/options.js": [
-          180711
+          193760
         ],
         "assets/organize-open-tabs.js": [
           3194
@@ -299,6 +314,9 @@
         ],
         "assets/purify.es.js": [
           64514
+        ],
+        "assets/release-changes-route.js": [
+          4755
         ],
         "assets/reminder-service.js": [
           3669
@@ -360,6 +378,9 @@
         ],
         "assets/stats-service.js": [
           4463
+        ],
+        "assets/storage.js": [
+          284734
         ],
         "assets/switch.js": [
           3844
@@ -670,8 +691,14 @@
         "assets/PomodoroStatus.js": [
           2668
         ],
+        "assets/ProUpgradeModal.js": [
+          95866
+        ],
         "assets/ReminderQuickPicker.js": [
           4747
+        ],
+        "assets/SearchBar.js": [
+          1118
         ],
         "assets/TeamsPanel.js": [
           38263
@@ -735,6 +762,12 @@
         ],
         "assets/bluetab-avatar.png": [
           9352
+        ],
+        "assets/brain-dump-focus.js": [
+          896
+        ],
+        "assets/brain-dump-site-match.js": [
+          708
         ],
         "assets/calendar.js": [
           261
@@ -825,6 +858,9 @@
           3729,
           3516
         ],
+        "assets/keyboard.js": [
+          588
+        ],
         "assets/kill-switch-service.js": [
           1100
         ],
@@ -880,10 +916,10 @@
           1095
         ],
         "assets/options-layout.js": [
-          178
+          48997
         ],
         "assets/options.js": [
-          180711
+          193760
         ],
         "assets/organize-open-tabs.js": [
           3194
@@ -920,6 +956,9 @@
         ],
         "assets/purify.es.js": [
           64514
+        ],
+        "assets/release-changes-route.js": [
+          4755
         ],
         "assets/reminder-service.js": [
           3734
@@ -981,6 +1020,9 @@
         ],
         "assets/stats-service.js": [
           4463
+        ],
+        "assets/storage.js": [
+          284734
         ],
         "assets/switch.js": [
           3844

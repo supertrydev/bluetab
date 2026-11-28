@@ -58,6 +58,13 @@ describe('toFirefoxManifest', () => {
     expect(firefox.optional_host_permissions).toEqual(chromeManifest.optional_host_permissions);
   });
 
+  it('binds Alt+T to the toolbar action in both browsers', () => {
+    for (const { commands } of [chromeManifest, firefox]) {
+      expect(commands._execute_action?.suggested_key).toEqual({ default: 'Alt+T' });
+      expect(commands['open-side-panel']).toBeUndefined();
+    }
+  });
+
   it('adds bluet.in access so Share works without CORS (Firefox origin is random per install)', () => {
     expect(firefox.host_permissions).toEqual([...chromeManifest.host_permissions, 'https://bluet.in/*']);
   });

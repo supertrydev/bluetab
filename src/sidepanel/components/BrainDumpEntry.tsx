@@ -30,10 +30,11 @@
  *         modal routing for ReminderQuickPicker.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { MoreVertical, FolderPlus, Bell, Trash2, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isolateBidi } from '@/i18n/bidi';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,6 +47,9 @@ import type { BrainDumpEntry as BrainDumpEntryType } from '@/types/adhd';
 
 export interface BrainDumpEntryProps {
   entry: BrainDumpEntryType;
+  relatedToPage?: boolean;
+  focusRequestedAt?: number;
+  onFocusHandled?: (requestedAt: number) => void;
   onConvertToGroup: (entry: BrainDumpEntryType) => void;
   onConvertToReminder: (entry: BrainDumpEntryType) => void;
   onDelete: (entry: BrainDumpEntryType) => void;
@@ -61,6 +65,9 @@ function openInNewTab(url: string): void {
 
 export function BrainDumpEntry({
   entry,
+  relatedToPage = false,
+  focusRequestedAt,
+  onFocusHandled,
   onConvertToGroup,
   onConvertToReminder,
   onDelete,
@@ -74,6 +81,24 @@ export function BrainDumpEntry({
   const [draft, setDraft] = useState(entry.text);
   const [isSaving, setIsSaving] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  const relatedLabelId = useId();
+  const [highlightedRequest, setHighlightedRequest] = useState<number>();
+
+  useEffect(() => {
+    if (focusRequestedAt === undefined) return;
+    const target = noteRef.current ?? textareaRef.current;
+    target?.scrollIntoView?.({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+    setHighlightedRequest(focusRequestedAt);
+    onFocusHandled?.(focusRequestedAt);
+  }, [focusRequestedAt, onFocusHandled]);
+
+  useEffect(() => {
+    if (highlightedRequest === undefined) return;
+    const timer = setTimeout(() => setHighlightedRequest(undefined), 1800);
+    return () => clearTimeout(timer);
+  }, [highlightedRequest]);
 
   // Sync draft back to entry.text when the entry updates from outside
   // (e.g. storage-change listener in the panel).
@@ -132,18 +157,36 @@ export function BrainDumpEntry({
 
   return (
     <div
-      className="group flex gap-2 p-4 rounded-lg border border-border bg-bg-1 hover:border-field/60 transition-colors"
+      className={cn(
+        // supertry-ui NoteItem: one calm card; a note about the current site is
+        // set apart by a soft accent surface, not by a heavier edge.
+        'group flex gap-2 rounded-lg border p-4 transition-colors duration-fast',
+        relatedToPage
+          ? 'border-primary/40 bg-primary-muted'
+          : 'border-border bg-bg-1 hover:border-field/60',
+        highlightedRequest !== undefined && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
+      )}
       data-bluetab-brain-dump-entry
     >
       <div className="flex-1 min-w-0 space-y-1.5">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span dir="ltr">{formatRelativeTime(entry.createdAt)}</span>
-          {entry.updatedAt ? <span className="opacity-60">· {t('sidepanel.brainDumpEntry.edited')}</span> : null}
+          {entry.updatedAt ? <span>{t('sidepanel.brainDumpEntry.edited')}</span> : null}
+          {relatedToPage && (
+            <span
+              id={relatedLabelId}
+              className="inline-flex h-6 items-center gap-1.5 rounded-full bg-bg-1 px-2.5 font-medium text-text-strong"
+            >
+              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              {t('sidepanel.brainDumpEntry.thisSite')}
+            </span>
+          )}
         </div>
 
         {isEditing ? (
           <textarea
             ref={textareaRef}
+            aria-describedby={relatedToPage ? relatedLabelId : undefined}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -168,6 +211,8 @@ export function BrainDumpEntry({
           />
         ) : (
           <p
+            ref={noteRef}
+            aria-describedby={relatedToPage ? relatedLabelId : undefined}
             role="button"
             dir="auto"
             tabIndex={0}

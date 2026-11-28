@@ -258,7 +258,7 @@ export function AccountSection() {
 
                     {/* Features Grid */}
                     <div className="p-5">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 manager-sm:grid-cols-2 gap-3">
                             {PRO_FEATURES.map(({ icon, titleKey, descriptionKey }) => (
                                 <FeatureItem
                                     key={titleKey}

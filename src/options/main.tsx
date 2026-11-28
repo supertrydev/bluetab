@@ -2,6 +2,7 @@ import { createUncountedTab, createUncountedWindow } from '@/services/stats-serv
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import { consumeManagerWelcome } from '@/services/manager-welcome';
 import { ManagerWelcome } from './components/ManagerWelcome';
+import { ManagerSidePanel } from './components/ManagerSidePanel';
 import { GroupMemoryNotice } from '@/components/GroupMemoryNotice';
 import { deleteGroupsWithUndo } from '@/services/group-deletion';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
@@ -67,6 +68,7 @@ import { useBulkEditToolbar } from './components/BulkEditToolbar';
 import { useDragDrop } from './components/DragDropOverlay';
 import { useProjectPanel } from './components/ProjectPanel';
 import { BluetShareSuccessModal } from './components/BluetShareSuccessModal';
+import { useBluetShareGate } from '@/components/bluet/BluetShareGate';
 import { OfflineReadingPage } from './components/OfflineReadingPage';
 import { WrappedExperience } from './components/WrappedExperience';
 import { PastWrappedSection } from './components/PastWrappedSection';
@@ -213,7 +215,8 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
     } | null>(null);
 
     // Auth & Bluet Bridge
-    const { isPro } = useAuth();
+    const { isPro, isLoggedIn } = useAuth();
+    const { shareOrExplain, shareGateDialog } = useBluetShareGate({ isPro, isLoggedIn });
     const [bluet_sharedRefs, setBluetSharedRefs] = useState<BluetSharedRef[]>([]);
     const [organizePreview, setOrganizePreview] = useState<OrganizePreview | null>(null);
     const [organizeWarningOpen, setOrganizeWarningOpen] = useState(false);
@@ -866,10 +869,6 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
     };
 
     const handleShareToBluet = async (group: TabGroup) => {
-        if (!isPro) {
-            ToastManager.getInstance().warning(translate('options.manager.shareToBluetRequiresPro'));
-            return;
-        }
         const connected = await BluetBridgeService.isConnected();
         if (!connected) {
             ToastManager.getInstance().info(translate('options.manager.connectBluetFirst'));
@@ -1011,7 +1010,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
     if (sidebarOpen === null) return null;
 
-    return (
+    const manager = (
         <SidebarProvider open={sidebarOpen} onOpenChange={handleSidebarOpenChange}>
             <AppSidebar
                 activePage={activePage}
@@ -1062,7 +1061,6 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                                 settings={settings}
                                 projects={projects}
                                 activeProjectId={activeProjectId}
-                                isPro={isPro}
                                 bluet_sharedRefs={bluet_sharedRefs}
                                 collapsedGroups={collapsedGroups}
                                 toggleCollapse={toggleCollapse}
@@ -1087,7 +1085,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                                 onRestoreGroup={restoreGroup}
                                 onToggleLock={toggleGroupLock}
                                 onCopyGroupLinks={handleCopyGroupLinks}
-                                onShareToBluet={handleShareToBluet}
+                                onShareToBluet={(group, trigger) => shareOrExplain(() => handleShareToBluet(group), trigger)}
                                 onAssignToProject={projectPanel.handleAssignGroupToProject}
                                 offlineArticles={ENABLE_READINGS ? offlineArticlesMap : undefined}
                                 offlineInFlight={ENABLE_READINGS ? offlineInFlight : undefined}
@@ -1102,7 +1100,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                             <TabSelectionToolbar groups={groups} setGroups={setGroups} isDraggingTabs={dragDrop.isDraggingTabs} />
 
                             {/* Floating Action Buttons */}
-                            <div className={`fixed bottom-6 end-6 flex items-center gap-3 z-50 ${dragDrop.isDraggingTabs ? 'opacity-30 pointer-events-none' : ''}`}>
+                            <div className={`manager-action-dock fixed bottom-6 flex items-center gap-3 z-50 ${dragDrop.isDraggingTabs ? 'opacity-30 pointer-events-none' : ''}`}>
                                 {projectPanel.ProjectFloatingButtons}
                                 {archive.ArchiveFloatingButton}
                             </div>
@@ -1154,6 +1152,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                         bluetUrl={bluetShareModal?.bluetUrl ?? ''}
                         isUpdate={bluetShareModal?.isUpdate ?? false}
                     />
+                    {shareGateDialog}
 
                     <CWSReviewPrompt
                         open={reviewPromptOpen}
@@ -1318,6 +1317,8 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
             </SidebarInset>
         </SidebarProvider>
     );
+
+    return <ManagerSidePanel enabled={settings.showSidePanelInManager === true}>{manager}</ManagerSidePanel>;
 }
 
 async function mountOptionsPage(): Promise<void> {

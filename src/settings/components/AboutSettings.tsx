@@ -62,7 +62,7 @@ export function AboutSettings() {
     <div dir={getLanguageDirection(language)} className="mx-auto max-w-2xl space-y-8 text-center text-text-strong">
       <header className="flex flex-col items-center gap-3">
         {/* The splash logo already shows the wordmark; its square artwork has wide empty margins. */}
-        <Logo size="splash" className="-my-10" />
+        <Logo size="splash" className="-my-10 [--logo-size-splash:140px] manager-sm:[--logo-size-splash:160px] manager-md:[--logo-size-splash:180px] manager-lg:[--logo-size-splash:200px]" />
         <h3 className="sr-only">Bluetab</h3>
         <p className="text-sm text-text-muted">
           {t('common.version', { version: isolateBidi(version, 'ltr') })}
@@ -87,11 +87,11 @@ export function AboutSettings() {
         <p className="text-sm text-text-muted">{t('settings.about.reviewsHelp')}</p>
       </section>
 
-      <section aria-labelledby="about-diagnostics-heading" className="rounded-lg bg-muted p-4 sm:p-6 text-start">
+      <section aria-labelledby="about-diagnostics-heading" className="rounded-lg bg-muted p-4 manager-sm:p-6 text-start">
         <h4 id="about-diagnostics-heading" className="mb-4 font-medium">{t('settings.about.diagnostics')}</h4>
         <dl className="space-y-3 text-sm">
           {rows.map(([label, value]) => (
-            <div key={label} className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
+            <div key={label} className="grid gap-1 manager-sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] manager-sm:gap-4">
               <dt className="text-text-muted">{label}</dt>
               <dd className="min-w-0 break-words"><bdi dir="auto">{value}</bdi></dd>
             </div>

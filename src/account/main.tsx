@@ -1,3 +1,4 @@
+import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { StrictMode, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppSidebar } from '../components/app-sidebar';
@@ -18,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useDirection } from '@radix-ui/react-direction';
 import type { Project } from '../types/models';
 import '../styles/tailwind.css';
+import '../styles/options-layout.css';
 
 function AccountPage() {
     const { t } = useTranslation();
@@ -54,7 +56,7 @@ function AccountPage() {
 
     if (sidebarOpen === null) return null;
 
-    return (
+    const manager = (
         <SidebarProvider open={sidebarOpen} onOpenChange={handleSidebarOpenChange}>
             <AppSidebar
                 activePage="account"
@@ -85,6 +87,8 @@ function AccountPage() {
             </SidebarInset>
         </SidebarProvider>
     );
+
+    return <ManagerSidePanel>{manager}</ManagerSidePanel>;
 }
 
 async function mountAccountPage(): Promise<void> {

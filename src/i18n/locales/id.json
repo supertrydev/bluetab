@@ -1016,7 +1016,7 @@
         "lockUnlock": "Kunci/Buka Kunci",
         "rememberThisGroup": "Ingat Grup Ini",
         "copyLinks": "Salin Tautan",
-        "shareToBluet": "Bagikan ke Bluet"
+        "shareToBluet": "Bagikan sebagai tautan (Bluet)"
       },
       "editSubmenu": "Edit",
       "integrationsHint": "Muncul setelah integrasi terhubung",
@@ -1033,6 +1033,18 @@
       "connectedTitle": "Integrasi terhubung",
       "availableTitle": "Integrasi tersedia",
       "emptyState": "Hubungkan integrasi di bawah untuk mengirim tab dan brain dump ke alat favorit Anda."
+    },
+    "sidePanel": {
+      "showInManager": "Tampilkan panel samping di pengelola",
+      "toolbarAction": {
+        "label": "Tindakan ikon bilah alat",
+        "description": "Pintasan Buka Bluetab (Alt+T secara default) juga menggunakan tindakan ini.",
+        "sidePanel": "Buka panel samping",
+        "manager": "Buka pengelola",
+        "saveWindow": "Simpan jendela ini",
+        "brainDump": "Catatan Brain Dump",
+        "saveTab": "Simpan tab ini"
+      }
     }
   },
   "onboarding": {
@@ -1256,7 +1268,8 @@
     "rssMultipleHeader": "{{count}} artikel baru:",
     "autoArchived_one": "{{count}} grup tidak aktif dipindahkan ke Arsip",
     "autoArchived_other": "{{count}} grup tidak aktif dipindahkan ke Arsip",
-    "memoryFreed": " · sekitar {{mb}} MB memori dibebaskan"
+    "memoryFreed": " · sekitar {{mb}} MB memori dibebaskan",
+    "extensionUpdated": "Bluetab diperbarui ke versi {{version}}. Lihat apa yang baru."
   },
   "time": {
     "justNow": "baru saja",
@@ -1553,7 +1566,7 @@
       "tabs": {
         "faq": "FAQ",
         "shortcuts": "Pintasan",
-        "changelog": "Catatan Perubahan",
+        "changelog": "Perubahan",
         "feedback": "Masukan"
       },
       "faq": {
@@ -1624,7 +1637,11 @@
         "v1_0_7_2": "Grup tersimpan, tag, proyek, dan catatan Brain Dump Anda kini dicadangkan secara otomatis sebulan sekali.",
         "v1_0_7_3": "Penamaan Grup Pintar (Pro) memberi nama pada grup yang belum bernama begitu fitur ini diaktifkan.",
         "v1_0_7_4": "Lebih ringan dan lebih tenang: Bluetab hanya memuat bahasa Anda dan tidak lagi aktif setiap menit di latar belakang.",
-        "previousVersions": "Versi sebelumnya"
+        "previousVersions": "Versi sebelumnya",
+        "v2_0_0_1": "Bluetab tampil baru dengan warna, kontrol, dan teks yang konsisten.",
+        "v2_0_0_2": "Atur feed dalam folder dan baca artikel dengan pembaca baru.",
+        "v2_0_0_3": "Statistik menampilkan waktu aktif per situs, jam, hari, atau bulan.",
+        "v2_0_0_4": "Kelompokkan tab terbuka dengan Atur (Pro) dan masuk ke Bluet langsung dari browser."
       },
       "editShortcuts": "Ubah pintasan"
     },
@@ -1754,7 +1771,8 @@
       "notionMirrorSuccess": "Mencerminkan \"{{name}}\" ke Notion",
       "notionMirrorFailed": "Tidak dapat menyiapkan pencerminan Notion: {{message}}",
       "shareTo": "Bagikan ke",
-      "removeOfflineCopy": "Hapus salinan offline"
+      "removeOfflineCopy": "Hapus salinan offline",
+      "bluetShareDescription": "Bluet mengubah grup atau proyek menjadi halaman publik yang bisa kamu bagikan lewat satu tautan."
     },
     "wrappedExperience": {
       "loadError": "Gagal memuat data Wrapped Anda.",
@@ -1859,7 +1877,10 @@
           "organizing": "Mengatur",
           "applying": "Menerapkan"
         }
-      }
+      },
+      "expandSidePanel": "Bentangkan panel samping",
+      "collapseSidePanel": "Ciutkan panel samping",
+      "resizeSidePanel": "Ubah ukuran panel samping"
     },
     "stats": {
       "title": "Statistik",
@@ -2639,7 +2660,8 @@
       "clickToEdit": "Klik untuk mengedit",
       "entryActions": "Tindakan entri",
       "convertToGroup": "Ubah menjadi grup",
-      "convertToReminder": "Ubah menjadi pengingat"
+      "convertToReminder": "Ubah menjadi pengingat",
+      "thisSite": "Situs ini"
     },
     "tabsPanel": {
       "operaGroupMinimum": "Pilih minimal dua tab untuk membuat grup di Opera.",
@@ -2834,7 +2856,7 @@
       "updatedOnBluet": "Diperbarui di Bluet: {{url}}",
       "sharedToBluet": "Dibagikan ke Bluet: {{url}}",
       "shareFailed": "Gagal membagikan: {{message}}",
-      "shareToBluet": "Bagikan ke Bluet",
+      "shareToBluet": "Bagikan sebagai tautan (Bluet)",
       "updateOnBluet": "Perbarui di Bluet"
     },
     "user": {

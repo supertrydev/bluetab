@@ -76,6 +76,7 @@ import { AdhdTabActivityTracker } from './adhd-activity-tracker';
 import { ADHDService } from '../services/adhd-service';
 import { BrainDumpService, skipsConfiguredRouting } from '../services/brain-dump-service';
 import { getBrainDumpSiteMatchForUrl } from '../services/brain-dump-site-indicator';
+import { openRelatedBrainDump } from '../services/brain-dump-focus';
 import { AIPageSummaryError, AIPageSummaryService } from '../services/ai-page-summary-to-dump';
 import { KillSwitchService } from '../services/kill-switch-service';
 import { VisibleTabLimitService, isHiddenGroupTitle, onHiddenGroupUserExpanded, forgetRemovedGroup } from '../services/visible-tab-limit-service';
@@ -83,7 +84,7 @@ import { HardFocusService, HARD_FOCUS_STATE_KEY } from '../services/hard-focus-s
 import { ensureReason as ensureOffscreenReason } from '../services/offscreen-manager';
 import { IS_FIREFOX } from '../platform/browser-target';
 import {
-    configureToolbarOpensSidePanel,
+    configureToolbar,
     isBrowserNewTabUrl,
     openSidePanel,
     playBundledSound,
@@ -109,6 +110,7 @@ import type { FocusSettings, HardFocusState, PomodoroSettings, PomodoroState, Re
 import type { ADHDSettings as ADHDSettingsType } from '../types/adhd';
 import { DEFAULT_REMINDER_SETTINGS } from '../types/productivity';
 import { buildFeedNotification } from '../services/rss-notifications';
+import { registerUpdateNotifications } from './update-notifications';
 import type { RSSSettings } from '../types/rss';
 import { RSS_STORAGE_KEYS } from '../types/rss';
 
@@ -961,6 +963,8 @@ chrome.notifications.onButtonClicked?.addListener(async (notificationId, buttonI
     }
 });
 
+registerUpdateNotifications();
+
 // Handle notification body clicks (deep link / clear)
 chrome.notifications.onClicked.addListener(async (notificationId) => {
     try {
@@ -988,8 +992,14 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
     }
 });
 
-// Toggle side panel when extension icon is clicked (open if closed, close if open)
-configureToolbarOpensSidePanel();
+const OPTIONS_PAGE = 'src/options/index.html';
+
+configureToolbar({
+    manager: async () => { await openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false }); },
+    saveWindow: (tab) => saveAllTabs(tab.windowId),
+    brainDump: (tab) => handleBrainDumpCommand(tab),
+    saveTab: saveThisTab,
+}, () => Storage.getSettings());
 
 // Firefox has no offscreen document. Settings pages and other extension
 // pages send these messages to the background, which has DOM access there.
@@ -1183,6 +1193,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 floatingButtonEnabled: settings.floatingButtonEnabled ?? true,
                 floatingButtonPosition: settings.floatingButtonPosition ?? 'bottom-right',
                 floatingButtonConfirmSaveAll: settings.floatingButtonConfirmSaveAll ?? true,
+                showSidePanelInManager: settings.showSidePanelInManager === true,
                 canSummarizePageToDump,
                 ...dumpMatch,
                 floatingButtonTitles: floatingButtonPresentation.titles,
@@ -1202,25 +1213,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-    // Bubble click in the floating button: open the side panel on the Dump tab.
-    // sidePanel.open must run synchronously inside the user-gesture message,
-    // so nothing is awaited before it.
-    if (message.type === 'OPEN_SIDEPANEL_BRAIN_DUMP') {
-        chrome.storage.local.set({ sidepanelActiveTab: 'dump' });
-        chrome.runtime.sendMessage({ type: 'SIDEPANEL_SHOW_TAB', tab: 'dump' }).catch(() => {});
-        const tabId = sender.tab?.id;
-        const windowId = sender.tab?.windowId;
-        const openOptions = typeof tabId === 'number'
-            ? { tabId }
-            : typeof windowId === 'number' ? { windowId } : null;
-        if (!openOptions) {
-            sendResponse({ success: false });
-            return false;
-        }
-        openSidePanel(openOptions)
+    if (message.type === 'OPEN_SIDEPANEL_BRAIN_DUMP' && sender.tab?.url) {
+        const openManager = message.showSidePanelInManager === true
+            ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false })
+            : undefined;
+        openRelatedBrainDump(sender.tab, openSidePanel, openManager)
             .then(() => sendResponse({ success: true }))
             .catch((error: unknown) => {
-                console.warn('[BlueTab][FloatingButton] Could not open side panel:', error);
+                console.warn('[BlueTab][FloatingButton] Could not open related Brain Dump:', error);
                 sendResponse({ success: false });
             });
         return true;
@@ -1498,7 +1498,7 @@ function isBrainDumpRestricted(url: string | undefined): boolean {
     return false;
 }
 
-async function handleBrainDumpCommand(): Promise<void> {
+async function handleBrainDumpCommand(clickedTab?: chrome.tabs.Tab): Promise<void> {
     await initI18n();
     const active = await BrainDumpService.isEnabled();
     if (!active) {
@@ -1506,7 +1506,7 @@ async function handleBrainDumpCommand(): Promise<void> {
         return;
     }
 
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = clickedTab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab?.id) return;
 
     if (isBrainDumpRestricted(tab.url)) {
@@ -1832,7 +1832,7 @@ chrome.runtime.onStartup.addListener(async () => {
     const startupBehavior = settings?.startupBehavior || 'manual';
 
     if (startupBehavior === 'show') {
-        await openBlueTabPage('src/options/index.html', false);
+        await openBlueTabPage(OPTIONS_PAGE, { countAsOpen: false });
     }
 
     // Phase 11 — kill-switch startup fetch. Fail-open.
@@ -2796,9 +2796,9 @@ async function processTabsWithSettings(tabs: chrome.tabs.Tab[], _groupName: stri
     return { processedTabs: dedupedTabs, tabsToClose: filteredTabs };
 }
 
-async function saveAllTabs(): Promise<void> {
+async function saveAllTabs(windowId?: number): Promise<void> {
     await initI18n();
-    const result = await saveCurrentWindowTabs({ now: Date.now() });
+    const result = await saveCurrentWindowTabs({ now: Date.now(), windowId });
     if (!result || result.processedCount === 0) return;
 
     await openBlueTabManagerIfEnabled();
@@ -2883,7 +2883,7 @@ async function saveThisTab(currentTab: chrome.tabs.Tab): Promise<void> {
     const groupName = translate('contextMenu.generatedGroups.singleTab', {
         title: String(currentTab.title),
     });
-    const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
+    const currentWindowTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const result = await saveBrowserTabsSelection({
         tabs: [currentTab],
         currentWindowTabs,
@@ -3060,15 +3060,19 @@ async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: stri
 }
 
 /**
- * Opens a BlueTab extension page ensuring only one instance exists.
- * If the page is already open, focuses it. Otherwise, creates a new tab.
- * Also closes any duplicate tabs of the same page.
+ * Focuses an existing BlueTab page or opens it in a new tab.
+ * Existing callers can consolidate duplicate pages.
  */
-async function openBlueTabPage(pagePath: string, countAsOpen = true): Promise<void> {
+async function openBlueTabPage(
+    pagePath: string,
+    { countAsOpen = true, closeDuplicates = true } = {},
+): Promise<number | undefined> {
     const pageUrl = chrome.runtime.getURL(pagePath);
 
     // Check if this page is already open
-    const existingTabs = await chrome.tabs.query({ url: pageUrl });
+    const existingTabs = pagePath === OPTIONS_PAGE
+        ? (await chrome.tabs.query({})).filter((tab) => (tab.pendingUrl ?? tab.url)?.split(/[?#]/, 1)[0] === pageUrl)
+        : await chrome.tabs.query({ url: pageUrl });
 
     if (existingTabs.length > 0) {
         // Page exists, focus the first one
@@ -3077,22 +3081,21 @@ async function openBlueTabPage(pagePath: string, countAsOpen = true): Promise<vo
         await chrome.windows.update(existingTab.windowId!, { focused: true });
 
         // Close any duplicate tabs (keep only the first one)
-        if (existingTabs.length > 1) {
+        if (closeDuplicates && existingTabs.length > 1) {
             const duplicateIds = existingTabs.slice(1).map(t => t.id!).filter(id => id !== undefined);
             if (duplicateIds.length > 0) {
                 await chrome.tabs.remove(duplicateIds);
                 console.log(`[BlueTab] Closed ${duplicateIds.length} duplicate tabs of ${pagePath}`);
             }
         }
-    } else {
-        // Page doesn't exist, create one
-        if (countAsOpen) await chrome.tabs.create({ url: pageUrl });
-        else await createUncountedTab({ url: pageUrl });
+        return existingTab.id;
     }
+    const tab = countAsOpen ? await chrome.tabs.create({ url: pageUrl }) : await createUncountedTab({ url: pageUrl });
+    return tab.id;
 }
 
 async function openBlueTabManager(): Promise<void> {
-    await openBlueTabPage('src/options/index.html');
+    await openBlueTabPage(OPTIONS_PAGE);
 }
 
 /**
@@ -3102,7 +3105,7 @@ async function openBlueTabManager(): Promise<void> {
 async function openBlueTabManagerIfEnabled(): Promise<void> {
     const settings = await Storage.getSettings();
     if (settings.openManagerAfterSave !== false) {
-        await openBlueTabPage('src/options/index.html', false);
+        await openBlueTabPage(OPTIONS_PAGE, { countAsOpen: false });
     }
 }
 

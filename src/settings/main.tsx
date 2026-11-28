@@ -1,3 +1,4 @@
+import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { normalizeForSearch } from '@/utils/search-text';
 import { StrictMode, type KeyboardEvent, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,7 +15,6 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from '../components/ui/
 import { Separator } from '../components/ui/separator';
 import { AboutSettings } from './components/AboutSettings';
 import { AppWindow, BrainCircuit, CirclePlus, Info, PanelRight, Palette, Cloud, Timer, Shield, Sparkles, BarChart2, Bell, Rss, HardDrive, Settings2, Menu, Download, Search, X, Brain, BookMarked, Server, Plug2, StickyNote } from 'lucide-react';
-import { useAuth } from '../components/auth/useAuth';
 import { ThemeSettings } from './components/ThemeSettings';
 import { TextSizeSettings } from './components/TextSizeSettings';
 import { SyncSettingsSection } from './components/SyncSettingsSection';
@@ -43,6 +43,7 @@ import { useSimplifyMode } from '@/hooks/useSimplifyMode';
 import { ENABLE_READINGS } from '@/config/feature-flags';
 import { useTranslation } from 'react-i18next';
 import '../styles/tailwind.css';
+import '../styles/options-layout.css';
 
 function buildSettingsTabs(t: (key: string, options?: Record<string, unknown>) => string) {
     return [
@@ -83,7 +84,6 @@ function SettingsPage() {
     // Phase 9 Plan 09-04 — Simplify Mode attribute wiring for Settings shell.
     useSimplifyMode();
 
-    const { isPro } = useAuth();
     const settingsTabs = useMemo(() => buildSettingsTabs(translateTab), [translateTab]);
     const [settings, setSettings] = useState<Settings>(getDefaultSettings());
     const [groups, setGroups] = useState<TabGroup[]>([]);
@@ -457,7 +457,7 @@ function SettingsPage() {
             case 'side-panel': return <SidePanelSettings settings={settings} onSettingsChange={setSettings} />;
             case 'group-memory': return <GroupMemorySettings settings={settings} onSettingsChange={setSettings} />;
             case 'floating-button': return <FloatingButtonSettings settings={settings} onSettingsChange={setSettings} />;
-            case 'group-menu': return <GroupMenuSettings settings={settings} isPro={isPro} onSettingsChange={setSettings} />;
+            case 'group-menu': return <GroupMenuSettings settings={settings} onSettingsChange={setSettings} />;
             case 'backup': return <BackupSettings settings={settings} groups={groups} onSettingsChange={setSettings} onGroupsChange={setGroups} />;
             case 'about': return <AboutSettings />;
             default: return null;
@@ -466,7 +466,7 @@ function SettingsPage() {
 
     if (sidebarOpen === null) return null;
 
-    return (
+    const manager = (
         <SidebarProvider open={sidebarOpen} onOpenChange={handleSidebarOpenChange}>
             <AppSidebar
                 activePage="settings"
@@ -488,9 +488,9 @@ function SettingsPage() {
                         </div>
                     </div>
                 </header>
-                <div className="flex flex-col md:flex-row flex-1 bg-bg-0 min-h-0">
+                <div className="flex flex-col manager-md:flex-row flex-1 bg-bg-0 min-h-0">
                     {/* Mobile: search + horizontal tab bar */}
-                    <div className="md:hidden shrink-0 border-b border-border px-3 pt-2 pb-1 bg-bg-0">
+                    <div className="manager-md:hidden shrink-0 border-b border-border px-3 pt-2 pb-1 bg-bg-0">
                         <div className="relative mb-2">
                             <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                             <input
@@ -531,7 +531,7 @@ function SettingsPage() {
                     <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-transparent">
                         <div className="max-w-5xl mx-auto w-full flex gap-6 px-4 min-h-full">
                             {/* Desktop: inline-start tab navigation — fixed, never scrolls */}
-                            <nav className="hidden md:flex md:flex-col w-[220px] shrink-0 py-3 sticky top-0 self-start max-h-[calc(100vh-4rem)]">
+                            <nav className="hidden manager-md:flex manager-md:flex-col w-[220px] shrink-0 py-3 sticky top-0 self-start max-h-[calc(100vh-4rem)]">
                             <div className="relative mb-3 shrink-0">
                                 <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                                 <input
@@ -585,7 +585,7 @@ function SettingsPage() {
                                                 ref={(el) => setSectionRef(tab.id, el)}
                                                 data-section-id={tab.id}
                                                 hidden={!isVisible}
-                                                className="scroll-mt-[5rem] rounded-lg border border-border bg-bg-1 p-5 sm:p-6 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
+                                                className="scroll-mt-[5rem] rounded-lg border border-border bg-bg-1 p-5 manager-sm:p-6 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
                                             >
                                                 {renderSection(tab.id)}
                                             </div>
@@ -605,6 +605,8 @@ function SettingsPage() {
             </SidebarInset>
         </SidebarProvider>
     );
+
+    return <ManagerSidePanel enabled={settings.showSidePanelInManager === true}>{manager}</ManagerSidePanel>;
 }
 
 async function mountSettingsPage(): Promise<void> {

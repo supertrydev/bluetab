@@ -1100,7 +1100,7 @@
         "lockUnlock": "قفل/إلغاء القفل",
         "rememberThisGroup": "تذكّر هذه المجموعة",
         "copyLinks": "نسخ الروابط",
-        "shareToBluet": "المشاركة على Bluet"
+        "shareToBluet": "المشاركة كرابط (Bluet)"
       },
       "editSubmenu": "تعديل",
       "integrationsHint": "يظهر بعد ربط تكامل",
@@ -1117,6 +1117,18 @@
       "connectedTitle": "عمليات التكامل المتصلة",
       "availableTitle": "عمليات التكامل المتاحة",
       "emptyState": "اربط عملية تكامل أدناه لإرسال علامات التبويب وملاحظات Brain Dump إلى أدواتك المفضلة."
+    },
+    "sidePanel": {
+      "showInManager": "إظهار اللوحة الجانبية في المدير",
+      "toolbarAction": {
+        "label": "إجراء أيقونة شريط الأدوات",
+        "description": "يستخدم اختصار فتح Bluetab (افتراضيًا Alt+T) هذا الإجراء أيضًا.",
+        "sidePanel": "فتح اللوحة الجانبية",
+        "manager": "فتح المدير",
+        "saveWindow": "حفظ هذه النافذة",
+        "brainDump": "ملاحظة في Brain Dump",
+        "saveTab": "حفظ علامة التبويب هذه"
+      }
     }
   },
   "onboarding": {
@@ -1344,7 +1356,8 @@
     "autoArchived_few": "نُقلت {{count}} مجموعات غير نشطة إلى الأرشيف",
     "autoArchived_many": "نُقلت {{count}} مجموعة غير نشطة إلى الأرشيف",
     "autoArchived_other": "نُقلت {{count}} مجموعة غير نشطة إلى الأرشيف",
-    "memoryFreed": " · تم تحرير حوالي {{mb}} MB من الذاكرة"
+    "memoryFreed": " · تم تحرير حوالي {{mb}} MB من الذاكرة",
+    "extensionUpdated": "تم تحديث Bluetab إلى الإصدار {{version}}. اطّلع على الجديد."
   },
   "time": {
     "justNow": "الآن",
@@ -1693,7 +1706,7 @@
       "tabs": {
         "faq": "الأسئلة الشائعة",
         "shortcuts": "الاختصارات",
-        "changelog": "سجل التغييرات",
+        "changelog": "التغييرات",
         "feedback": "الملاحظات"
       },
       "faq": {
@@ -1764,7 +1777,11 @@
         "v1_0_7_2": "تُنسخ الآن مجموعاتك المحفوظة ووسومك ومشاريعك وملاحظات Brain Dump احتياطيًا بشكل تلقائي مرة كل شهر.",
         "v1_0_7_3": "تمنح ميزة التسمية الذكية للمجموعات (Pro) أسماءً للمجموعات غير المسماة فور تفعيلها.",
         "v1_0_7_4": "أخف وأكثر هدوءًا: يحمّل Bluetab لغتك فقط، ولم يعد ينشط كل دقيقة في الخلفية.",
-        "previousVersions": "الإصدارات السابقة"
+        "previousVersions": "الإصدارات السابقة",
+        "v2_0_0_1": "أصبح لـ Bluetab مظهر جديد بألوان وعناصر تحكم ونصوص متناسقة.",
+        "v2_0_0_2": "نظّم الخلاصات في مجلدات واقرأ المقالات في القارئ الجديد.",
+        "v2_0_0_3": "تعرض الإحصاءات وقت النشاط حسب الموقع أو الساعة أو اليوم أو الشهر.",
+        "v2_0_0_4": "جمّع علامات التبويب المفتوحة باستخدام تنظيم (Pro) وسجّل دخولك إلى Bluet مباشرة من المتصفح."
       },
       "editShortcuts": "تعديل الاختصارات"
     },
@@ -1934,7 +1951,8 @@
       "notionMirrorSuccess": "جارٍ عكس \"{{name}}\" إلى Notion",
       "notionMirrorFailed": "تعذر إعداد عكس Notion: {{message}}",
       "shareTo": "المشاركة عبر",
-      "removeOfflineCopy": "إزالة النسخة غير المتصلة"
+      "removeOfflineCopy": "إزالة النسخة غير المتصلة",
+      "bluetShareDescription": "يحوّل Bluet المجموعة أو المشروع إلى صفحة عامة يمكنك مشاركتها برابط واحد."
     },
     "wrappedExperience": {
       "loadError": "تعذر تحميل بيانات Wrapped الخاصة بك.",
@@ -2051,7 +2069,10 @@
           "organizing": "التنظيم",
           "applying": "التطبيق"
         }
-      }
+      },
+      "expandSidePanel": "توسيع اللوحة الجانبية",
+      "collapseSidePanel": "طيّ اللوحة الجانبية",
+      "resizeSidePanel": "تغيير حجم اللوحة الجانبية"
     },
     "stats": {
       "title": "الإحصاءات",
@@ -2915,7 +2936,8 @@
       "clickToEdit": "انقر للتعديل",
       "entryActions": "إجراءات الإدخال",
       "convertToGroup": "تحويل إلى مجموعة",
-      "convertToReminder": "تحويل إلى تذكير"
+      "convertToReminder": "تحويل إلى تذكير",
+      "thisSite": "هذا الموقع"
     },
     "tabsPanel": {
       "operaGroupMinimum": "حدد علامتي تبويب على الأقل لإنشاء مجموعة في Opera.",
@@ -3126,7 +3148,7 @@
       "updatedOnBluet": "تم التحديث على Bluet: {{url}}",
       "sharedToBluet": "تمت المشاركة على Bluet: {{url}}",
       "shareFailed": "فشلت المشاركة: {{message}}",
-      "shareToBluet": "المشاركة على Bluet",
+      "shareToBluet": "المشاركة كرابط (Bluet)",
       "updateOnBluet": "التحديث على Bluet"
     },
     "user": {

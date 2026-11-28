@@ -689,7 +689,7 @@ export function FeedsPage({ sidebarTrigger }: FeedsPageProps) {
           {layout !== 'narrow' && <div className={cn('shrink-0 border-e border-border', layout === 'wide' ? 'w-64' : 'w-56')}>{tree}</div>}
           {layout === 'wide' ? (
             <>
-              <div className={cn('min-w-0', reader ? 'w-[22rem] shrink-0 border-e border-border xl:w-96' : 'flex-1')}>{list}</div>
+              <div className={cn('min-w-0', reader ? 'w-[22rem] shrink-0 border-e border-border manager-xl:w-96' : 'flex-1')}>{list}</div>
               {reader && <div className="min-w-0 flex-1">{reader}</div>}
             </>
           ) : (

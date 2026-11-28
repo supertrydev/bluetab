@@ -170,7 +170,7 @@ export const MasonryGroupCard = memo(function MasonryGroupCard({
         ${project ? 'project-tint' : ''}
         relative bg-bg-1 rounded-lg border border-border
         transition-all duration-200 mb-4 w-full mx-auto group
-        ${tabLayout === 'list' ? 'sm:!w-auto sm:min-w-[450px] sm:max-w-[600px]' : ''}
+        ${tabLayout === 'list' ? 'manager-sm:!w-auto manager-sm:min-w-[450px] manager-sm:max-w-[600px]' : ''}
         ${tabLayout === 'masonry' ? '!w-full max-w-[600px]' : ''}
         ${tabLayout === 'dashboard' ? 'h-full flex flex-col' : ''}
         ${isHovered ? 'shadow-lg border-primary/40' : 'shadow-sm'}
@@ -359,7 +359,7 @@ export const MasonryGroupCard = memo(function MasonryGroupCard({
           <div
             className={
               tabLayout === 'grid'
-                ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1'
+                ? 'grid grid-cols-1 manager-md:grid-cols-2 manager-lg:grid-cols-3 gap-1'
                 : 'space-y-0.5 max-h-96 overflow-y-auto scrollbar-transparent'
             }
           >

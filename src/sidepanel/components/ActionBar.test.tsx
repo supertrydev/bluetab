@@ -116,7 +116,7 @@ it.each(['flow', 'organize'])('opens the existing Pro modal for %s', async (acti
         isLoggedIn: true, isPro: false, user: null, subscription: null, lastChecked: 0, offlineSince: null,
     });
     await act(async () => button(action).click());
-    expect(container.textContent).toContain('sidepanel.actionBar.proFeature');
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('sidepanel.actionBar.proFeature');
     expect(organizeOpenTabs).not.toHaveBeenCalled();
     expect(onApplyFlow).not.toHaveBeenCalled();
 });

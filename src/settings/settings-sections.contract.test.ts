@@ -10,7 +10,7 @@ jest.mock('@/services/sync-crypto', () => ({
 const read = (file: string) => fs.readFileSync(path.join(__dirname, file), 'utf-8');
 const SECTIONS: Record<string, string[]> = {
   TabBehaviorSettings: ['restoreMode', 'tabGroupRestoreMode', 'pinnedTabsMode', 'restoreBehavior', 'openManagerAfterSave', 'duplicateHandling'],
-  SidePanelSettings: ['browserTabsGroupBorder', 'browserTabsCloseOnSave', 'browserTabsShowInactiveIndicator'],
+  SidePanelSettings: ['browserTabsGroupBorder', 'browserTabsCloseOnSave', 'browserTabsShowInactiveIndicator', 'showSidePanelInManager', 'toolbarAction'],
   GroupMemorySettings: ['groupMemoryEnabled', 'groupMemoryAutoRemember'],
   FloatingButtonSettings: ['floatingButtonEnabled', 'floatingButtonPosition', 'floatingButtonConfirmSaveAll'],
 };

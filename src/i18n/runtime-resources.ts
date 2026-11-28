@@ -1017,7 +1017,7 @@ export const EN_RESOURCES = {
         "lockUnlock": "Lock/Unlock",
         "rememberThisGroup": "Remember This Group",
         "copyLinks": "Copy Links",
-        "shareToBluet": "Share to Bluet"
+        "shareToBluet": "Share as link (Bluet)"
       },
       "editSubmenu": "Edit",
       "integrationsHint": "Shows once an integration is connected",
@@ -1034,6 +1034,18 @@ export const EN_RESOURCES = {
       "connectedTitle": "Connected integrations",
       "availableTitle": "Available integrations",
       "emptyState": "Connect an integration below to send tabs and brain dumps to your favorite tools."
+    },
+    "sidePanel": {
+      "showInManager": "Show the side panel in the manager",
+      "toolbarAction": {
+        "label": "Toolbar icon action",
+        "description": "The Open Bluetab shortcut (Alt+T by default) also uses this action.",
+        "sidePanel": "Open the side panel",
+        "manager": "Open the manager",
+        "saveWindow": "Save this window",
+        "brainDump": "Brain Dump note",
+        "saveTab": "Save this tab"
+      }
     }
   },
   "onboarding": {
@@ -1257,7 +1269,8 @@ export const EN_RESOURCES = {
     "rssMultipleHeader": "{{count}} new articles:",
     "autoArchived_one": "{{count}} inactive group moved to the Archive",
     "autoArchived_other": "{{count}} inactive groups moved to the Archive",
-    "memoryFreed": " \u00b7 about {{mb}} MB of memory freed"
+    "memoryFreed": " \u00b7 about {{mb}} MB of memory freed",
+    "extensionUpdated": "Bluetab updated to {{version}}. See what's new."
   },
   "time": {
     "justNow": "just now",
@@ -1554,7 +1567,7 @@ export const EN_RESOURCES = {
       "tabs": {
         "faq": "FAQ",
         "shortcuts": "Shortcuts",
-        "changelog": "Changelog",
+        "changelog": "Changes",
         "feedback": "Feedback"
       },
       "faq": {
@@ -1625,7 +1638,11 @@ export const EN_RESOURCES = {
         "v1_0_7_2": "Your saved groups, tags, projects and Brain Dump notes are now backed up automatically once a month.",
         "v1_0_7_3": "Smart Group Naming (Pro) names unnamed groups as soon as it is on.",
         "v1_0_7_4": "Lighter and quieter: Bluetab loads only your language and no longer wakes up every minute in the background.",
-        "previousVersions": "Previous versions"
+        "previousVersions": "Previous versions",
+        "v2_0_0_1": "Bluetab has a new look with consistent colors, controls and text.",
+        "v2_0_0_2": "Organize feeds in folders and read articles in the new reader.",
+        "v2_0_0_3": "Statistics shows active time by site, hour, day or month.",
+        "v2_0_0_4": "Group open tabs with Pro Organize and sign in to Bluet directly in your browser."
       },
       "editShortcuts": "Edit shortcuts"
     },
@@ -1755,7 +1772,8 @@ export const EN_RESOURCES = {
       "notionMirrorSuccess": "Mirroring \"{{name}}\" to Notion",
       "notionMirrorFailed": "Could not set up Notion mirror: {{message}}",
       "shareTo": "Share to",
-      "removeOfflineCopy": "Remove offline copy"
+      "removeOfflineCopy": "Remove offline copy",
+      "bluetShareDescription": "Bluet turns a group or project into a public page you can share with a single link."
     },
     "wrappedExperience": {
       "loadError": "Failed to load your Wrapped data.",
@@ -1860,7 +1878,10 @@ export const EN_RESOURCES = {
           "organizing": "Organizing",
           "applying": "Applying"
         }
-      }
+      },
+      "expandSidePanel": "Expand side panel",
+      "collapseSidePanel": "Collapse side panel",
+      "resizeSidePanel": "Resize side panel"
     },
     "stats": {
       "title": "Statistics",
@@ -2640,7 +2661,8 @@ export const EN_RESOURCES = {
       "clickToEdit": "Click to edit",
       "entryActions": "Entry actions",
       "convertToGroup": "Convert to group",
-      "convertToReminder": "Convert to reminder"
+      "convertToReminder": "Convert to reminder",
+      "thisSite": "This site"
     },
     "tabsPanel": {
       "operaGroupMinimum": "Select at least two tabs to create a group in Opera.",
@@ -2835,7 +2857,7 @@ export const EN_RESOURCES = {
       "updatedOnBluet": "Updated on Bluet: {{url}}",
       "sharedToBluet": "Shared to Bluet: {{url}}",
       "shareFailed": "Share failed: {{message}}",
-      "shareToBluet": "Share to Bluet",
+      "shareToBluet": "Share as link (Bluet)",
       "updateOnBluet": "Update on Bluet"
     },
     "user": {

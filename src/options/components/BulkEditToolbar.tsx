@@ -177,8 +177,8 @@ export function useBulkEditToolbar({
     };
 
     const ToolbarElement = bulkMode ? (
-        <div className="sticky top-[56px] xl:top-16 z-30 bg-glass-bg backdrop-blur-md border-b border-border-glass">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+        <div className="sticky top-[56px] manager-xl:top-16 z-30 bg-glass-bg backdrop-blur-md border-b border-border-glass">
+        <div className="max-w-7xl mx-auto px-4 manager-sm:px-6 manager-lg:px-8 py-3">
             <div className="bg-bg-1 border border-border rounded-lg shadow-md p-4">
                 {/* Header Row */}
                 <div className="flex items-center justify-between mb-3">

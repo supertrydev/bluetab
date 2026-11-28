@@ -23,6 +23,7 @@ export interface SaveCurrentWindowTabsResult extends SaveTabsToBlueTabResult {
 export interface SaveCurrentWindowTabsOptions {
   now?: number;
   projectId?: string | null;
+  windowId?: number;
 }
 
 export interface SaveBrowserTabsSelectionOptions extends SaveCurrentWindowTabsOptions {
@@ -120,9 +121,9 @@ export async function saveBrowserTabsSelection(
 }
 
 export async function saveCurrentWindowTabs(
-  { now = Date.now(), projectId = null }: SaveCurrentWindowTabsOptions = {},
+  { now = Date.now(), projectId = null, windowId }: SaveCurrentWindowTabsOptions = {},
 ): Promise<SaveCurrentWindowTabsResult | null> {
-  const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
+  const currentWindowTabs = await chrome.tabs.query(windowId === undefined ? { currentWindow: true } : { windowId });
   return saveBrowserTabsSelection({
     tabs: currentWindowTabs,
     currentWindowTabs,

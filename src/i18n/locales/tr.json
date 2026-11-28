@@ -1016,7 +1016,7 @@
         "lockUnlock": "Kilitle/Kilidi Aç",
         "rememberThisGroup": "Bu Grubu Hatırla",
         "copyLinks": "Bağlantıları Kopyala",
-        "shareToBluet": "Bluet'e Paylaş"
+        "shareToBluet": "Bağlantı olarak paylaş (Bluet)"
       },
       "editSubmenu": "Düzenle",
       "integrationsHint": "Bir entegrasyon bağlandığında görünür",
@@ -1033,6 +1033,18 @@
       "connectedTitle": "Bağlı entegrasyonlar",
       "availableTitle": "Kullanılabilir entegrasyonlar",
       "emptyState": "Sekmeleri ve brain dump kayıtlarını sevdiğin araçlara göndermek için aşağıdan bir entegrasyon bağla."
+    },
+    "sidePanel": {
+      "showInManager": "Yan paneli yöneticide göster",
+      "toolbarAction": {
+        "label": "Araç çubuğu simgesinin işlevi",
+        "description": "Bluetab’ı Aç kısayolu (varsayılan olarak Alt+T) da bu eylemi kullanır.",
+        "sidePanel": "Yan paneli aç",
+        "manager": "Yöneticiyi aç",
+        "saveWindow": "Bu pencereyi kaydet",
+        "brainDump": "Brain Dump notu",
+        "saveTab": "Bu sekmeyi kaydet"
+      }
     }
   },
   "onboarding": {
@@ -1256,7 +1268,8 @@
     "rssMultipleHeader": "{{count}} yeni makale:",
     "autoArchived_one": "{{count}} hareketsiz grup Arşiv'e taşındı",
     "autoArchived_other": "{{count}} hareketsiz grup Arşiv'e taşındı",
-    "memoryFreed": " · yaklaşık {{mb}} MB bellek boşaldı"
+    "memoryFreed": " · yaklaşık {{mb}} MB bellek boşaldı",
+    "extensionUpdated": "Bluetab {{version}} sürümüne güncellendi. Yeniliklere göz at."
   },
   "time": {
     "justNow": "şimdi",
@@ -1553,7 +1566,7 @@
       "tabs": {
         "faq": "SSS",
         "shortcuts": "Kısayollar",
-        "changelog": "Değişim Günlüğü",
+        "changelog": "Yenilikler",
         "feedback": "Geri Bildirim"
       },
       "faq": {
@@ -1624,7 +1637,11 @@
         "v1_0_7_2": "Kaydettiğin gruplar, etiketler, projeler ve Brain Dump notları artık ayda bir otomatik olarak yedekleniyor.",
         "v1_0_7_3": "Akıllı Grup Adlandırma (Pro), açar açmaz adsız gruplara ad veriyor.",
         "v1_0_7_4": "Daha hafif ve sessiz: Bluetab yalnızca kullandığın dili yüklüyor ve artık arka planda her dakika uyanmıyor.",
-        "previousVersions": "Önceki sürümler"
+        "previousVersions": "Önceki sürümler",
+        "v2_0_0_1": "Bluetab'in yeni görünümünde renkler, kontroller ve yazılar her ekranda uyumlu.",
+        "v2_0_0_2": "Feed'leri klasörlerde düzenle, yazıları yeni okuyucuda oku.",
+        "v2_0_0_3": "İstatistiklerde sitelerde geçirdiğin etkin süreyi saat, gün veya aya göre gör.",
+        "v2_0_0_4": "Pro Düzenle ile açık sekmeleri grupla ve tarayıcıdan doğrudan Bluet'e giriş yap."
       },
       "editShortcuts": "Kısayolları düzenle"
     },
@@ -1754,7 +1771,8 @@
       "notionMirrorSuccess": "\"{{name}}\" grubu Notion'a yansıtılıyor",
       "notionMirrorFailed": "Notion aynası kurulamadı: {{message}}",
       "shareTo": "Şu hedefe paylaş",
-      "removeOfflineCopy": "Çevrimdışı kopyayı kaldır"
+      "removeOfflineCopy": "Çevrimdışı kopyayı kaldır",
+      "bluetShareDescription": "Bluet, bir grubu veya projeyi tek bağlantıyla paylaşabileceğin herkese açık bir sayfaya dönüştürür."
     },
     "wrappedExperience": {
       "loadError": "Wrapped verilerin yüklenemedi.",
@@ -1859,7 +1877,10 @@
           "organizing": "Düzenleniyor",
           "applying": "Uygulanıyor"
         }
-      }
+      },
+      "expandSidePanel": "Yan paneli genişlet",
+      "collapseSidePanel": "Yan paneli daralt",
+      "resizeSidePanel": "Yan panelin boyutunu değiştir"
     },
     "stats": {
       "title": "İstatistikler",
@@ -2090,10 +2111,10 @@
       "wideText": "Geniş metin",
       "serifText": "Tırnaklı yazı tipi",
       "summaryOnly": "Tam metin yüklenemedi. Bu, feed'in verdiği metin.",
-      "needsAccess": "Tam metni yüklemek için Bluetab'ın bu siteye erişmesi gerekiyor.",
+      "needsAccess": "Tam metni yüklemek için Bluetab'in bu siteye erişmesi gerekiyor.",
       "allowSite": "Erişime izin ver",
       "retry": "Tekrar dene",
-      "errorAccess": "Bluetab'ın bu siteye erişimi yok.",
+      "errorAccess": "Bluetab'in bu siteye erişimi yok.",
       "errorHttp": "Site {{status}} hatası verdi.",
       "errorFormat": "Bu adreste feed yok.",
       "errorNetwork": "Siteye ulaşılamadı.",
@@ -2639,7 +2660,8 @@
       "clickToEdit": "Düzenlemek için tıkla",
       "entryActions": "Kayıt eylemleri",
       "convertToGroup": "Gruba çevir",
-      "convertToReminder": "Hatırlatıcıya çevir"
+      "convertToReminder": "Hatırlatıcıya çevir",
+      "thisSite": "Bu site"
     },
     "tabsPanel": {
       "operaGroupMinimum": "Opera’da grup oluşturmak için en az iki sekme seçin.",
@@ -2834,7 +2856,7 @@
       "updatedOnBluet": "Bluet üzerinde güncellendi: {{url}}",
       "sharedToBluet": "Bluet'e paylaşıldı: {{url}}",
       "shareFailed": "Paylaşım başarısız: {{message}}",
-      "shareToBluet": "Bluet'e Paylaş",
+      "shareToBluet": "Bağlantı olarak paylaş (Bluet)",
       "updateOnBluet": "Bluet'te Güncelle"
     },
     "user": {

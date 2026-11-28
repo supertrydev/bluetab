@@ -5,6 +5,19 @@ and Firefox Add-ons.
 
 ## 2.0.0 (unreleased)
 
+### Manager, notes and sharing
+
+- You can dock the full side panel in the manager and choose what the toolbar
+  icon does. The panel remembers its width and whether it is collapsed.
+- The floating note hint opens Brain Dump at the newest note for that page.
+  Related notes appear first with a This site label.
+- Archive uses the new manager look, including search, date filters, and
+  controls for viewing, restoring, and deleting archives.
+- Bluetab shows one notification after each version update. Click it to open
+  that version's changes in Help.
+- Group and project menus show Share as link (Bluet) with a Pro badge. The menu
+  explains Bluet sharing and how to get started if you need Pro.
+
 ### New look
 
 - Every screen uses one set of surfaces, corners, controls and text sizes. Text

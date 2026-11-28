@@ -95,7 +95,7 @@ export function IntegrationsSection({ onSetUpSync }: IntegrationsSectionProps) {
       <div className="space-y-4">
         <SectionHeader />
         <div className="h-4 w-32 rounded bg-muted animate-pulse" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 manager-sm:grid-cols-2 manager-lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-32 rounded-lg bg-muted animate-pulse" />
           ))}
@@ -120,7 +120,7 @@ export function IntegrationsSection({ onSetUpSync }: IntegrationsSectionProps) {
       {hasConnections && (
         <div className="space-y-3">
           <h3 className="text-sm font-medium">{t('settings.integrationsSection.connectedTitle')}</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 manager-sm:grid-cols-2 manager-lg:grid-cols-3">
             {connectedEntries.map((entry) => (
               <IntegrationCard
                 key={entry.id}
@@ -147,7 +147,7 @@ export function IntegrationsSection({ onSetUpSync }: IntegrationsSectionProps) {
       {availableEntries.length > 0 && (
         <div className="space-y-3">
           <h3 className="text-sm font-medium">{t('settings.integrationsSection.availableTitle')}</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 manager-sm:grid-cols-2 manager-lg:grid-cols-3">
             {availableEntries.map((entry) => (
               <IntegrationCard
                 key={entry.id}

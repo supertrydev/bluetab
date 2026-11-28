@@ -1,3 +1,4 @@
+import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppSidebar } from '../components/app-sidebar';
@@ -58,7 +59,7 @@ function FeedsStandalonePage() {
 
     if (sidebarOpen === null) return null;
 
-    return (
+    const manager = (
         <SidebarProvider open={sidebarOpen} onOpenChange={handleSidebarOpenChange}>
             <AppSidebar
                 activePage="feeds"
@@ -83,6 +84,8 @@ function FeedsStandalonePage() {
             </SidebarInset>
         </SidebarProvider>
     );
+
+    return <ManagerSidePanel>{manager}</ManagerSidePanel>;
 }
 
 async function mountFeedsPage(): Promise<void> {

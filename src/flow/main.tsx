@@ -1,3 +1,4 @@
+import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { StrictMode, useState, useEffect, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LocaleDirectionProvider } from '@/components/LocaleDirectionProvider';
@@ -70,6 +71,7 @@ import {
 import { FlowProposalModal } from './FlowProposalModal';
 import { ModalTemplate, ModalTemplateSection } from '../components/ui/modal-template';
 import '../styles/tailwind.css';
+import '../styles/options-layout.css';
 
 // Flow Template Card Component
 function FlowTemplateCard({
@@ -1117,7 +1119,7 @@ function FlowPage() {
 
     if (sidebarOpen === null) return null;
 
-    return (
+    const manager = (
         <SidebarProvider open={sidebarOpen} onOpenChange={handleSidebarOpenChange}>
             <AppSidebar
                 activePage="flow"
@@ -1194,7 +1196,7 @@ function FlowPage() {
                                         onClick={() => window.open(getUpgradeUrl(), '_blank')}
                                     />
                                 </div>
-                                <div className="mt-8 grid gap-3 sm:grid-cols-3 text-start max-w-lg mx-auto">
+                                <div className="mt-8 grid gap-3 manager-sm:grid-cols-3 text-start max-w-lg mx-auto">
                                     <div className="flex items-start gap-2">
                                         <CheckCircle2 className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
                                         <span className="text-sm text-text-muted">{translate('flow.page.proFeatures.urlGrouping')}</span>
@@ -1224,7 +1226,7 @@ function FlowPage() {
                                 <p className="text-sm text-text-muted mb-4">
                                     {translate('flow.page.templatesDescription')}
                                 </p>
-                                <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="grid gap-3 manager-sm:grid-cols-2">
                                     {FLOW_TEMPLATES.map(template => (
                                         <FlowTemplateCard
                                             key={template.id}
@@ -1384,6 +1386,8 @@ function FlowPage() {
             </SidebarInset>
         </SidebarProvider>
     );
+
+    return <ManagerSidePanel>{manager}</ManagerSidePanel>;
 }
 
 async function mountFlowPage(): Promise<void> {

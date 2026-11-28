@@ -257,16 +257,19 @@ export class ArchiveStorageService {
       if (filters.searchQuery) {
         const query = normalizeForSearch(filters.searchQuery);
         const searchIndex = await this.getSearchIndex();
-        const matchingIds = searchIndex
+        const matchingIds = new Set(searchIndex
           .filter(index =>
             matchesSearch(index.groupName, query) ||
             index.tabTitles.some(title => matchesSearch(title, query)) ||
             index.tabUrls.some(url => matchesSearch(url, query)) ||
             index.tags.some(tag => matchesSearch(tag, query))
           )
-          .map(index => index.archiveId);
+          .map(index => index.archiveId));
 
-        results = results.filter(archive => matchingIds.includes(archive.id));
+        results = results.filter(archive =>
+          matchingIds.has(archive.id) ||
+          Boolean(archive.metadata.archiveReason && matchesSearch(archive.metadata.archiveReason, query))
+        );
       }
 
       // Apply sorting

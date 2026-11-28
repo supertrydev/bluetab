@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { PanelRight } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { isToolbarAction, TOOLBAR_ACTIONS } from '@/platform/toolbar-action';
 import { useSettingsUpdater, type SettingsSectionProps } from '../hooks/useSettingsUpdater';
 
 export function SidePanelSettings(props: SettingsSectionProps) {
@@ -19,6 +21,41 @@ export function SidePanelSettings(props: SettingsSectionProps) {
                 </h3>
 
                 <div className="space-y-4">
+                    <div className="space-y-3 rounded-md border border-border bg-bg-1 p-3">
+                        <div className="flex items-center gap-3">
+                            <Switch
+                                id="manager-side-panel"
+                                checked={settings.showSidePanelInManager ?? false}
+                                onCheckedChange={(checked) => updateSetting('showSidePanelInManager', checked)}
+                            />
+                            <Label htmlFor="manager-side-panel" className="cursor-pointer text-sm font-medium text-text-strong">
+                                {t('settings.sidePanel.showInManager')}
+                            </Label>
+                        </div>
+                        {settings.showSidePanelInManager && (
+                            <div className="space-y-2">
+                                <Label htmlFor="toolbar-action">{t('settings.sidePanel.toolbarAction.label')}</Label>
+                                <Select
+                                    value={isToolbarAction(settings.toolbarAction) ? settings.toolbarAction : 'sidePanel'}
+                                    onValueChange={(value) => {
+                                        if (isToolbarAction(value)) void updateSetting('toolbarAction', value);
+                                    }}
+                                >
+                                    <SelectTrigger id="toolbar-action" aria-describedby="toolbar-action-description" className="max-w-sm">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {TOOLBAR_ACTIONS.map((action) => (
+                                            <SelectItem key={action} value={action}>{t(`settings.sidePanel.toolbarAction.${action}`)}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <p id="toolbar-action-description" className="text-sm text-text-muted">
+                                    {t('settings.sidePanel.toolbarAction.description')}
+                                </p>
+                            </div>
+                        )}
+                    </div>
                     <div className="flex items-start gap-3 p-3 rounded-md border border-border bg-bg-1">
                         <Switch
                             id="browser-group-border"

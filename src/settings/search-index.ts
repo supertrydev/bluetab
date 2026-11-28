@@ -42,7 +42,7 @@ export const SECTION_TRANSLATIONS: Record<string, readonly string[]> = {
         'settings.general.saveBehavior',
         'settings.general.duplicates',
     ],
-    'side-panel': ['settings.general.browserTabs'],
+    'side-panel': ['settings.general.browserTabs', 'settings.sidePanel'],
     'group-memory': ['settings.general.groupMemory'],
     'floating-button': ['settings.general.floatingButton'],
     pomodoro: ['settings.pomodoro', 'common.sounds'],

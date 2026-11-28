@@ -113,7 +113,6 @@ interface MenuRowProps {
     label: React.ReactNode;
     hint?: string;
     checked: boolean;
-    switchDisabled?: boolean;
     showProBadge?: boolean;
     danger?: boolean;
     onToggle: (checked: boolean) => void;
@@ -127,7 +126,6 @@ function SortableMenuRow({
     label,
     hint,
     checked,
-    switchDisabled,
     showProBadge,
     danger,
     onToggle,
@@ -169,12 +167,11 @@ function SortableMenuRow({
             <div className={`flex min-w-0 flex-1 items-center gap-2 ${checked ? '' : 'opacity-50'}`}>
                 <span className={`min-w-0 truncate text-sm ${danger ? 'text-danger' : 'text-text-strong'}`}>{label}</span>
                 {showProBadge && <ProBadge size="sm" />}
-                {hint && <span className="hidden min-w-0 truncate text-xs text-text-muted sm:inline">{hint}</span>}
+                {hint && <span className="hidden min-w-0 truncate text-xs text-text-muted manager-sm:inline">{hint}</span>}
             </div>
             {trailing}
             <Switch
                 checked={checked}
-                disabled={switchDisabled}
                 onCheckedChange={onToggle}
             />
         </div>
@@ -201,11 +198,10 @@ function DroppableSubmenuZone({ id, isEmpty, children }: { id: string; isEmpty: 
 
 export interface GroupMenuSettingsProps {
     settings: Settings;
-    isPro: boolean;
     onSettingsChange: (updated: Settings) => void;
 }
 
-export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMenuSettingsProps) {
+export function GroupMenuSettings({ settings, onSettingsChange }: GroupMenuSettingsProps) {
     const { t } = useTranslation();
     const dndSensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -457,7 +453,6 @@ export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMe
     };
 
     const renderActionRow = (item: string, zone: string) => {
-        const proLocked = item === 'shareToBluet' && !isPro;
         return (
             <SortableMenuRow
                 key={item}
@@ -466,9 +461,8 @@ export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMe
                 icon={ITEM_ICONS[item] || Menu}
                 label={<bdi dir="auto">{allLabels[item] || item}</bdi>}
                 hint={getItemHint(item)}
-                checked={!proLocked && Boolean(configFlags[item])}
-                switchDisabled={proLocked}
-                showProBadge={proLocked}
+                checked={Boolean(configFlags[item])}
+                showProBadge={item === 'shareToBluet'}
                 danger={item === 'deleteGroup'}
                 onToggle={(checked) => updateGroupMenuItem(item, checked)}
             />

@@ -48,6 +48,7 @@ export interface ArchiveListOptions {
   sortBy?: 'date' | 'name' | 'size' | 'accessCount';
   sortOrder?: 'asc' | 'desc';
   includeProtected?: boolean;
+  protectionStatus?: ArchiveFilters['protectionStatus'];
   searchQuery?: string;
   dateRange?: {
     start: number;
@@ -286,7 +287,7 @@ export class ArchiveService {
         sortOrder: options.sortOrder || 'desc',
         searchQuery: options.searchQuery,
         dateRange: options.dateRange,
-        protectionStatus: options.includeProtected === false ? 'unprotected' : 'all'
+        protectionStatus: options.includeProtected === false ? 'unprotected' : options.protectionStatus ?? 'all'
       };
 
       return await ArchiveStorageService.searchArchives(filters);

@@ -1,5 +1,5 @@
 import { openShortcutSettings, SHORTCUTS_SETTINGS_LABEL } from '@/platform/extension-platform';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ChevronDown, BookOpen, ExternalLink, HelpCircle, Keyboard, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { t as translate } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
 import { Storage } from '../../utils/storage';
 import { SUPPORT_EMAIL } from '@/utils/support-contact';
+import { getReleaseChangesVersion } from '@/utils/release-changes-route';
 
 interface HelpPageProps {
   sidebarTrigger: ReactNode;
@@ -76,8 +77,16 @@ const SHORTCUTS = [
   { keys: ['Alt', 'B'], actionKey: 'options.helpPage.shortcutActions.openManager' },
 ];
 
-// Release notes (latest version only)
 const CHANGELOG = [
+  {
+    version: '2.0.0',
+    changeKeys: [
+      'options.helpPage.changelog.v2_0_0_1',
+      'options.helpPage.changelog.v2_0_0_2',
+      'options.helpPage.changelog.v2_0_0_3',
+      'options.helpPage.changelog.v2_0_0_4',
+    ],
+  },
   {
     version: '1.0.7',
     date: '2026-11',
@@ -121,6 +130,12 @@ function FAQItem({ id, question, answer, isOpen, onToggle }: {
 export function HelpPage({ sidebarTrigger }: HelpPageProps) {
   const { t } = useTranslation();
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+  const [releaseVersion] = useState(() => getReleaseChangesVersion(window.location.hash));
+  const releaseHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    releaseHeading.current?.focus();
+  }, []);
 
   const faqItems = FAQ_ITEMS.map((item) => ({
     id: item.id,
@@ -177,7 +192,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
           </div>
 
           {/* Tabs */}
-          <Tabs.Root defaultValue="faq">
+          <Tabs.Root defaultValue={releaseVersion ? 'changelog' : 'faq'}>
             <Tabs.List className="mb-2 inline-flex h-10 max-w-full items-stretch gap-0.5 overflow-x-auto rounded-full border border-border-glass bg-accent p-1">
               {(['faq', 'shortcuts', 'changelog', 'feedback'] as const).map((tab) => (
                 <Tabs.Trigger
@@ -225,7 +240,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                   <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                 </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 manager-sm:grid-cols-2 gap-3">
                 {SHORTCUTS.map(({ keys, actionKey }) => (
                   <div
                     key={actionKey}
@@ -258,8 +273,15 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                     </div>
                     <div className="pb-4 flex-1">
                       <div className="flex items-baseline gap-3 mb-3">
-                        <h3 dir="ltr" className="text-base font-semibold">v{entry.version}</h3>
-                        <span dir="ltr" className="text-xs text-muted-foreground">{entry.date}</span>
+                        <h3
+                          dir="ltr"
+                          ref={entry.version === releaseVersion ? releaseHeading : undefined}
+                          tabIndex={entry.version === releaseVersion ? -1 : undefined}
+                          className="scroll-mt-20 rounded-sm text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          v{entry.version}
+                        </h3>
+                        {entry.date && <span dir="ltr" className="text-xs text-muted-foreground">{entry.date}</span>}
                       </div>
                       <ul className="space-y-1.5">
                         {entry.changeKeys.map((changeKey) => (

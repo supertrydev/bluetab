@@ -11,6 +11,8 @@ import { GroupsPanel } from './components/GroupsPanel';
 import { PomodoroBar } from './components/PomodoroBar';
 import { WrappedService } from '../services/wrapped-service';
 import { BrainDumpService } from '@/services/brain-dump-service';
+import { SIDE_PANEL_ACTIVE_TAB_KEY as SIDEPANEL_TAB_KEY } from '@/services/brain-dump-focus';
+import { useBrainDumpFocusRequest } from './hooks/useBrainDumpFocusRequest';
 import { useSimplifyMode } from '@/hooks/useSimplifyMode';
 import { ENABLE_WRAPPED } from '@/config/feature-flags';
 import { saveCurrentWindowTabsFromSidepanel } from './save-current-window-tabs';
@@ -29,7 +31,7 @@ import '../styles/pin-indicators.css';
 import '../styles/tailwind.css';
 import '../styles/aui-overrides.css';
 
-const SIDEPANEL_TAB_KEY = 'sidepanelActiveTab';
+const IS_EMBEDDED = new URLSearchParams(window.location.search).get('embedded') === 'manager';
 // Lazy tabs retry a failed chunk import once; PanelErrorBoundary handles
 // the rest (stale chunk after a rebuild reloads the panel once).
 const AIPanel = lazy(importWithRetry(() => import('./components/AIPanel').then((mod) => ({ default: mod.AIPanel }))));
@@ -61,6 +63,16 @@ function SidePanel() {
     // Brain Dump is default-on and first-class. When a user disables it,
     // the tab bar hides the Dump trigger and its content panel.
     const [brainDumpActive, setBrainDumpActive] = useState(true);
+    const requestedFocus = useBrainDumpFocusRequest(IS_EMBEDDED ? 'manager' : 'browser');
+    const [focusedRequestAt, setFocusedRequestAt] = useState<number>();
+    const focusRequest = requestedFocus?.requestedAt === focusedRequestAt ? undefined : requestedFocus;
+
+    useEffect(() => {
+        if (requestedFocus) {
+            setActiveTab('dump');
+            void Storage.set(SIDEPANEL_TAB_KEY, 'dump');
+        }
+    }, [requestedFocus]);
 
     // Phase 9 Plan 09-04 — flip data-simplify / data-simplify-aggressive on
     // <html> based on ADHD Mode settings so simplify.css cascades across
@@ -72,7 +84,7 @@ function SidePanel() {
         const loadActiveTab = async () => {
             const savedTab = await Storage.get<string>(SIDEPANEL_TAB_KEY);
             if (savedTab) {
-                setActiveTab(savedTab);
+                setActiveTab((current) => current === 'tabs' ? savedTab : current);
             }
         };
         loadActiveTab();
@@ -101,7 +113,7 @@ function SidePanel() {
     // most reliable listener because it's often already open.
     useEffect(() => {
         const listener = (
-            message: { action?: string; message?: string; type?: string; integrationId?: string; tab?: string },
+            message: { action?: string; message?: string; type?: string; integrationId?: string },
         ): boolean => {
             if (message?.action === 'brain-dump:restricted-toast' && message.message) {
                 toast.info(message.message);
@@ -114,10 +126,6 @@ function SidePanel() {
                 toast.info({ key: 'feedback.groupMirrorSetupHint' });
                 setActiveTab('groups');
                 Storage.set(SIDEPANEL_TAB_KEY, 'groups');
-            }
-            // Floating-button note bubble: jump to the Dump tab.
-            if (message?.type === 'SIDEPANEL_SHOW_TAB' && message.tab === 'dump') {
-                setActiveTab('dump');
             }
             return false;
         };
@@ -158,6 +166,7 @@ function SidePanel() {
     // Save tab when it changes
     const handleTabChange = async (value: string) => {
         setActiveTab(value);
+        if (value !== 'dump') setFocusedRequestAt(requestedFocus?.requestedAt);
         await Storage.set(SIDEPANEL_TAB_KEY, value);
     };
 
@@ -287,7 +296,7 @@ function SidePanel() {
                         <TabsContent value="dump" className="mt-0 flex-1 min-h-0 overflow-hidden">
                             <PanelErrorBoundary panel="dump">
                                 <Suspense fallback={<PanelFallback />}>
-                                    <BrainDumpPanel />
+                                    <BrainDumpPanel embedded={IS_EMBEDDED} focusRequest={focusRequest} onFocusHandled={setFocusedRequestAt} />
                                 </Suspense>
                             </PanelErrorBoundary>
                         </TabsContent>

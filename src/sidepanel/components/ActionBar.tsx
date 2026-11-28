@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
-import { Plus, Zap, Check, CircleStar, SquareMousePointer, LayersPlus, FileSliders, Loader2, Sparkles } from 'lucide-react';
+import { useEffect, useState, useRef, type MouseEvent } from 'react';
+import { Plus, Zap, Check, SquareMousePointer, LayersPlus, FileSliders, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
 import {
@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { useTranslation } from 'react-i18next';
 import { useAINotice } from '@/components/ai/AINoticeDialog';
+import { ProUpgradeModal } from '@/components/auth/ProUpgradeModal';
 import { toast } from '@/components/Toast';
 import { formatDateTime } from '@/i18n/format';
 import { isolateBidi } from '@/i18n/bidi';
@@ -48,6 +49,7 @@ export function ActionBar({
 }: ActionBarProps) {
     const { t } = useTranslation();
     const [proFeature, setProFeature] = useState<'flow' | 'organize' | null>(null);
+    const proTrigger = useRef<HTMLButtonElement | null>(null);
     const [organizing, setOrganizing] = useState(false);
     const organizeInProgress = useRef(false);
     const [inlineMessage, setInlineMessage] = useState<'noFlowRules' | 'organizeTooFew' | null>(null);
@@ -62,9 +64,11 @@ export function ActionBar({
         if (message) messageTimeout.current = setTimeout(() => setInlineMessage(null), 3000);
     };
 
-    const handleFlowClick = async () => {
+    const handleFlowClick = async (event: MouseEvent<HTMLButtonElement>) => {
+        const trigger = event.currentTarget;
         const authState = await getAuthState();
         if (!authState.isPro) {
+            proTrigger.current = trigger;
             setProFeature('flow');
             return;
         }
@@ -88,7 +92,8 @@ export function ActionBar({
         });
     };
 
-    const handleOrganizeClick = async () => {
+    const handleOrganizeClick = async (event: MouseEvent<HTMLButtonElement>) => {
+        const trigger = event.currentTarget;
         if (organizeInProgress.current) return;
         organizeInProgress.current = true;
         setOrganizing(true);
@@ -102,6 +107,7 @@ export function ActionBar({
                 return;
             }
             if (!auth.isPro) {
+                proTrigger.current = trigger;
                 setProFeature('organize');
                 return;
             }
@@ -343,58 +349,24 @@ export function ActionBar({
             </div>
             {noticeDialog}
 
-            {/* Pro Upgrade Modal */}
-            {proFeature && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setProFeature(null)}>
-                    <div
-                        className="bg-bg-1 border border-border rounded-2xl shadow-xl max-w-sm mx-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-                        onClick={e => e.stopPropagation()}
-                    >
-                        <div className="p-6 text-center">
-                            <div className="w-12 h-12 rounded-full bg-primary-muted flex items-center justify-center mx-auto mb-4">
-                                <CircleStar className="w-6 h-6 text-primary" />
-                            </div>
-                            <h3 className="text-lg font-semibold text-text-strong mb-2">
-                                {t('sidepanel.actionBar.proFeature')}
-                            </h3>
-                            <p className="text-sm text-text-muted mb-1">
-                                {t(proFeature === 'flow' ? 'sidepanel.actionBar.proDescription1' : 'sidepanel.actionBar.organizeProDescription')}
-                            </p>
-                            <p className="text-sm text-text-muted">
-                                {t('sidepanel.actionBar.proDescription2')}
-                            </p>
-                        </div>
-                        <div className="flex border-t border-border">
-                            <button
-                                onClick={() => setProFeature(null)}
-                                className="flex-1 py-3 text-sm text-text-muted hover:bg-accent transition-colors"
-                            >
-                                {t('common.cancel')}
-                            </button>
-                            {proFeature === 'flow' && (
-                                <button
-                                    onClick={() => {
-                                        setProFeature(null);
-                                        chrome.tabs.create({ url: chrome.runtime.getURL('src/flow/index.html') });
-                                    }}
-                                    className="flex-1 py-3 text-sm font-medium text-text hover:bg-accent transition-colors border-s border-border"
-                                >
-                                    {t('components.actionBar.viewFlow')}
-                                </button>
-                            )}
-                            <button
-                                onClick={() => {
-                                    setProFeature(null);
-                                    chrome.tabs.create({ url: 'https://supertry.net/dashboard?upgrade=bluetab-pro' });
-                                }}
-                                className="flex-1 py-3 text-sm font-medium text-primary hover:bg-primary/5 transition-colors border-s border-border"
-                            >
-                                {t('auth.account.upgrade')}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ProUpgradeModal
+                open={proFeature !== null}
+                onClose={() => setProFeature(null)}
+                onCloseAutoFocus={event => {
+                    event.preventDefault();
+                    proTrigger.current?.focus();
+                }}
+                description={t(proFeature === 'flow'
+                    ? 'sidepanel.actionBar.proDescription1'
+                    : 'sidepanel.actionBar.organizeProDescription')}
+                secondaryAction={proFeature === 'flow' ? {
+                    label: t('components.actionBar.viewFlow'),
+                    run: () => {
+                        setProFeature(null);
+                        void chrome.tabs.create({ url: chrome.runtime.getURL('src/flow/index.html') });
+                    },
+                } : undefined}
+            />
         </TooltipProvider>
     );
 }

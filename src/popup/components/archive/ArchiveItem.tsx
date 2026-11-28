@@ -1,219 +1,190 @@
-import { useState } from 'react';
-import { Lock, RotateCcw, Calendar, FolderOpen, Eye, Trash2 } from 'lucide-react';
+import { useRef } from 'react';
+import { Lock, MoreHorizontal, RotateCcw, Eye, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '@/i18n/format';
 import { isolateBidi } from '@/i18n/bidi';
-import { ArchivedGroup } from '../../../types/archive';
-import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import type { ArchivedGroup } from '@/types/archive';
 
 interface ArchiveItemProps {
     archive: ArchivedGroup;
-    onSelect?: (archive: ArchivedGroup) => void;
     onRestore?: (archive: ArchivedGroup) => void;
     onView?: (archive: ArchivedGroup) => void;
     onDelete?: (archive: ArchivedGroup) => void;
-    isSelected?: boolean;
-    showActions?: boolean;
 }
 
-export function ArchiveItem({
-    archive,
-    onSelect,
-    onRestore,
-    onView,
-    onDelete,
-    isSelected = false,
-    showActions = true
-}: ArchiveItemProps) {
+const PREVIEW_TABS = 3;
+/** Same placeholder as the group cards when a tab has no icon. */
+export const FALLBACK_FAVICON =
+    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="gray"><circle cx="12" cy="12" r="10"/></svg>';
+
+function hostOf(url: string): string {
+    try {
+        return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+        return url;
+    }
+}
+
+/**
+ * One archive as a collection card (supertry-ui CollectionCard + ListRow):
+ * title and facts in the header, the reason as a note, the first tabs as rows,
+ * one primary action (Restore) and the rest in the "More" menu.
+ */
+export function ArchiveItem({ archive, onRestore, onView, onDelete }: ArchiveItemProps) {
     const { t } = useTranslation();
-    const [isHovered, setIsHovered] = useState(false);
-
-    const formatDate = (timestamp: number) => {
-        return formatDateTime(timestamp);
-    };
-
-    const getGroupName = (archive: ArchivedGroup): string => {
-        if (typeof archive.originalGroup === 'string') {
-            return t('archive.item.protectedArchive');
-        }
-        return archive.originalGroup.name;
-    };
-
-    const getTabCount = (archive: ArchivedGroup): number => {
-        if (typeof archive.originalGroup === 'string') {
-            return 0; // Can't count tabs in encrypted data
-        }
-        return archive.originalGroup.tabs.length;
-    };
-
-    const getPreviewTabs = (archive: ArchivedGroup) => {
-        if (typeof archive.originalGroup === 'string') {
-            return [];
-        }
-        return archive.originalGroup.tabs.slice(0, 3);
-    };
-
-    const handleClick = () => {
-        onSelect?.(archive);
-        if (onView) {
-            onView(archive);
-        }
-    };
-
-    const handleRestore = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        onRestore?.(archive);
-    };
-
-    const handleView = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (onView) {
-            onView(archive);
-        }
-    };
-
-    const handleDelete = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        onDelete?.(archive);
+    const { metadata, protection, originalGroup } = archive;
+    const group = typeof originalGroup === 'string' ? null : originalGroup;
+    const locked = protection.passwordProtected;
+    const groupName = group?.name ?? t('archive.item.protectedArchive');
+    const tabs = locked ? [] : (group?.tabs ?? []);
+    const hiddenTabs = tabs.length - PREVIEW_TABS;
+    const hasMenu = Boolean(onView || onDelete);
+    // Menu actions open dialogs that return focus to the element focused when
+    // they opened, so focus the More button before running them.
+    const menuTrigger = useRef<HTMLButtonElement>(null);
+    const fromMenu = (run: (archive: ArchivedGroup) => void) => () => {
+        // The menu keeps focus until it closes and then returns it to its
+        // trigger; run after that so the dialog remembers the More button.
+        window.setTimeout(() => {
+            menuTrigger.current?.focus();
+            run(archive);
+        }, 0);
     };
 
     return (
-        <div
-            onClick={handleClick}
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
-            className={`
-                border rounded-lg p-3 sm:p-4 transition-all duration-200 cursor-pointer
-                ${isSelected
-                    ? 'border-primary bg-primary-muted'
-                    : 'border-border bg-bg-1'
-                }
-                ${isHovered
-                    ? 'shadow-md sm:transform sm:scale-[1.02]'
-                    : 'shadow-sm'
-                }
-                hover:bg-accent
-            `}
-        >
-            <div className="flex items-start justify-between">
-                <div className="flex-1 min-w-0">
-                    {/* Header */}
-                    <div className="flex items-center gap-2 mb-3">
-                        <h3 className="font-medium text-sm text-text-strong truncate">
-                            <bdi dir="auto">{getGroupName(archive)}</bdi>
-                        </h3>
-
-                        {/* Status Indicators */}
-                        <div className="flex items-center gap-1">
-                            {archive.protection.passwordProtected && (
-                                <Lock
-                                    className="w-3 h-3 text-warning"
-                                    aria-label={t('archive.item.passwordProtected')}
-                                />
-                            )}
-
-                            {archive.metadata.restoredCount > 0 && (
-                                <RotateCcw
-                                    className="w-3 h-3 text-success"
-                                    aria-label={t('archive.item.restoredCount', { count: archive.metadata.restoredCount })}
-                                />
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Metadata */}
-                    <div className="flex items-center gap-4 text-xs text-text-muted mb-3">
-                        <span dir="ltr" title={t('archive.item.archiveDate')} className="flex items-center gap-1.5">
-                            <Calendar className="w-3 h-3" />
-                            {formatDate(archive.metadata.archivedDate)}
+        <article className="rounded-lg border border-border bg-bg-1">
+            <header className="flex items-start gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                    <h3 className="flex min-h-8 items-center gap-2 text-base font-semibold text-text-strong">
+                        <span className="line-clamp-2 min-w-0 break-words"><bdi dir="auto">{groupName}</bdi></span>
+                        {locked && (
+                            <Lock
+                                role="img"
+                                aria-label={t('archive.item.passwordProtected')}
+                                className="h-3.5 w-3.5 shrink-0 text-text-muted"
+                            />
+                        )}
+                    </h3>
+                    <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-text-muted">
+                        <span title={t('archive.item.archiveDate')}>
+                            <bdi dir="ltr">{formatDateTime(metadata.archivedDate)}</bdi>
                         </span>
-
-                        <span title={t('archive.item.tabCount')} className="flex items-center gap-1.5">
-                            <FolderOpen className="w-3 h-3" />
-                            {t('archive.item.tabsCount', { count: getTabCount(archive) })}
-                        </span>
-                    </div>
-
-                    {/* Archive Reason */}
-                    {archive.metadata.archiveReason && (
-                        <p
-                            className="text-xs text-text-muted mb-3 italic"
-                            title={archive.metadata.archiveReason}
-                        >
-                            <bdi dir="auto">"{archive.metadata.archiveReason}"</bdi>
+                        {group && !locked && <span>{t('archive.item.tabsCount', { count: tabs.length })}</span>}
+                        {metadata.restoredCount > 0 && (
+                            <span>{t('archive.item.restoredCount', { count: metadata.restoredCount })}</span>
+                        )}
+                        {metadata.lastAccessed && (
+                            <span>{t('archive.item.lastAccessed', { date: isolateBidi(formatDateTime(metadata.lastAccessed), 'ltr') })}</span>
+                        )}
+                    </p>
+                    {metadata.archiveReason && (
+                        <p className="mt-2.5 line-clamp-2 break-words text-sm text-text-muted">
+                            <bdi dir="auto">{metadata.archiveReason}</bdi>
                         </p>
-                    )}
-
-                    {/* Tab Preview */}
-                    {!archive.protection.passwordProtected && (
-                        <div className="space-y-1.5">
-                            {getPreviewTabs(archive).map((tab, index) => (
-                                <div key={index} className="flex items-center gap-2 text-xs py-1">
-                                    <img
-                                        src={tab.favicon || '/icons/default-favicon.png'}
-                                        alt=""
-                                        className="w-3 h-3 flex-shrink-0"
-                                        onError={(e) => {
-                                            e.currentTarget.src = '/icons/default-favicon.png';
-                                        }}
-                                    />
-                                    <span
-                                        className="truncate text-text-muted"
-                                        title={isolateBidi(tab.title)}
-                                    >
-                                        <bdi dir="auto">{tab.title}</bdi>
-                                    </span>
-                                </div>
-                            ))}
-
-                            {getTabCount(archive) > 3 && (
-                                <p className="text-xs text-text-muted ps-5">
-                                    {t('archive.item.moreTabs', { count: getTabCount(archive) - 3 })}
-                                </p>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Last Accessed */}
-                    {archive.metadata.lastAccessed && (
-                        <div className="text-xs text-text-muted mt-2">
-                            {t('archive.item.lastAccessed', {
-                                date: isolateBidi(formatDate(archive.metadata.lastAccessed), 'ltr'),
-                            })}
-                        </div>
                     )}
                 </div>
 
-                {/* Actions */}
-                {showActions && (
-                    <div className={`flex items-center gap-2 ms-2 transition-opacity duration-200 ${
-                        isHovered ? 'opacity-100' : 'opacity-60'
-                    }`}>
-                        <button
-                            onClick={handleView}
-                            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-xs bg-primary text-white rounded hover:bg-primary-hover transition-colors"
-                            title={t('archive.item.viewArchive')}
-                        >
-                            <Eye className="w-4 h-4" />
-                        </button>
-
-                        <button
-                            onClick={handleRestore}
-                            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-xs bg-success text-white rounded hover:bg-success transition-colors"
+                <div className="flex shrink-0 items-center gap-1">
+                    {onRestore && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-haspopup={locked ? 'dialog' : undefined}
+                            aria-label={t('archive.item.restoreArchive')}
                             title={t('archive.item.restoreArchive')}
+                            onClick={event => {
+                                event.currentTarget.focus();
+                                onRestore(archive);
+                            }}
                         >
-                            <RotateCcw className="w-4 h-4" />
-                        </button>
+                            <RotateCcw aria-hidden="true" />
+                            {t('common.restore')}
+                        </Button>
+                    )}
+                    {hasMenu && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    ref={menuTrigger}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-text-muted"
+                                    aria-label={t('common.more')}
+                                    title={t('common.more')}
+                                >
+                                    <MoreHorizontal aria-hidden="true" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                                {onView && (
+                                    <DropdownMenuItem onSelect={fromMenu(onView)}>
+                                        <Eye aria-hidden="true" className="text-text-muted" />
+                                        {t('archive.item.viewArchive')}
+                                    </DropdownMenuItem>
+                                )}
+                                {onView && onDelete && <DropdownMenuSeparator />}
+                                {onDelete && (
+                                    <DropdownMenuItem className="text-danger focus:text-danger" onSelect={fromMenu(onDelete)}>
+                                        <Trash2 aria-hidden="true" />
+                                        {t('archive.item.deleteArchive')}
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
+                </div>
+            </header>
 
-                        <button
-                            onClick={handleDelete}
-                            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-xs bg-danger text-white rounded hover:bg-danger transition-colors"
-                            title={t('archive.item.deleteArchive')}
-                        >
-                            <Trash2 className="w-4 h-4" />
-                        </button>
-                    </div>
-                )}
-            </div>
-        </div>
+            {tabs.length > 0 && (
+                <ul className="flex flex-col gap-0.5 border-t border-border p-2">
+                    {tabs.slice(0, PREVIEW_TABS).map((tab, index) => (
+                        <li key={index} className="flex min-h-10 min-w-0 items-center gap-3 rounded-sm px-2.5 py-1.5">
+                            <img
+                                src={tab.favicon || FALLBACK_FAVICON}
+                                alt=""
+                                className="h-4 w-4 shrink-0 rounded-xs"
+                                onError={event => { event.currentTarget.src = FALLBACK_FAVICON; }}
+                            />
+                            <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm text-text-strong" title={isolateBidi(tab.title)}>
+                                    <bdi dir="auto">{tab.title}</bdi>
+                                </span>
+                                <span className="block truncate text-xs text-text-muted"><bdi dir="ltr">{hostOf(tab.url)}</bdi></span>
+                            </span>
+                        </li>
+                    ))}
+                    {hiddenTabs > 0 && (
+                        <li>
+                            {onView ? (
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    size="sm"
+                                    className="px-2.5"
+                                    aria-haspopup="dialog"
+                                    onClick={() => onView(archive)}
+                                >
+                                    {t('archive.item.moreTabs', { count: hiddenTabs })}
+                                </Button>
+                            ) : (
+                                <span className="block px-2.5 py-1.5 text-xs text-text-muted">
+                                    {t('archive.item.moreTabs', { count: hiddenTabs })}
+                                </span>
+                            )}
+                        </li>
+                    )}
+                </ul>
+            )}
+        </article>
     );
 }

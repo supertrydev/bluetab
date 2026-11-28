@@ -59,6 +59,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Clock, Plus, Search, Settings as SettingsIcon, StickyNote } from 'lucide-react';
 import { toast } from '@/components/Toast';
 import { BrainDumpService } from '@/services/brain-dump-service';
+import { orderBrainDumpEntries } from '@/services/brain-dump-site-match';
+import type { BrainDumpFocusRequest } from '@/services/brain-dump-focus';
+import { useBrainDumpPageUrl } from '../hooks/useBrainDumpPageUrl';
 import { Storage } from '@/utils/storage';
 import {
   BRAIN_DUMP_INBOX_KEY,
@@ -238,7 +241,11 @@ function openSettingsToBrainDump(): void {
     .catch((err) => console.debug('[BlueTab][BrainDumpPanel] open-settings error', err));
 }
 
-export function BrainDumpPanel() {
+export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled }: {
+  embedded?: boolean;
+  focusRequest?: BrainDumpFocusRequest;
+  onFocusHandled?: (requestedAt: number) => void;
+}) {
   const { t } = useTranslation();
   const [entries, setEntries] = useState<BrainDumpEntryType[]>([]);
   const [featureActive, setFeatureActive] = useState<boolean>(true);
@@ -506,11 +513,16 @@ export function BrainDumpPanel() {
     return () => chrome.storage.onChanged.removeListener(listener);
   }, [reminderTarget]);
 
-  const filteredSorted = useMemo(() => {
-    const sorted = [...entries].sort((a, b) => b.createdAt - a.createdAt);
-    if (!query.trim()) return sorted;
-    return sorted.filter((e) => entryMatchesQuery(e, query));
-  }, [entries, query]);
+  const pageUrl = useBrainDumpPageUrl(!embedded);
+  const { notes, relatedIds } = useMemo(() => orderBrainDumpEntries(entries, pageUrl), [entries, pageUrl]);
+  const filteredSorted = useMemo(
+    () => query.trim() ? notes.filter((entry) => entryMatchesQuery(entry, query)) : notes,
+    [notes, query],
+  );
+
+  useEffect(() => {
+    if (focusRequest?.entryId) setQuery('');
+  }, [focusRequest]);
 
   const openAdd = () => {
     setAddDraft('');
@@ -821,6 +833,9 @@ export function BrainDumpPanel() {
             <BrainDumpEntry
               key={entry.id}
               entry={entry}
+              relatedToPage={relatedIds.has(entry.id)}
+              focusRequestedAt={focusRequest?.entryId === entry.id ? focusRequest.requestedAt : undefined}
+              onFocusHandled={onFocusHandled}
               onConvertToGroup={handleConvertToGroup}
               onConvertToReminder={handleConvertToReminder}
               onDelete={handleDelete}

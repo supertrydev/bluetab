@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Archive } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ArchiveModal as CreateArchiveModal, ArchiveOptions } from '@/popup/components/modals/ArchiveModal';
 import { ArchiveModal } from '@/components/archive-modal';
 import { useModal } from '@/popup/components/modals/ModalWrapper';
+import { Button } from '@/components/ui/button';
 import { ToastManager } from '@/components/Toast';
 import { Storage } from '@/utils/storage';
 import type { TabGroup } from '@/types/models';
@@ -22,6 +23,7 @@ export function useArchivePanel({ groups, setGroups }: UseArchivePanelOptions) {
     const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
     const [selectedGroupsForArchive, setSelectedGroupsForArchive] = useState<string[]>([]);
     const archiveModal = useModal();
+    const archiveButton = useRef<HTMLButtonElement>(null);
 
     const handleArchiveGroup = async (options: ArchiveOptions) => {
         try {
@@ -85,6 +87,7 @@ export function useArchivePanel({ groups, setGroups }: UseArchivePanelOptions) {
         <ArchiveModal
             isOpen={isArchiveModalOpen}
             onClose={() => setIsArchiveModalOpen(false)}
+            returnFocus={() => archiveButton.current?.focus()}
         />
     );
 
@@ -99,16 +102,18 @@ export function useArchivePanel({ groups, setGroups }: UseArchivePanelOptions) {
     );
 
     const ArchiveFloatingButton = (
-        <button
-            onClick={() => setIsArchiveModalOpen(true)}
-            className="w-14 h-14 text-white rounded-full shadow-lg transition-all duration-200 hover:shadow-xl flex items-center justify-center"
-            style={{ backgroundColor: '#2950D5' }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1e3fa8'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#2950D5'}
+        <Button
+            ref={archiveButton}
+            type="button"
+            size="icon"
+            onClick={openArchiveBrowser}
+            className="h-14 w-14 border border-field shadow-lg hover:border-ring [&_svg]:size-5"
+            aria-haspopup="dialog"
+            aria-label={t('options.archivePanel.openArchives')}
             title={t('options.archivePanel.openArchives')}
         >
-            <Archive className="w-5 h-5" />
-        </button>
+            <Archive aria-hidden="true" />
+        </Button>
     );
 
     return {

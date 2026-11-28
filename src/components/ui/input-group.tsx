@@ -14,7 +14,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
       className={cn(
         "group/input-group border-field bg-bg-1 relative flex w-full items-center rounded-input border outline-none transition-colors hover:border-text-muted",
         "flex-row",
-        "min-h-[44px] sm:min-h-[40px] has-[>textarea]:h-auto",
+        "min-h-[44px] manager-sm:min-h-[40px] has-[>textarea]:h-auto",
 
         // Variants based on alignment.
         "has-[>[data-align=inline-start]]:[&>input]:ps-2",

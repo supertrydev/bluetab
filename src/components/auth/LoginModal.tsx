@@ -28,9 +28,10 @@ interface LoginModalProps {
     isOpen: boolean
     onClose: () => void
     onSuccess?: () => void
+    onCloseAutoFocus?: (event: Event) => void
 }
 
-export function LoginModal({ isOpen, onClose, onSuccess }: LoginModalProps) {
+export function LoginModal({ isOpen, onClose, onSuccess, onCloseAutoFocus }: LoginModalProps) {
     const { t } = useTranslation()
     const { login, isLoading } = useAuth()
     const [email, setEmail] = useState('')
@@ -69,7 +70,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }: LoginModalProps) {
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-md bg-bg-1 border-border">
+            <DialogContent className="sm:max-w-md bg-bg-1 border-border" onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <div className="flex items-center gap-3 mb-1">
                         <div className="p-2 rounded-lg bg-primary/10">

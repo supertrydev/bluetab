@@ -14,6 +14,7 @@ describe('Help changelog', () => {
   });
 
   beforeEach(() => {
+    window.history.replaceState(null, '', '/');
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -37,19 +38,20 @@ describe('Help changelog', () => {
     return panel;
   }
 
-  it.each<[SupportedLanguage, string]>([
-    ['en', 'Previous versions'],
-    ['tr', '\u00d6nceki s\u00fcr\u00fcmler'],
-    ['es', 'Versiones anteriores'],
-    ['pt-BR', 'Versões anteriores'],
-    ['id', 'Versi sebelumnya'],
-    ['ar', 'الإصدارات السابقة'],
-  ])('shows only the latest release and a translated releases link in %s', async (language, label) => {
+  it.each<[SupportedLanguage, string, string]>([
+    ['en', 'Previous versions', 'Bluetab has a new look with consistent colors, controls and text.'],
+    ['tr', '\u00d6nceki s\u00fcr\u00fcmler', "Bluetab'in yeni g\u00f6r\u00fcn\u00fcm\u00fcnde renkler, kontroller ve yaz\u0131lar her ekranda uyumlu."],
+    ['es', 'Versiones anteriores', 'Bluetab estrena un diseño con colores, controles y textos coherentes.'],
+    ['pt-BR', 'Versões anteriores', 'O Bluetab está de cara nova, com cores, controles e textos consistentes.'],
+    ['id', 'Versi sebelumnya', 'Bluetab tampil baru dengan warna, kontrol, dan teks yang konsisten.'],
+    ['ar', 'الإصدارات السابقة', 'أصبح لـ Bluetab مظهر جديد بألوان وعناصر تحكم ونصوص متناسقة.'],
+  ])('shows the releases newest first and localized notes in %s', async (language, label, firstItem) => {
     const panel = await openChangelog(language);
-    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v1.0.7']);
+    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v2.0.0', 'v1.0.7']);
     expect(panel.textContent).toContain('2026-11');
-    const items = Array.from(panel.querySelectorAll('li'), item => item.textContent);
+    const items = Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent);
     expect(items).toHaveLength(4);
+    expect(items[0]).toBe(firstItem);
     for (const item of items) {
       expect(item?.trim()).toBeTruthy();
       expect(item).not.toContain('options.helpPage.');
@@ -63,11 +65,20 @@ describe('Help changelog', () => {
 
   it('renders the four user-facing release notes', async () => {
     const panel = await openChangelog('en');
-    expect(Array.from(panel.querySelectorAll('li'), item => item.textContent)).toEqual([
-      'Deleted a group by mistake? Undo it within 10 seconds.',
-      'Your saved groups, tags, projects and Brain Dump notes are now backed up automatically once a month.',
-      'Smart Group Naming (Pro) names unnamed groups as soon as it is on.',
-      'Lighter and quieter: Bluetab loads only your language and no longer wakes up every minute in the background.',
+    expect(Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent)).toEqual([
+      'Bluetab has a new look with consistent colors, controls and text.',
+      'Organize feeds in folders and read articles in the new reader.',
+      'Statistics shows active time by site, hour, day or month.',
+      'Group open tabs with Pro Organize and sign in to Bluet directly in your browser.',
     ]);
+  });
+
+  it.each(['2.0.0', '1.0.7'])('opens Changes and focuses version %s from the notification URL', async (version) => {
+    window.history.replaceState(null, '', `#help?tab=changelog&version=${version}`);
+    await initI18n({ language: 'en' });
+    await act(async () => root.render(<HelpPage sidebarTrigger={null} />));
+    const activeTab = container.querySelector('[role="tab"][aria-selected="true"]');
+    expect(activeTab?.textContent).toBe('Changes');
+    expect(document.activeElement?.textContent).toBe(`v${version}`);
   });
 });

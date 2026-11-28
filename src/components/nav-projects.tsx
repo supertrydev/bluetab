@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import {
     MoreHorizontal,
@@ -32,6 +32,8 @@ import { BluetBridgeService } from '../services/bluet-bridge-service'
 import { ToastManager } from './Toast'
 import type { BluetSharedRef } from '../types/bluet'
 import { bluetErrorMessage } from './bluet/bluet-error-message'
+import { useBluetShareGate } from './bluet/BluetShareGate'
+import { ProBadge } from './auth/ProBadge'
 import { isolateBidi } from '@/i18n/bidi'
 
 interface NavProjectsProps {
@@ -54,16 +56,18 @@ export function NavProjects({
     const { t } = useTranslation()
     const { isMobile } = useSidebar()
     const sidebarSide = useSidebarSide()
-    const { isPro } = useAuth()
+    const { isPro, isLoggedIn } = useAuth()
+    const { shareOrExplain, shareGateDialog } = useBluetShareGate({ isPro, isLoggedIn })
     const [sharedRefs, setSharedRefs] = useState<BluetSharedRef[]>([])
+    const menuTriggers = useRef(new Map<string, HTMLButtonElement>())
 
     useEffect(() => {
         BluetBridgeService.getSharedRefs().then(setSharedRefs)
     }, [])
 
-    const handleShareProject = async (project: Project) => {
-        if (!isPro) return
+    const sharedProjectIds = new Set(sharedRefs.filter(ref => ref.type === 'project').map(ref => ref.id))
 
+    const handleShareProject = async (project: Project) => {
         const connected = await BluetBridgeService.isConnected()
         if (!connected) {
             ToastManager.getInstance().info(t('navigation.projects.connectBluetFirst'))
@@ -71,7 +75,7 @@ export function NavProjects({
         }
 
         const groups = await (await import('../utils/storage')).Storage.get<import('../types/models').TabGroup[]>('groups') || []
-        const isAlreadyShared = sharedRefs.some(r => r.id === project.id)
+        const isAlreadyShared = sharedProjectIds.has(project.id)
         const result = await BluetBridgeService.shareProject(project, groups)
 
         if (result.success) {
@@ -96,8 +100,6 @@ export function NavProjects({
             }))
         }
     }
-
-    const sharedProjectIds = sharedRefs.filter(r => r.type === 'project').map(r => r.id)
 
     return (
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
@@ -131,13 +133,16 @@ export function NavProjects({
                             </SidebarMenuButton>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                    <SidebarMenuAction showOnHover>
+                                    <SidebarMenuAction showOnHover ref={button => {
+                                        if (button) menuTriggers.current.set(project.id, button)
+                                        else menuTriggers.current.delete(project.id)
+                                    }}>
                                         <MoreHorizontal />
                                         <span className="sr-only">{t('navigation.projects.more')}</span>
                                     </SidebarMenuAction>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent
-                                    className="w-48 rounded-lg"
+                                    className="w-64 max-w-[calc(100vw-1rem)] rounded-lg"
                                     side={isMobile ? "bottom" : sidebarSide === "left" ? "right" : "left"}
                                     align={isMobile ? "end" : "start"}
                                 >
@@ -145,12 +150,15 @@ export function NavProjects({
                                         <Pencil className="text-muted-foreground" />
                                         <span>{t('navigation.projects.editProject')}</span>
                                     </DropdownMenuItem>
-                                    {isPro && (
-                                        <DropdownMenuItem onClick={() => handleShareProject(project)}>
-                                            <Share2 className="text-muted-foreground" />
-                                            <span>{sharedProjectIds.includes(project.id) ? t('navigation.projects.updateOnBluet') : t('navigation.projects.shareToBluet')}</span>
-                                        </DropdownMenuItem>
-                                    )}
+                                    <DropdownMenuItem onSelect={() => shareOrExplain(
+                                        () => handleShareProject(project),
+                                        menuTriggers.current.get(project.id) ?? null,
+                                    )}>
+                                        <Share2 className="text-muted-foreground" />
+                                        <span className="min-w-0">{t(sharedProjectIds.has(project.id)
+                                            ? 'navigation.projects.updateOnBluet' : 'navigation.projects.shareToBluet')}</span>
+                                        {!sharedProjectIds.has(project.id) && <ProBadge className="ms-auto shrink-0" />}
+                                    </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                         onClick={() => onDeleteProject(project.id)}
@@ -178,6 +186,7 @@ export function NavProjects({
                     </SidebarMenuItem>
                 )}
             </SidebarMenu>
+            {shareGateDialog}
         </SidebarGroup>
     )
 }

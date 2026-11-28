@@ -80,7 +80,7 @@ export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionP
                         value={settings.language || 'system'}
                         onValueChange={(value) => handleLanguageChange(value as LanguagePreference)}
                     >
-                        <SelectTrigger className="w-full sm:w-64">
+                        <SelectTrigger className="w-full manager-sm:w-64">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -111,7 +111,7 @@ export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionP
                             void updateSetting('timeFormat', value as Settings['timeFormat']);
                         }}
                     >
-                        <SelectTrigger className="w-full sm:w-64" aria-label={t('settings.general.timeFormat.title')}>
+                        <SelectTrigger className="w-full manager-sm:w-64" aria-label={t('settings.general.timeFormat.title')}>
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

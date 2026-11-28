@@ -159,7 +159,11 @@ export interface GroupMenuConfig {
     submenuItemOrder?: Record<string, GroupMenuSubmenuItem[]>;
 }
 
+export type ToolbarAction = 'sidePanel' | 'manager' | 'saveWindow' | 'brainDump' | 'saveTab';
+
 export interface Settings {
+    showSidePanelInManager?: boolean;
+    toolbarAction?: ToolbarAction;
     maxGroups: number;
     theme: 'light' | 'dark' | 'system';
     language?: 'system' | 'en' | 'tr' | 'es' | 'pt-BR' | 'id' | 'ar';

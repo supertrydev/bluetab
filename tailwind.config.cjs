@@ -258,5 +258,14 @@ module.exports = {
     plugins: [
         require("tailwindcss-animate"),
         require("@assistant-ui/react-ui/tailwindcss").default(),
+        ({ addVariant, theme }) => {
+            for (const [name, width] of Object.entries(theme('screens'))) {
+                addVariant(`manager-${name}`, [
+                    `@container manager (min-width: ${width})`,
+                    // Shared components and the manager with its panel off retain viewport breakpoints.
+                    `@media (min-width: ${width}) { &:where(:not(.manager-side-panel-layout > .manager-side-panel-content *)) }`,
+                ]);
+            }
+        },
     ],
 }
