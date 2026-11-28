@@ -1,139 +1,172 @@
-import type { TabGroup } from '@/types/models';
+import type { DailyStats, StatsInterval, StatsState } from '@/types/stats';
+import { parseLocalDateKey, startOfLocalDay, toLocalDateKey } from '@/utils/local-date';
+import { mergeInterval, overlapMs } from '@/utils/stats-time';
 
-const TITLE_SEPARATORS = [' | ', ' - ', ' — ', ' – ', ' • ', ' · ', ' :: '];
-const COMMON_SECOND_LEVEL_SUFFIXES = new Set(['ac', 'co', 'com', 'edu', 'gov', 'net', 'org']);
+export const PERIODS = ['day', 'week', 'month', 'year'] as const;
+export type Period = typeof PERIODS[number];
+interface DateRange { start: number; end: number; omitDate?: string }
+interface Periods { current: DateRange; comparable: DateRange; previous: DateRange }
 
-function normalizeHostname(hostname: string): string {
-  return hostname.replace(/^www\./i, '').toLowerCase();
-}
+export function getPeriods(period: Period, now: Date, firstDay: number): Periods {
+  const today = startOfLocalDay(now);
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const matchClock = (date: Date) => +date.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
 
-function normalizeMatchToken(value: string): string {
-  return value
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '');
-}
-
-function extractDomainLabel(domain: string): string {
-  const labels = normalizeHostname(domain).split('.').filter(Boolean);
-
-  if (labels.length === 0) {
-    return '';
+  if (period === 'year') {
+    const previousYear = year - 1;
+    const current = { start: +new Date(year, 0, 1), end: +now };
+    const currentLeapDay = new Date(year, 1, 29);
+    const previousLeapDay = new Date(previousYear, 1, 29);
+    const unpairedToday = month === 1 && today.getDate() === 29;
+    // Both windows cover Jan 1 through the same calendar day and time. Skip
+    // the unpaired leap day from comparisons, keeping it in the actual total.
+    return {
+      current,
+      comparable: {
+        ...current, end: unpairedToday ? +today : +now,
+        omitDate: currentLeapDay.getMonth() === 1 ? toLocalDateKey(currentLeapDay) : undefined,
+      },
+      previous: {
+        start: +new Date(previousYear, 0, 1),
+        end: unpairedToday ? +new Date(previousYear, 2, 1)
+          : matchClock(new Date(previousYear, month, today.getDate())),
+        omitDate: previousLeapDay.getMonth() === 1 ? toLocalDateKey(previousLeapDay) : undefined,
+      },
+    };
   }
 
-  if (labels.length === 1) {
-    return labels[0];
-  }
-
-  const topLevelLabel = labels[labels.length - 1];
-  const secondLevelLabel = labels[labels.length - 2];
-
-  if (
-    labels.length >= 3 &&
-    topLevelLabel.length === 2 &&
-    COMMON_SECOND_LEVEL_SUFFIXES.has(secondLevelLabel)
-  ) {
-    return labels[labels.length - 3];
-  }
-
-  return secondLevelLabel;
+  const weekOffset = (today.getDay() - firstDay + 7) % 7;
+  const start = period === 'day' ? today
+    : period === 'week' ? startOfLocalDay(today, -weekOffset) : new Date(year, month, 1);
+  const previous = period === 'day' || period === 'week'
+    ? startOfLocalDay(start, period === 'day' ? -1 : -7)
+    : new Date(year, month - 1, 1);
+  const offset = period === 'day' ? 0 : period === 'week' ? weekOffset : today.getDate() - 1;
+  const matched = matchClock(startOfLocalDay(previous, offset));
+  const current = { start: +start, end: +now };
+  const shorter = matched > +start;
+  const previousLength = new Date(year, month, 0).getDate();
+  return {
+    current,
+    comparable: { ...current, end: shorter ? +startOfLocalDay(start, previousLength) : +now },
+    previous: { start: +previous, end: Math.min(matched, +start) },
+  };
 }
 
-function extractHostname(url: string): string | null {
-  if (!url) return null;
-  try {
-    return normalizeHostname(new URL(url).hostname);
-  } catch {
-    return null;
-  }
+export function daysFor(days: DailyStats[], { start, end, omitDate }: DateRange): DailyStats[] {
+  if (start >= end) return [];
+  const first = toLocalDateKey(start);
+  const last = toLocalDateKey(end - 1);
+  return days.filter(day => day.date >= first && day.date <= last && day.date !== omitDate);
 }
 
-export function formatDomainName(domain: string): string {
-  const name = extractDomainLabel(domain) || normalizeHostname(domain);
-  return name.charAt(0).toUpperCase() + name.slice(1);
+export function totalsFor(days: DailyStats[], range: DateRange, includeLegacyBoundary = false) {
+  const totals = { activeMs: 0, focusMs: 0, created: 0, groups: 0, pomodoro: 0, flowtime: 0,
+    unknownCreated: false, unknownGroups: false };
+  const { start, end } = range;
+  const count = (times: number[] = []) => times.filter(at => at >= start && at < end).length;
+  for (const day of daysFor(days, range)) {
+    const midnight = parseLocalDateKey(day.date);
+    const whole = +midnight >= start && +startOfLocalDay(midnight, 1) <= end;
+    const useLegacy = whole || includeLegacyBoundary;
+    const legacyCreated = day.tabsCreated - (day.tabOpenTimes?.length ?? 0);
+    const legacyGroups = day.groupsSaved - (day.groupSaveTimes?.length ?? 0);
+    totals.activeMs += day.activeIntervals
+      ? overlapMs(day.activeIntervals, start, end) : day.activeMs ?? 0;
+    totals.focusMs += overlapMs(day.focusIntervals ?? [], start, end)
+      + (useLegacy ? (day.focusMinutes ?? 0) * 60_000 : 0);
+    totals.created += count(day.tabOpenTimes) + (useLegacy ? legacyCreated : 0);
+    totals.groups += count(day.groupSaveTimes) + (useLegacy ? legacyGroups : 0);
+    totals.pomodoro += count(day.sessionTimes?.pomodoro);
+    totals.flowtime += count(day.sessionTimes?.flowtime);
+    totals.unknownCreated ||= !useLegacy && legacyCreated > 0;
+    totals.unknownGroups ||= !useLegacy && legacyGroups > 0;
+  }
+  return totals;
 }
 
-function splitTitleSegments(title: string): string[] {
-  const trimmed = title.trim();
+export function hasCountHistory(state: StatsState, start: number): boolean {
+  return (state.recordingSince !== undefined && state.recordingSince <= start) ||
+    state.daily.some(day => (day.tabsCreated || day.tabsRemoved || day.tabsActivated || day.groupsSaved || day.focusMinutes)
+      && day.date <= toLocalDateKey(start));
+}
 
-  if (!trimmed) {
-    return [];
+export function comparePeriods(current: number, previous: number, hasData: boolean) {
+  if (!hasData) return { kind: 'missing' } as const;
+  if (!previous && current) return { kind: 'zero' } as const;
+  return { kind: 'percent', value: previous ? (current - previous) / previous : 0 } as const;
+}
+
+interface ChartSlot {
+  label: string;
+  fullLabel: string;
+  value?: number;
+  current: boolean;
+}
+
+export function buildChartSlots(
+  days: DailyStats[], period: Period, { current }: Periods, locale: string, hourLabel: (hour: number) => string,
+): ChartSlot[] {
+  const now = new Date(current.end);
+  const origin = new Date(current.start);
+  const daily = new Map(days.map(day => [day.date, day.activeMs ?? 0]));
+  const today = toLocalDateKey(now);
+  const dateLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
+  if (period === 'day') {
+    const hours = days.find(day => day.date === today)?.activeByHour;
+    return Array.from({ length: 24 }, (_, hour) => ({
+      label: hour % 4 === 0 ? hourLabel(hour) : '',
+      fullLabel: hourLabel(hour),
+      value: hour <= now.getHours() ? hours?.[hour] ?? 0 : undefined,
+      current: hour === now.getHours(),
+    }));
   }
-
-  for (const separator of TITLE_SEPARATORS) {
-    if (!trimmed.includes(separator)) {
-      continue;
+  if (period === 'year') {
+    const months = Array<number>(12).fill(0);
+    for (const [date, value] of daily) {
+      const local = parseLocalDateKey(date);
+      if (date <= today && local.getFullYear() === origin.getFullYear()) months[local.getMonth()] += value;
     }
-
-    return trimmed
-      .split(separator)
-      .map((segment) => segment.trim())
-      .filter(Boolean);
+    const monthLabel = new Intl.DateTimeFormat(locale, { month: 'short' });
+    const fullMonth = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
+    return months.map((value, index) => {
+      const month = new Date(origin.getFullYear(), index, 1);
+      return {
+        label: monthLabel.format(month), fullLabel: fullMonth.format(month),
+        value: index <= now.getMonth() ? value : undefined, current: index === now.getMonth(),
+      };
+    });
   }
-
-  return [];
+  const length = period === 'week' ? 7 : new Date(origin.getFullYear(), origin.getMonth() + 1, 0).getDate();
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const number = new Intl.NumberFormat(locale);
+  return Array.from({ length }, (_, index) => {
+    const date = startOfLocalDay(origin, index);
+    const key = toLocalDateKey(date);
+    return {
+      label: period === 'week' ? weekday.format(date) : index % 5 === 0 ? number.format(index + 1) : '',
+      fullLabel: dateLabel.format(date),
+      value: key <= today ? daily.get(key) ?? 0 : undefined,
+      current: key === today,
+    };
+  });
 }
 
-export function extractSiteTitleCandidate(title: string): string | null {
-  const trimmed = title.trim();
-  if (!trimmed) return null;
-
-  const segments = splitTitleSegments(trimmed);
-  if (segments.length === 0) {
-    return trimmed;
-  }
-
-  const ranked = segments
-    .filter((segment) => segment.length > 1)
-    .sort((left, right) => left.length - right.length || left.localeCompare(right));
-
-  return ranked[0] ?? segments[0];
+export function chartScale(peak: number) {
+  const useHours = peak >= 3_600_000;
+  const unit = useHours ? 3_600_000 : 60_000;
+  const ideal = Math.max(peak / unit / 3, useHours ? 0.25 : 1);
+  const magnitude = 10 ** Math.floor(Math.log10(ideal));
+  const step = ([1, 2, 2.5, 5, 10].find(factor => factor * magnitude >= ideal) ?? 10) * magnitude * unit;
+  return { unit, useHours, max: step * 3, ticks: [0, step, step * 2, step * 3] };
 }
 
-export function resolveDomainDisplayTitle(domain: string, groups: TabGroup[]): string {
-  const normalizedDomain = normalizeHostname(domain);
-  const domainToken = normalizeMatchToken(extractDomainLabel(normalizedDomain));
-  const titleCandidates = new Map<string, { count: number; recency: number }>();
-
-  for (const group of groups) {
-    const recency = Math.max(group.modified ?? 0, group.created ?? 0);
-
-    for (const tab of group.tabs) {
-      const tabHostname = extractHostname(tab.url);
-      if (tabHostname !== normalizedDomain) {
-        continue;
-      }
-
-      const candidate = splitTitleSegments(tab.title)
-        .filter((segment) => normalizeMatchToken(segment).includes(domainToken))
-        .sort((left, right) => right.length - left.length || left.localeCompare(right))[0];
-
-      if (!candidate) {
-        continue;
-      }
-
-      const existing = titleCandidates.get(candidate);
-      titleCandidates.set(candidate, {
-        count: (existing?.count ?? 0) + 1,
-        recency: Math.max(existing?.recency ?? 0, recency, tab.timestamp ?? 0),
-      });
-    }
-  }
-
-  if (titleCandidates.size === 0) {
-    return formatDomainName(domain);
-  }
-
-  return [...titleCandidates.entries()]
-    .sort((left, right) => {
-      const [leftTitle, leftMeta] = left;
-      const [rightTitle, rightMeta] = right;
-      return (
-        rightMeta.count - leftMeta.count ||
-        rightMeta.recency - leftMeta.recency ||
-        leftTitle.length - rightTitle.length ||
-        leftTitle.localeCompare(rightTitle)
-      );
-    })[0][0];
+export function focusFor(
+  days: DailyStats[], range: DateRange, legacyAndRecorded: number, live: StatsInterval[],
+): number {
+  const recorded = days.flatMap(day => day.focusIntervals ?? []);
+  const withLive = live.reduce(mergeInterval, recorded);
+  return legacyAndRecorded + overlapMs(withLive, range.start, range.end)
+    - overlapMs(recorded, range.start, range.end);
 }

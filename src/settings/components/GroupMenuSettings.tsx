@@ -113,7 +113,6 @@ interface MenuRowProps {
     label: React.ReactNode;
     hint?: string;
     checked: boolean;
-    switchDisabled?: boolean;
     showProBadge?: boolean;
     danger?: boolean;
     onToggle: (checked: boolean) => void;
@@ -127,7 +126,6 @@ function SortableMenuRow({
     label,
     hint,
     checked,
-    switchDisabled,
     showProBadge,
     danger,
     onToggle,
@@ -160,7 +158,7 @@ function SortableMenuRow({
                 type="button"
                 ref={setActivatorNodeRef}
                 {...listeners}
-                className="touch-none rounded p-1 text-text-muted opacity-50 transition-opacity hover:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 cursor-grab active:cursor-grabbing"
+                className="touch-none rounded-full p-1 text-text-muted opacity-50 transition-opacity hover:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 cursor-grab active:cursor-grabbing"
                 aria-label={t('settings.groupMenu.dragAria')}
             >
                 <GripVertical className="h-4 w-4" />
@@ -169,12 +167,11 @@ function SortableMenuRow({
             <div className={`flex min-w-0 flex-1 items-center gap-2 ${checked ? '' : 'opacity-50'}`}>
                 <span className={`min-w-0 truncate text-sm ${danger ? 'text-danger' : 'text-text-strong'}`}>{label}</span>
                 {showProBadge && <ProBadge size="sm" />}
-                {hint && <span className="hidden min-w-0 truncate text-xs text-text-muted sm:inline">{hint}</span>}
+                {hint && <span className="hidden min-w-0 truncate text-xs text-text-muted manager-sm:inline">{hint}</span>}
             </div>
             {trailing}
             <Switch
                 checked={checked}
-                disabled={switchDisabled}
                 onCheckedChange={onToggle}
             />
         </div>
@@ -201,11 +198,10 @@ function DroppableSubmenuZone({ id, isEmpty, children }: { id: string; isEmpty: 
 
 export interface GroupMenuSettingsProps {
     settings: Settings;
-    isPro: boolean;
     onSettingsChange: (updated: Settings) => void;
 }
 
-export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMenuSettingsProps) {
+export function GroupMenuSettings({ settings, onSettingsChange }: GroupMenuSettingsProps) {
     const { t } = useTranslation();
     const dndSensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -457,7 +453,6 @@ export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMe
     };
 
     const renderActionRow = (item: string, zone: string) => {
-        const proLocked = item === 'shareToBluet' && !isPro;
         return (
             <SortableMenuRow
                 key={item}
@@ -466,9 +461,8 @@ export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMe
                 icon={ITEM_ICONS[item] || Menu}
                 label={<bdi dir="auto">{allLabels[item] || item}</bdi>}
                 hint={getItemHint(item)}
-                checked={!proLocked && Boolean(configFlags[item])}
-                switchDisabled={proLocked}
-                showProBadge={proLocked}
+                checked={Boolean(configFlags[item])}
+                showProBadge={item === 'shareToBluet'}
                 danger={item === 'deleteGroup'}
                 onToggle={(checked) => updateGroupMenuItem(item, checked)}
             />
@@ -481,7 +475,7 @@ export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMe
         <div>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                    <h3 className="text-base font-semibold text-text-strong flex items-center gap-2">
                         <EllipsisVertical className="w-5 h-5" />
                         {t('settings.groupMenu.title')}
                     </h3>
@@ -546,7 +540,7 @@ export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMe
                                                 value={getGroupSubmenuLabel(submenu, t)}
                                                 onDebouncedChange={(val) => renameSubmenu(submenuId, val)}
                                                 ariaLabel={t('settings.groupMenu.renameAria')}
-                                                className="w-full min-w-0 rounded bg-transparent px-1 -mx-1 text-sm font-medium text-text-strong hover:bg-bg-2 focus:bg-bg-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+                                                className="w-full min-w-0 rounded bg-transparent px-1 -mx-1 text-sm font-medium text-text-strong hover:bg-accent focus:bg-bg-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
                                             />
                                         }
                                         hint={isShare ? t('settings.groupMenu.shareExtrasHint') : undefined}
@@ -556,7 +550,7 @@ export function GroupMenuSettings({ settings, isPro, onSettingsChange }: GroupMe
                                             <button
                                                 type="button"
                                                 onClick={() => removeSubmenu(submenuId)}
-                                                className="rounded p-1.5 text-text-muted opacity-0 transition-opacity hover:bg-danger/10 hover:text-danger group-hover:opacity-100 focus-visible:opacity-100"
+                                                className="rounded-full p-1.5 text-text-muted opacity-0 transition-opacity hover:bg-danger/10 hover:text-danger group-hover:opacity-100 focus-visible:opacity-100"
                                                 aria-label={t('settings.groupMenu.removeSubmenu')}
                                                 title={t('settings.groupMenu.removeSubmenu')}
                                             >

@@ -1,3 +1,4 @@
+import { createUncountedTab } from '@/services/stats-service';
 import { showSaveNotification } from '@/services/save-notification';
 import { markManagerWelcomePending } from '@/services/manager-welcome';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
@@ -67,7 +68,7 @@ import {
     INTEGRATION_REGISTRY_MAP,
 } from '../services/integrations/registry';
 import { FocusService } from '../services/focus-service';
-import { StatsService } from '../services/stats-service';
+import { registerStatistics } from './stats-background';
 import { RSSService } from '../services/rss-service';
 import { AutoSuspendService } from '../services/auto-suspend-service';
 import { ENABLE_READINGS } from '../config/feature-flags';
@@ -75,6 +76,7 @@ import { AdhdTabActivityTracker } from './adhd-activity-tracker';
 import { ADHDService } from '../services/adhd-service';
 import { BrainDumpService, skipsConfiguredRouting } from '../services/brain-dump-service';
 import { getBrainDumpSiteMatchForUrl } from '../services/brain-dump-site-indicator';
+import { openRelatedBrainDump } from '../services/brain-dump-focus';
 import { AIPageSummaryError, AIPageSummaryService } from '../services/ai-page-summary-to-dump';
 import { KillSwitchService } from '../services/kill-switch-service';
 import { VisibleTabLimitService, isHiddenGroupTitle, onHiddenGroupUserExpanded, forgetRemovedGroup } from '../services/visible-tab-limit-service';
@@ -82,7 +84,7 @@ import { HardFocusService, HARD_FOCUS_STATE_KEY } from '../services/hard-focus-s
 import { ensureReason as ensureOffscreenReason } from '../services/offscreen-manager';
 import { IS_FIREFOX } from '../platform/browser-target';
 import {
-    configureToolbarOpensSidePanel,
+    configureToolbar,
     isBrowserNewTabUrl,
     openSidePanel,
     playBundledSound,
@@ -107,7 +109,9 @@ import type { TabGroup, TabItem, Settings, Project } from '../types/models';
 import type { FocusSettings, HardFocusState, PomodoroSettings, PomodoroState, Reminder, ReminderSettings } from '../types/productivity';
 import type { ADHDSettings as ADHDSettingsType } from '../types/adhd';
 import { DEFAULT_REMINDER_SETTINGS } from '../types/productivity';
-import type { RSSSettings, RSSNotificationFilter } from '../types/rss';
+import { buildFeedNotification } from '../services/rss-notifications';
+import { registerUpdateNotifications } from './update-notifications';
+import type { RSSSettings } from '../types/rss';
 import { RSS_STORAGE_KEYS } from '../types/rss';
 
 type RssNotificationMeta = { type: 'single'; link: string } | { type: 'multi' };
@@ -295,67 +299,6 @@ async function playNotificationDing(sound = 'ping'): Promise<void> {
 }
 
 // Reminder recurrence lives in src/utils/reminder-recurrence.ts.
-
-// ---------------------------------------------------------------------------
-// Notification filter helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Checks whether a feed should produce any notifications at all.
- * Category-level mute/allow filters are evaluated here.
- */
-function shouldNotifyFeed(
-    feedCategory: string | undefined,
-    filters: RSSNotificationFilter[],
-): boolean {
-    const categoryMutes = filters.filter(f => f.type === 'category' && f.mode === 'mute');
-    const categoryAllows = filters.filter(f => f.type === 'category' && f.mode === 'allow');
-
-    // Mute: if feed's category matches any mute filter, skip entire feed
-    if (feedCategory && categoryMutes.some(f => f.value.toLowerCase() === feedCategory.toLowerCase())) {
-        return false;
-    }
-
-    // Allow: if category allow filters exist, feed must match at least one
-    if (categoryAllows.length > 0) {
-        if (!feedCategory) return false;
-        if (!categoryAllows.some(f => f.value.toLowerCase() === feedCategory.toLowerCase())) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-/**
- * Filters article titles based on keyword-level mute/allow filters.
- * Returns only the titles that pass all active keyword filters.
- */
-function filterArticleTitles(
-    titles: string[],
-    filters: RSSNotificationFilter[],
-): string[] {
-    const keywordMutes = filters.filter(f => f.type === 'keyword' && f.mode === 'mute');
-    const keywordAllows = filters.filter(f => f.type === 'keyword' && f.mode === 'allow');
-
-    return titles.filter(title => {
-        const lower = title.toLowerCase();
-
-        // Mute: skip if any keyword mute matches
-        if (keywordMutes.some(f => lower.includes(f.value.toLowerCase()))) {
-            return false;
-        }
-
-        // Allow: if keyword allow filters exist, must match at least one
-        if (keywordAllows.length > 0) {
-            if (!keywordAllows.some(f => lower.includes(f.value.toLowerCase()))) {
-                return false;
-            }
-        }
-
-        return true;
-    });
-}
 
 function isHttpUrl(url: string): boolean {
     return url.startsWith('http://') || url.startsWith('https://');
@@ -739,46 +682,28 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
             // Load RSS settings to check sound preference and notification filters
             const rssSettings = await Storage.get<RSSSettings>(RSS_STORAGE_KEYS.SETTINGS);
             const soundEnabled = rssSettings?.notificationSoundEnabled !== false;
-            const notificationFilters = (rssSettings?.notificationFilters ?? []).filter(f => f.enabled);
+            const notificationFilters = rssSettings?.notificationFilters ?? [];
+            await initI18n();
 
             let anyNotificationCreated = false;
 
             for (const [feedId, result] of Object.entries(results)) {
-                if (result.count > 0) {
-                    const feed = feeds.find(f => f.id === feedId);
-                    if (feed?.notificationsEnabled) {
-                        // Apply category-level filters (skips entire feed)
-                        if (!shouldNotifyFeed(feed.category, notificationFilters)) continue;
+                const feed = feeds.find(f => f.id === feedId);
+                const notification = feed && buildFeedNotification(feed, result, notificationFilters);
+                if (!notification) continue;
 
-                        // Apply keyword-level filters to individual article titles
-                        const filteredTitles = filterArticleTitles(result.titles, notificationFilters);
-                        if (filteredTitles.length === 0) continue;
-
-                        const notifId = filteredTitles.length === 1
-                            ? `rss-single-${feedId}-${Date.now()}`
-                            : `rss-multi-${feedId}-${Date.now()}`;
-
-                        let message: string;
-                        if (filteredTitles.length === 1) {
-                            // Single article: show title as message
-                            message = filteredTitles[0] ?? 'New article';
-                            await setRssNotificationMeta(notifId, { type: 'single', link: result.firstLink! });
-                        } else {
-                            // Multiple articles: list titles with bullet dashes
-                            const listedTitles = filteredTitles.map(t => `- ${t}`).join('\n');
-                            message = `${filteredTitles.length} new articles:\n${listedTitles}`;
-                            await setRssNotificationMeta(notifId, { type: 'multi' });
-                        }
-
-                        chrome.notifications.create(notifId, {
-                            type: 'basic',
-                            iconUrl: chrome.runtime.getURL('src/assets/icon128.png'),
-                            title: feed.title,
-                            message,
-                        });
-                        anyNotificationCreated = true;
-                    }
-                }
+                const notifId = `rss-${notification.link ? 'single' : 'multi'}-${feedId}-${Date.now()}`;
+                await setRssNotificationMeta(
+                    notifId,
+                    notification.link ? { type: 'single', link: notification.link } : { type: 'multi' },
+                );
+                chrome.notifications.create(notifId, {
+                    type: 'basic',
+                    iconUrl: chrome.runtime.getURL('src/assets/icon128.png'),
+                    title: notification.title,
+                    message: notification.message,
+                });
+                anyNotificationCreated = true;
             }
 
             // Play sound once per batch if any notification was created and sound is enabled
@@ -1038,6 +963,8 @@ chrome.notifications.onButtonClicked?.addListener(async (notificationId, buttonI
     }
 });
 
+registerUpdateNotifications();
+
 // Handle notification body clicks (deep link / clear)
 chrome.notifications.onClicked.addListener(async (notificationId) => {
     try {
@@ -1065,8 +992,14 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
     }
 });
 
-// Toggle side panel when extension icon is clicked (open if closed, close if open)
-configureToolbarOpensSidePanel();
+const OPTIONS_PAGE = 'src/options/index.html';
+
+configureToolbar({
+    manager: async () => { await openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false }); },
+    saveWindow: (tab) => saveAllTabs(tab.windowId),
+    brainDump: (tab) => handleBrainDumpCommand(tab),
+    saveTab: saveThisTab,
+}, () => Storage.getSettings());
 
 // Firefox has no offscreen document. Settings pages and other extension
 // pages send these messages to the background, which has DOM access there.
@@ -1260,6 +1193,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 floatingButtonEnabled: settings.floatingButtonEnabled ?? true,
                 floatingButtonPosition: settings.floatingButtonPosition ?? 'bottom-right',
                 floatingButtonConfirmSaveAll: settings.floatingButtonConfirmSaveAll ?? true,
+                showSidePanelInManager: settings.showSidePanelInManager === true,
                 canSummarizePageToDump,
                 ...dumpMatch,
                 floatingButtonTitles: floatingButtonPresentation.titles,
@@ -1279,25 +1213,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-    // Bubble click in the floating button: open the side panel on the Dump tab.
-    // sidePanel.open must run synchronously inside the user-gesture message,
-    // so nothing is awaited before it.
-    if (message.type === 'OPEN_SIDEPANEL_BRAIN_DUMP') {
-        chrome.storage.local.set({ sidepanelActiveTab: 'dump' });
-        chrome.runtime.sendMessage({ type: 'SIDEPANEL_SHOW_TAB', tab: 'dump' }).catch(() => {});
-        const tabId = sender.tab?.id;
-        const windowId = sender.tab?.windowId;
-        const openOptions = typeof tabId === 'number'
-            ? { tabId }
-            : typeof windowId === 'number' ? { windowId } : null;
-        if (!openOptions) {
-            sendResponse({ success: false });
-            return false;
-        }
-        openSidePanel(openOptions)
+    if (message.type === 'OPEN_SIDEPANEL_BRAIN_DUMP' && sender.tab?.url) {
+        const openManager = message.showSidePanelInManager === true
+            ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false })
+            : undefined;
+        openRelatedBrainDump(sender.tab, openSidePanel, openManager)
             .then(() => sendResponse({ success: true }))
             .catch((error: unknown) => {
-                console.warn('[BlueTab][FloatingButton] Could not open side panel:', error);
+                console.warn('[BlueTab][FloatingButton] Could not open related Brain Dump:', error);
                 sendResponse({ success: false });
             });
         return true;
@@ -1575,7 +1498,7 @@ function isBrainDumpRestricted(url: string | undefined): boolean {
     return false;
 }
 
-async function handleBrainDumpCommand(): Promise<void> {
+async function handleBrainDumpCommand(clickedTab?: chrome.tabs.Tab): Promise<void> {
     await initI18n();
     const active = await BrainDumpService.isEnabled();
     if (!active) {
@@ -1583,7 +1506,7 @@ async function handleBrainDumpCommand(): Promise<void> {
         return;
     }
 
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = clickedTab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab?.id) return;
 
     if (isBrainDumpRestricted(tab.url)) {
@@ -1909,7 +1832,7 @@ chrome.runtime.onStartup.addListener(async () => {
     const startupBehavior = settings?.startupBehavior || 'manual';
 
     if (startupBehavior === 'show') {
-        await openBlueTabPage('src/options/index.html');
+        await openBlueTabPage(OPTIONS_PAGE, { countAsOpen: false });
     }
 
     // Phase 11 — kill-switch startup fetch. Fail-open.
@@ -1989,7 +1912,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     if (details.reason === 'install') {
         const onboardingState = await Storage.get<{ completed: boolean }>('onboarding_state');
         if (!onboardingState?.completed) {
-            await chrome.tabs.create({
+            await createUncountedTab({
                 url: chrome.runtime.getURL('src/onboarding/index.html')
             });
         }
@@ -2098,19 +2021,12 @@ chrome.storage.onChanged.addListener(async (changes) => {
             }
         }
 
-        // Phase 3: Track group saves (when new groups are added to the array)
-        const newLen = (changes.groups.newValue || []).length;
-        const oldLen = (changes.groups.oldValue || []).length;
-        if (newLen > oldLen) {
-            StatsService.recordGroupSaved(newLen - oldLen).catch(() => {});
-        }
     }
 });
 
-// --- Phase 3: Statistics tab event listeners ---
-chrome.tabs.onCreated.addListener((tab) => {
-    StatsService.recordTabEvent('created', tab.url || tab.pendingUrl).catch(() => {});
+registerStatistics();
 
+chrome.tabs.onCreated.addListener((tab) => {
     // Phase 12 — VTL: a new tab may push the visible count over the limit.
     if (tab.windowId !== undefined) {
         void (async () => {
@@ -2127,8 +2043,6 @@ chrome.tabs.onCreated.addListener((tab) => {
 });
 
 chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {
-    StatsService.recordTabEvent('removed').catch(() => {});
-
     // Phase 12 — VTL: a removed tab may free up a slot (H:* tabs may graduate).
     if (!removeInfo.isWindowClosing) {
         void (async () => {
@@ -2145,15 +2059,6 @@ chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {
 });
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
-    try {
-        const tab = await chrome.tabs.get(activeInfo.tabId);
-        if (tab?.url) {
-            await StatsService.recordTabEvent('activated', tab.url);
-        }
-    } catch {
-        // Tab may have already closed — ignore
-    }
-
     // Phase 12 — VTL: activation may trigger tab movement out of H:* (non-displacing).
     try {
         const adhd = await ADHDService.getSettings();
@@ -2891,9 +2796,9 @@ async function processTabsWithSettings(tabs: chrome.tabs.Tab[], _groupName: stri
     return { processedTabs: dedupedTabs, tabsToClose: filteredTabs };
 }
 
-async function saveAllTabs(): Promise<void> {
+async function saveAllTabs(windowId?: number): Promise<void> {
     await initI18n();
-    const result = await saveCurrentWindowTabs({ now: Date.now() });
+    const result = await saveCurrentWindowTabs({ now: Date.now(), windowId });
     if (!result || result.processedCount === 0) return;
 
     await openBlueTabManagerIfEnabled();
@@ -2969,7 +2874,7 @@ async function restoreLastGroup(): Promise<void> {
 
     const lastGroup = groups[groups.length - 1];
     for (const tab of lastGroup.tabs) {
-        await chrome.tabs.create({ url: tab.url });
+        await createUncountedTab({ url: tab.url });
     }
 }
 
@@ -2978,7 +2883,7 @@ async function saveThisTab(currentTab: chrome.tabs.Tab): Promise<void> {
     const groupName = translate('contextMenu.generatedGroups.singleTab', {
         title: String(currentTab.title),
     });
-    const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
+    const currentWindowTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const result = await saveBrowserTabsSelection({
         tabs: [currentTab],
         currentWindowTabs,
@@ -3155,15 +3060,19 @@ async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: stri
 }
 
 /**
- * Opens a BlueTab extension page ensuring only one instance exists.
- * If the page is already open, focuses it. Otherwise, creates a new tab.
- * Also closes any duplicate tabs of the same page.
+ * Focuses an existing BlueTab page or opens it in a new tab.
+ * Existing callers can consolidate duplicate pages.
  */
-async function openBlueTabPage(pagePath: string): Promise<void> {
+async function openBlueTabPage(
+    pagePath: string,
+    { countAsOpen = true, closeDuplicates = true } = {},
+): Promise<number | undefined> {
     const pageUrl = chrome.runtime.getURL(pagePath);
 
     // Check if this page is already open
-    const existingTabs = await chrome.tabs.query({ url: pageUrl });
+    const existingTabs = pagePath === OPTIONS_PAGE
+        ? (await chrome.tabs.query({})).filter((tab) => (tab.pendingUrl ?? tab.url)?.split(/[?#]/, 1)[0] === pageUrl)
+        : await chrome.tabs.query({ url: pageUrl });
 
     if (existingTabs.length > 0) {
         // Page exists, focus the first one
@@ -3172,21 +3081,21 @@ async function openBlueTabPage(pagePath: string): Promise<void> {
         await chrome.windows.update(existingTab.windowId!, { focused: true });
 
         // Close any duplicate tabs (keep only the first one)
-        if (existingTabs.length > 1) {
+        if (closeDuplicates && existingTabs.length > 1) {
             const duplicateIds = existingTabs.slice(1).map(t => t.id!).filter(id => id !== undefined);
             if (duplicateIds.length > 0) {
                 await chrome.tabs.remove(duplicateIds);
                 console.log(`[BlueTab] Closed ${duplicateIds.length} duplicate tabs of ${pagePath}`);
             }
         }
-    } else {
-        // Page doesn't exist, create one
-        await chrome.tabs.create({ url: pageUrl });
+        return existingTab.id;
     }
+    const tab = countAsOpen ? await chrome.tabs.create({ url: pageUrl }) : await createUncountedTab({ url: pageUrl });
+    return tab.id;
 }
 
 async function openBlueTabManager(): Promise<void> {
-    await openBlueTabPage('src/options/index.html');
+    await openBlueTabPage(OPTIONS_PAGE);
 }
 
 /**
@@ -3196,7 +3105,7 @@ async function openBlueTabManager(): Promise<void> {
 async function openBlueTabManagerIfEnabled(): Promise<void> {
     const settings = await Storage.getSettings();
     if (settings.openManagerAfterSave !== false) {
-        await openBlueTabManager();
+        await openBlueTabPage(OPTIONS_PAGE, { countAsOpen: false });
     }
 }
 

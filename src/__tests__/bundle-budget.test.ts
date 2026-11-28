@@ -79,3 +79,16 @@ it('lets a small asset grow by a few KB without failing', () => {
   writeFileSync(join(output, 'assets/tiny-Abcd1234.js'), 'x'.repeat(6097));
   expect(run().status).toBe(1);
 });
+
+it.each(['chrome', 'firefox'])('allows only the required idle addition for %s', target => {
+  expect(run('--target', target, '--update').status).toBe(0);
+  writeFileSync(join(output, 'manifest.json'), JSON.stringify({ ...manifest, permissions: ['storage', 'idle'] }));
+  expect(run('--target', target).status).toBe(0);
+
+  writeFileSync(join(output, 'manifest.json'), JSON.stringify({
+    ...manifest, permissions: ['storage', 'idle', 'history'],
+  }));
+  expect(run('--target', target).stderr).toContain('permissions: history');
+  writeFileSync(join(output, 'manifest.json'), JSON.stringify({ ...manifest, optional_permissions: ['idle'] }));
+  expect(run('--target', target).stderr).toContain('optional_permissions: idle');
+});

@@ -32,6 +32,12 @@ export function parseLocalDateKey(key: string): Date {
     return new Date(year, (month || 1) - 1, day || 1);
 }
 
+/** Start of the local calendar day, optionally offset by whole dates. */
+export function startOfLocalDay(value: number | Date, offset = 0): Date {
+    const date = toDate(value);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+}
+
 /** Same wall-clock time, `days` calendar days later (DST-safe, unlike adding 86_400_000). */
 export function addLocalDays(value: number | Date, days: number): Date {
     const date = new Date(toDate(value).getTime());

@@ -1,12 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-    Tags, StickyNote, Lock, Unlock, Brain,
-    Copy, Send, Info, Archive, FolderPlus,
-    Menu, Trash2, Check, Bell, Download,
-    Share2, X, MessageCircle, Linkedin,
-    Repeat, Mail, Globe2,
+    Tags, StickyNote, Lock, Unlock, Brain, Copy, Send, Info, Archive, FolderPlus, Menu, Trash2, Check, Bell, Download, Share2, Repeat, Mail,
 } from 'lucide-react';
+import { ShareBrandIcon } from '@/components/icons/ShareBrandIcon';
+import { ProBadge } from '@/components/auth/ProBadge';
 import { toast } from '@/components/Toast';
 import {
     DropdownMenu,
@@ -61,13 +59,12 @@ export interface GroupMenuProps {
     group: TabGroup;
     settings: Settings;
     projects: Project[];
-    isPro: boolean;
     bluet_sharedRefs: BluetSharedRef[];
     onOpenTagModal: (groupId: string) => void;
     onOpenNotesModal: (groupId: string) => void;
     onToggleLock: (groupId: string) => void;
     onCopyLinks: (groupId: string) => void;
-    onShareToBluet: (group: TabGroup) => void;
+    onShareToBluet: (group: TabGroup, trigger: HTMLButtonElement | null) => void;
     onShowInfo: (groupId: string) => void;
     onArchive: (groupId: string) => void;
     onAssignToProject: (groupId: string, projectId: string | undefined) => void;
@@ -81,7 +78,6 @@ export function GroupMenu({
     group,
     settings,
     projects,
-    isPro,
     bluet_sharedRefs,
     onOpenTagModal,
     onOpenNotesModal,
@@ -97,6 +93,7 @@ export function GroupMenu({
     offlineState = 'none',
 }: GroupMenuProps) {
     const { t } = useTranslation();
+    const menuTrigger = useRef<HTMLButtonElement>(null);
     const groupMenuConfig = getNormalizedGroupMenuConfig(settings.groupMenuConfig);
 
     // Integration state — connected accounts and auto-sync mirror mappings.
@@ -369,8 +366,6 @@ export function GroupMenu({
         settings.groupMemoryEnabled !== false &&
         settings.groupMemoryAutoRemember === false;
 
-    const showShareToBluet = isPro && groupMenuConfig.shareToBluet;
-
     const bluetUrl = getGroupBluetUrl(group.id, bluet_sharedRefs);
     const tabData = group.tabs.map(t => ({ title: t.title, url: t.url }));
     const shareText = buildShareText(group.name, group.tabs.length, undefined, tabData, group.notes);
@@ -381,7 +376,7 @@ export function GroupMenu({
         if (item === 'lockUnlock') return groupMenuConfig.lockUnlock;
         if (item === 'rememberThisGroup') return showRememberThisGroup;
         if (item === 'copyLinks') return groupMenuConfig.copyLinks;
-        if (item === 'shareToBluet') return showShareToBluet;
+        if (item === 'shareToBluet') return groupMenuConfig.shareToBluet;
         return false;
     };
 
@@ -438,9 +433,10 @@ export function GroupMenu({
         }
         if (item === 'shareToBluet') {
             return (
-                <DropdownMenuItem key={item} onClick={() => onShareToBluet(group)}>
+                <DropdownMenuItem key={item} onSelect={() => onShareToBluet(group, menuTrigger.current)}>
                     <Send className="w-4 h-4" />
-                    {bluet_sharedRefs.some(r => r.id === group.id) ? t('options.groupMenu.updateOnBluet') : t('settings.groupMenu.labels.shareToBluet')}
+                    <span className="min-w-0">{t('settings.groupMenu.labels.shareToBluet')}</span>
+                    <ProBadge className="ms-auto shrink-0" />
                 </DropdownMenuItem>
             );
         }
@@ -450,15 +446,15 @@ export function GroupMenu({
     const renderExternalShareItems = () => (
         <>
             <DropdownMenuItem onClick={() => openShareUrl('x', shareText, bluetUrl)}>
-                <X className="w-4 h-4" />
+                <ShareBrandIcon id="x" className="w-4 h-4" />
                 X
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openShareUrl('whatsapp', shareText, bluetUrl)}>
-                <MessageCircle className="w-4 h-4" />
+                <ShareBrandIcon id="whatsapp" className="w-4 h-4" />
                 WhatsApp
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openShareUrl('telegram', shareText, bluetUrl)}>
-                <Send className="w-4 h-4" />
+                <ShareBrandIcon id="telegram" className="w-4 h-4" />
                 Telegram
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openShareUrl('email', shareText, bluetUrl)}>
@@ -466,15 +462,15 @@ export function GroupMenu({
                 {t('auth.login.email')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openShareUrl('linkedin', shareText, bluetUrl)}>
-                <Linkedin className="w-4 h-4" />
+                <ShareBrandIcon id="linkedin" className="w-4 h-4" />
                 LinkedIn
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openShareUrl('reddit', shareText, bluetUrl)}>
-                <MessageCircle className="w-4 h-4" />
+                <ShareBrandIcon id="reddit" className="w-4 h-4" />
                 Reddit
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openShareUrl('facebook', shareText, bluetUrl)}>
-                <Globe2 className="w-4 h-4" />
+                <ShareBrandIcon id="facebook" className="w-4 h-4" />
                 Facebook
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openShareUrl('clipboard', shareText, bluetUrl)}>
@@ -658,8 +654,10 @@ export function GroupMenu({
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button
+                    ref={menuTrigger}
                     variant="ghost"
                     size="sm"
+                    aria-label={t('settings.groupMenu.title')}
                     className="p-1.5 h-auto w-auto"
                     onClick={(e) => e.stopPropagation()}
                 >

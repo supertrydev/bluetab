@@ -1,205 +1,145 @@
-import { useState, useEffect } from 'react';
-import { ArchivedGroup, ArchiveFilters } from '../../types/archive';
+import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { ArchivedGroup, ArchiveFilters } from '@/types/archive';
+import type { TabGroup } from '@/types/models';
+import { isolateBidi } from '@/i18n/bidi';
+import { ArchiveService } from '@/services/archive-service';
+import { Storage } from '@/utils/storage';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ArchiveList } from '@/popup/components/archive/ArchiveList';
+import { ArchiveViewModal } from '@/popup/components/archive/ArchiveViewModal';
+import { SearchFilters } from '@/popup/components/archive/SearchFilters';
+import { ToastManager } from '../Toast';
 import { ArchiveHeader } from './ArchiveHeader';
-import { ArchiveList } from '../../popup/components/archive/ArchiveList';
-import { ArchiveViewModal } from '../../popup/components/archive/ArchiveViewModal';
 import { ArchiveRestoreModal } from './ArchiveRestoreModal';
 import { ArchiveDeleteModal } from './ArchiveDeleteModal';
-import { ArchiveService } from '../../services/archive-service';
-import { Storage } from '../../utils/storage';
-import { ToastManager } from '../Toast';
-import {
-    Dialog,
-    DialogContent,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
-import type { TabGroup } from '../../types/models';
-import { useTranslation } from 'react-i18next';
-import { isolateBidi } from '@/i18n/bidi';
 
 interface ArchiveModalProps {
     isOpen: boolean;
     onClose: () => void;
+    returnFocus?: () => void;
 }
 
-export function ArchiveModal({ isOpen, onClose }: ArchiveModalProps) {
+type ArchiveAction = {
+    kind: 'view' | 'restore' | 'delete';
+    archive: ArchivedGroup;
+};
+
+export function ArchiveModal({ isOpen, onClose, returnFocus }: ArchiveModalProps) {
     const { t } = useTranslation();
-    const [filters, setFilters] = useState<ArchiveFilters>({
-        sortBy: 'date',
-        sortOrder: 'desc'
-    });
+    const [filters, setFilters] = useState<ArchiveFilters>({ sortBy: 'date', sortOrder: 'desc' });
+    const [stats, setStats] = useState<{ totalArchives: number; protectedArchives: number }>();
     const [refreshKey, setRefreshKey] = useState(0);
-    const [viewModalOpen, setViewModalOpen] = useState(false);
-    const [restoreModalOpen, setRestoreModalOpen] = useState(false);
-    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [selectedArchive, setSelectedArchive] = useState<ArchivedGroup | null>(null);
+    const [action, setAction] = useState<ArchiveAction | null>(null);
+    const filtersRef = useRef<HTMLDivElement>(null);
+    const actionTrigger = useRef<HTMLElement | null>(null);
 
-    const triggerRefresh = () => setRefreshKey(prev => prev + 1);
+    useEffect(() => {
+        if (!isOpen) return;
+        let active = true;
+        void ArchiveService.getArchiveStats().then(next => {
+            if (active) setStats(next);
+        });
+        return () => { active = false; };
+    }, [isOpen, refreshKey]);
 
-    const handleArchiveSelect = (archive: ArchivedGroup) => {
-        console.log('Selected archive:', archive);
+    const focusSearch = () => filtersRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+
+    const openAction = (kind: ArchiveAction['kind'], archive: ArchivedGroup) => {
+        actionTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setAction({ kind, archive });
+    };
+
+    const closeAction = () => setAction(null);
+    const returnActionFocus = () => {
+        if (actionTrigger.current?.isConnected) {
+            actionTrigger.current.focus();
+        } else {
+            focusSearch();
+        }
+    };
+
+    const refreshArchives = () => {
+        actionTrigger.current = null;
+        setRefreshKey(key => key + 1);
+    };
+
+    const performRestore = async (archive: ArchivedGroup, password?: string) => {
+        const result = await ArchiveService.restoreArchive({
+            archiveId: archive.id,
+            ...(password !== undefined ? { password } : {}),
+            removeAfterRestore: true
+        });
+        if (!result.success || !result.restoredGroup) {
+            throw new Error(result.error || t('components.archive.restoreFailedSentence'));
+        }
+
+        const restoredGroup = result.restoredGroup;
+        const groups = await Storage.get<TabGroup[]>('groups') ?? [];
+        const existingIndex = groups.findIndex(group => group.id === restoredGroup.id);
+        const updatedGroups = [...groups];
+        if (existingIndex >= 0) {
+            updatedGroups[existingIndex] = restoredGroup;
+        } else {
+            updatedGroups.push(restoredGroup);
+        }
+        await Storage.set('groups', updatedGroups);
+
+        ToastManager.getInstance().success(t('components.archive.restored', { name: isolateBidi(restoredGroup.name) }));
+        refreshArchives();
     };
 
     const handleArchiveRestore = async (archive: ArchivedGroup) => {
-        setSelectedArchive(archive);
-
-        // If not password protected, restore directly
-        if (!archive.protection.passwordProtected) {
-            try {
-                await performRestoreDirect(archive);
-            } catch (err) {
-                ToastManager.getInstance().error(t('components.archive.restoreFailedWithMessage', {
-                    message: (err as Error).message,
-                }));
-            }
+        if (archive.protection.passwordProtected) {
+            openAction('restore', archive);
             return;
         }
 
-        // Otherwise, show password modal
-        setRestoreModalOpen(true);
-    };
-
-    const performRestoreDirect = async (archive: ArchivedGroup) => {
         try {
-            const result = await ArchiveService.restoreArchive({
-                archiveId: archive.id,
-                removeAfterRestore: true
-            });
-            if (!result.success || !result.restoredGroup) {
-                const message = result.error || t('components.archive.restoreFailedSentence');
-                ToastManager.getInstance().error(message);
-                throw new Error(message);
-            }
-
-            const restoredGroup = result.restoredGroup as TabGroup;
-            const storedGroups = await Storage.get<TabGroup[]>('groups') || [];
-            const existingIndex = storedGroups.findIndex(g => g.id === restoredGroup.id);
-            const updatedGroups = [...storedGroups];
-
-            if (existingIndex >= 0) {
-                updatedGroups[existingIndex] = restoredGroup;
-            } else {
-                updatedGroups.push(restoredGroup);
-            }
-
-            await Storage.set('groups', updatedGroups);
-
-            ToastManager.getInstance().success(t('components.archive.restored', { name: isolateBidi(restoredGroup.name) }));
-            triggerRefresh();
+            await performRestore(archive);
+            focusSearch();
         } catch (error) {
-            console.error('Error restoring archive:', error);
-            throw error;
+            ToastManager.getInstance().error(t('components.archive.restoreFailedWithMessage', {
+                message: (error as Error).message,
+            }));
         }
     };
 
-    const performRestore = async (password?: string) => {
-        if (!selectedArchive) return;
-
-        try {
-            const result = await ArchiveService.restoreArchive({
-                archiveId: selectedArchive.id,
-                password,
-                removeAfterRestore: true
-            });
-            if (!result.success || !result.restoredGroup) {
-                const message = result.error || t('components.archive.restoreFailedSentence');
-                ToastManager.getInstance().error(message);
-                console.error('Failed to restore archive:', result.error);
-                throw new Error(message);
-            }
-
-            const restoredGroup = result.restoredGroup as TabGroup;
-            const storedGroups = await Storage.get<TabGroup[]>('groups') || [];
-            const existingIndex = storedGroups.findIndex(g => g.id === restoredGroup.id);
-            const updatedGroups = [...storedGroups];
-
-            if (existingIndex >= 0) {
-                updatedGroups[existingIndex] = restoredGroup;
-            } else {
-                updatedGroups.push(restoredGroup);
-            }
-
-            await Storage.set('groups', updatedGroups);
-
-            ToastManager.getInstance().success(t('components.archive.restored', { name: isolateBidi(restoredGroup.name) }));
-            triggerRefresh();
-        } catch (error) {
-            console.error('Error restoring archive:', error);
-            throw error;
+    const performDelete = async (archive: ArchivedGroup) => {
+        const result = await ArchiveService.deleteArchive(archive.id);
+        if (!result.success) {
+            throw new Error(result.error || t('components.archive.deleteFailed'));
         }
+        ToastManager.getInstance().success(t('components.archive.deleteSuccess'));
+        refreshArchives();
     };
-
-    const handleArchiveDelete = (archive: ArchivedGroup) => {
-        setSelectedArchive(archive);
-        setDeleteModalOpen(true);
-    };
-
-    const performDelete = async (_password?: string) => {
-        if (!selectedArchive) return;
-
-        try {
-            const result = await ArchiveService.deleteArchive(selectedArchive.id);
-            if (result.success) {
-                ToastManager.getInstance().success(t('components.archive.deleteSuccess'));
-                triggerRefresh();
-            } else {
-                ToastManager.getInstance().error(result.error || t('components.archive.deleteFailed'));
-                throw new Error(result.error || t('components.archive.deleteFailed'));
-            }
-        } catch (error) {
-            console.error('Error deleting archive:', error);
-            throw error;
-        }
-    };
-
-    const handleArchiveView = (archive: ArchivedGroup) => {
-        setSelectedArchive(archive);
-        setViewModalOpen(true);
-    };
-
-    const handleCloseViewModal = () => {
-        setViewModalOpen(false);
-        setSelectedArchive(null);
-    };
-
-    const handleCloseRestoreModal = () => {
-        setRestoreModalOpen(false);
-        setSelectedArchive(null);
-    };
-
-    const handleCloseDeleteModal = () => {
-        setDeleteModalOpen(false);
-        setSelectedArchive(null);
-    };
-
-    useEffect(() => {
-        if (isOpen) {
-            setRefreshKey(prev => prev + 1);
-        }
-    }, [isOpen]);
 
     return (
         <>
-            <Dialog open={isOpen} onOpenChange={onClose}>
-                <DialogContent className="max-w-2xl h-[70vh] p-0 flex flex-col">
-                    <VisuallyHidden>
-                        <DialogTitle>{t('archive.page.title')}</DialogTitle>
-                    </VisuallyHidden>
+            <Dialog open={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
+                <DialogContent
+                    className="flex h-[min(48rem,90vh)] max-w-2xl flex-col gap-0 overflow-hidden bg-bg-0 p-0"
+                    aria-describedby={undefined}
+                    onCloseAutoFocus={returnFocus ? event => {
+                        event.preventDefault();
+                        returnFocus();
+                    } : undefined}
+                >
+                    <ArchiveHeader totalArchives={stats?.totalArchives} />
+                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+                        <div ref={filtersRef}>
+                            <SearchFilters
+                                filters={filters}
+                                onFiltersChange={setFilters}
+                                totalArchives={stats?.totalArchives}
+                                protectedCount={stats?.protectedArchives}
+                            />
+                        </div>
 
-                    {/* Modal Header */}
-                    <ArchiveHeader
-                        filters={filters}
-                        onFiltersChange={setFilters}
-                    />
-
-                    {/* Modal Content */}
-                    <div className="flex-1 overflow-y-auto px-4 pb-4 relative scrollbar-transparent">
                         <ArchiveList
-                            onArchiveSelect={handleArchiveSelect}
                             onArchiveRestore={handleArchiveRestore}
-                            onArchiveView={handleArchiveView}
-                            onArchiveDelete={handleArchiveDelete}
+                            onArchiveView={archive => openAction('view', archive)}
+                            onArchiveDelete={archive => openAction('delete', archive)}
                             filters={filters}
                             onFiltersChange={setFilters}
                             refreshKey={refreshKey}
@@ -209,23 +149,30 @@ export function ArchiveModal({ isOpen, onClose }: ArchiveModalProps) {
             </Dialog>
 
             <ArchiveViewModal
-                isOpen={viewModalOpen}
-                onClose={handleCloseViewModal}
-                archive={selectedArchive}
+                isOpen={action?.kind === 'view'}
+                onClose={closeAction}
+                archive={action?.kind === 'view' ? action.archive : null}
+                returnFocus={returnActionFocus}
             />
 
             <ArchiveRestoreModal
-                isOpen={restoreModalOpen}
-                onClose={handleCloseRestoreModal}
-                archive={selectedArchive}
-                onRestore={performRestore}
+                isOpen={action?.kind === 'restore'}
+                onClose={closeAction}
+                archive={action?.kind === 'restore' ? action.archive : null}
+                onRestore={async password => {
+                    if (action?.kind === 'restore') await performRestore(action.archive, password);
+                }}
+                returnFocus={returnActionFocus}
             />
 
             <ArchiveDeleteModal
-                isOpen={deleteModalOpen}
-                onClose={handleCloseDeleteModal}
-                archive={selectedArchive}
-                onDelete={performDelete}
+                isOpen={action?.kind === 'delete'}
+                onClose={closeAction}
+                archive={action?.kind === 'delete' ? action.archive : null}
+                onDelete={async () => {
+                    if (action?.kind === 'delete') await performDelete(action.archive);
+                }}
+                returnFocus={returnActionFocus}
             />
         </>
     );

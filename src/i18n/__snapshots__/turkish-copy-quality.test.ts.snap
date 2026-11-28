@@ -1,7 +1,15 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`Turkish product copy quality keeps every migrated English literal unchanged and records its Turkish counterpart 1`] = `
+exports[`Turkish product copy quality records reviewed English and Turkish copy 1`] = `
 {
+  "aiNotice.items.chat": {
+    "english": "Chat and saved-group Organize use your messages and the tabs, groups, or notes involved in the request.",
+    "turkish": "Sohbet ve kayıtlı grupları düzenleme, mesajlarını ve isteğinle ilgili sekmeleri, grupları veya notları kullanır.",
+  },
+  "aiNotice.items.openTabs": {
+    "english": "Open-tab Organize sends eligible tab titles, addresses without query strings or fragments, and existing browser group names from this window.",
+    "turkish": "Açık sekmeleri düzenlerken uygun sekmelerin başlıkları, sorgu ve parça bilgisi çıkarılmış adresleri ve bu penceredeki mevcut tarayıcı gruplarının adları gönderilir.",
+  },
   "components.a11y.breadcrumb": {
     "english": "breadcrumb",
     "turkish": "içerik yolu",
@@ -171,8 +179,8 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "turkish": "Desteklenmiyor",
   },
   "components.bluetConnection.connect": {
-    "english": "Connect to Bluet",
-    "turkish": "Bluet’e bağlan",
+    "english": "Sign in with Bluet",
+    "turkish": "Bluet ile giriş yap",
   },
   "components.bluetConnection.connected": {
     "english": "Connected to Bluet!",
@@ -211,8 +219,8 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "turkish": "Bluet bu paylaşımı okuyamadı.",
   },
   "components.bluetConnection.errors.invalidToken": {
-    "english": "Bluet did not accept this token. Copy it again from the Bluet page.",
-    "turkish": "Bluet bu tokenı kabul etmedi. Bluet sayfasından yeniden kopyala.",
+    "english": "Bluet did not accept the sign-in. Try again.",
+    "turkish": "Bluet girişi kabul etmedi. Yeniden dene.",
   },
   "components.bluetConnection.errors.limitExceeded": {
     "english": "You reached your Bluet page or link limit.",
@@ -259,16 +267,16 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "turkish": "Bluet Pro gerekli. Bluetab Pro’ya dahildir: Bluet’e Bluetab’den bağlan.",
   },
   "components.bluetConnection.errors.tokenExpired": {
-    "english": "This token has expired. Get a new one from the Bluet page.",
-    "turkish": "Bu tokenın süresi doldu. Bluet sayfasından yenisini al.",
+    "english": "Your Bluet sign-in expired. Sign in again.",
+    "turkish": "Bluet girişinin süresi doldu. Yeniden giriş yap.",
   },
   "components.bluetConnection.includedWithBluetabPro": {
     "english": "Bluet Pro included with your Bluetab Pro",
     "turkish": "Bluet Pro, Bluetab Pro aboneliğine dahil",
   },
   "components.bluetConnection.invalidToken": {
-    "english": "Invalid token",
-    "turkish": "Geçersiz token",
+    "english": "Could not sign in to Bluet",
+    "turkish": "Bluet’e giriş yapılamadı",
   },
   "components.bluetConnection.links_one": {
     "english": "{{count}} link",
@@ -282,10 +290,6 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "english": "Sharing is paused: Bluet could not confirm an active Bluetab Pro subscription. Sharing to Bluet is part of Bluetab Pro.",
     "turkish": "Paylaşım duraklatıldı: Bluet etkin bir Bluetab Pro aboneliği doğrulayamadı. Bluet’e paylaşım Bluetab Pro’ya dahildir.",
   },
-  "components.bluetConnection.pasteToken": {
-    "english": "Paste your bridge token",
-    "turkish": "Köprü tokenını yapıştır",
-  },
   "components.bluetConnection.shareDescription": {
     "english": "Share your tab groups as Bluet pages",
     "turkish": "Sekme gruplarını Bluet sayfaları olarak paylaş",
@@ -298,6 +302,10 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
     "english": "{{count}} shared pages",
     "turkish": "{{count}} paylaşılan sayfa",
   },
+  "components.bluetConnection.signingIn": {
+    "english": "Finish signing in in the Bluet window",
+    "turkish": "Bluet penceresinde girişi tamamla",
+  },
   "components.bluetConnection.skippedTabs_one": {
     "english": "{{count}} tab was not shared (browser pages, private addresses or over the limit).",
     "turkish": "{{count}} sekme paylaşılmadı (tarayıcı sayfaları, özel adresler veya sınırı aşanlar).",
@@ -309,10 +317,6 @@ exports[`Turkish product copy quality keeps every migrated English literal uncha
   "components.bluetConnection.title": {
     "english": "Bluet Connection",
     "turkish": "Bluet Bağlantısı",
-  },
-  "components.bluetConnection.tokenHelp": {
-    "english": "Copy the token from the Bluet page and paste it below.",
-    "turkish": "Tokenı Bluet sayfasından kopyalayıp aşağıya yapıştır.",
   },
   "components.brainDumpPanel.added": {
     "english": "Added to Dump.",
@@ -1530,6 +1534,10 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "english": "groups created",
     "turkish": "oluşturulan grup",
   },
+  "components.wrapped.historicalSiteCounts": {
+    "english": "Historical site counts",
+    "turkish": "Geçmiş site sayıları",
+  },
   "components.wrapped.inBluetab": {
     "english": "in Bluetab",
     "turkish": "yılın",
@@ -1587,20 +1595,156 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "ayarlanan hatırlatıcı",
   },
   "components.wrapped.thisYear": {
-    "english": "This year you saved",
-    "turkish": "Bu yıl kaydettiklerin",
+    "english": "Your year in tabs",
+    "turkish": "Sekmelerle geçen yılın",
   },
   "components.wrapped.topSites": {
     "english": "Your Top Sites",
-    "turkish": "En Çok Ziyaret Ettiğin Siteler",
+    "turkish": "En Çok Zaman Geçirdiğin Siteler",
   },
   "components.wrapped.topSitesSubtitle": {
-    "english": "Where you actually spent time",
-    "turkish": "Zamanını gerçekte nerede geçirdin",
+    "english": "Ranked by active time",
+    "turkish": "Etkin süreye göre",
   },
   "components.wrapped.your": {
     "english": "Your",
     "turkish": "Bluetab",
+  },
+  "sidepanel.actionBar.applyFlow": {
+    "english": "Apply your Flow rules to ungrouped tabs",
+    "turkish": "Flow kurallarını gruplandırılmamış sekmelere uygula",
+  },
+  "sidepanel.actionBar.clear": {
+    "english": "Clear",
+    "turkish": "Temizle",
+  },
+  "sidepanel.actionBar.createGroupWithTabs": {
+    "english": "Create group with {{count}} tabs",
+    "turkish": "{{count}} sekmeyle grup oluştur",
+  },
+  "sidepanel.actionBar.done": {
+    "english": "Done",
+    "turkish": "Tamam",
+  },
+  "sidepanel.actionBar.flow": {
+    "english": "Flow",
+    "turkish": "Flow",
+  },
+  "sidepanel.actionBar.moveToExistingGroup": {
+    "english": "Move to existing group",
+    "turkish": "Var olan gruba taşı",
+  },
+  "sidepanel.actionBar.noFlowRules": {
+    "english": "No Flow rules!",
+    "turkish": "Flow kuralı yok!",
+  },
+  "sidepanel.actionBar.noGroupsToMoveTo": {
+    "english": "No groups to move to",
+    "turkish": "Taşınacak grup yok",
+  },
+  "sidepanel.actionBar.organize": {
+    "english": "Organize",
+    "turkish": "Düzenle",
+  },
+  "sidepanel.actionBar.organizeAllowance": {
+    "english": "You’ve used up your AI allowance for this billing period.",
+    "turkish": "Bu fatura dönemindeki AI kullanım hakkını doldurdun.",
+  },
+  "sidepanel.actionBar.organizeAllowanceRetry": {
+    "english": "You’ve used up your AI allowance. Try again after {{time}}.",
+    "turkish": "AI kullanım hakkını doldurdun. {{time}} sonrasında tekrar dene.",
+  },
+  "sidepanel.actionBar.organizeFailed": {
+    "english": "Couldn’t organize open tabs. Try again.",
+    "turkish": "Açık sekmeler düzenlenemedi. Tekrar dene.",
+  },
+  "sidepanel.actionBar.organizeNetwork": {
+    "english": "Couldn’t connect to Bluetab AI. Check your connection and try again.",
+    "turkish": "Bluetab AI’a bağlanılamadı. Bağlantını kontrol edip tekrar dene.",
+  },
+  "sidepanel.actionBar.organizeNoChanges": {
+    "english": "No open tabs were moved.",
+    "turkish": "Hiçbir açık sekme taşınmadı.",
+  },
+  "sidepanel.actionBar.organizeProDescription": {
+    "english": "Organize uses Bluetab AI to group open tabs by topic.",
+    "turkish": "Düzenle, açık sekmeleri konularına göre gruplamak için Bluetab AI kullanır.",
+  },
+  "sidepanel.actionBar.organizeRateLimited": {
+    "english": "Too many organize requests. Try again shortly.",
+    "turkish": "Çok fazla düzenleme isteği gönderdin. Biraz sonra tekrar dene.",
+  },
+  "sidepanel.actionBar.organizeSignIn": {
+    "english": "Sign in to organize open tabs with Bluetab AI.",
+    "turkish": "Açık sekmeleri Bluetab AI ile düzenlemek için giriş yap.",
+  },
+  "sidepanel.actionBar.organizeSuccess": {
+    "english": "Organized {{tabs}} into {{groups}}.",
+    "turkish": "{{tabs}} {{groups}} ayrıldı.",
+  },
+  "sidepanel.actionBar.organizeTooFew": {
+    "english": "Open at least two unpinned, ungrouped web tabs to organize them.",
+    "turkish": "Düzenlemek için sabitlenmemiş ve gruplandırılmamış en az iki web sekmesi aç.",
+  },
+  "sidepanel.actionBar.organizeTooltip": {
+    "english": "Group open tabs with Bluetab AI",
+    "turkish": "Açık sekmeleri Bluetab AI ile grupla",
+  },
+  "sidepanel.actionBar.organizedGroups_one": {
+    "english": "{{count}} group",
+    "turkish": "{{count}} gruba",
+  },
+  "sidepanel.actionBar.organizedGroups_other": {
+    "english": "{{count}} groups",
+    "turkish": "{{count}} gruba",
+  },
+  "sidepanel.actionBar.organizedTabs_one": {
+    "english": "{{count}} tab",
+    "turkish": "{{count}} sekme",
+  },
+  "sidepanel.actionBar.organizedTabs_other": {
+    "english": "{{count}} tabs",
+    "turkish": "{{count}} sekme",
+  },
+  "sidepanel.actionBar.organizing": {
+    "english": "Organizing open tabs…",
+    "turkish": "Açık sekmeler düzenleniyor…",
+  },
+  "sidepanel.actionBar.proDescription1": {
+    "english": "Flow uses your custom rules to group tabs by domain, title, or address.",
+    "turkish": "Flow, özel kurallarınla sekmeleri alan adına, başlığa veya adrese göre gruplar.",
+  },
+  "sidepanel.actionBar.proDescription2": {
+    "english": "Upgrade to Bluetab Pro to unlock this feature.",
+    "turkish": "Bu özelliğin kilidini açmak için Bluetab Pro'ya geç.",
+  },
+  "sidepanel.actionBar.proFeature": {
+    "english": "Pro Feature",
+    "turkish": "Pro Özelliği",
+  },
+  "sidepanel.actionBar.saveTabsToBlueTab": {
+    "english": "Save {{count}} tabs to Bluetab",
+    "turkish": "{{count}} sekmeyi Bluetab'e kaydet",
+  },
+  "sidepanel.actionBar.select": {
+    "english": "Select",
+    "turkish": "Seç",
+  },
+  "sidepanel.actionBar.selectTabsFirst": {
+    "english": "Select tabs first",
+    "turkish": "Önce sekme seç",
+  },
+  "sidepanel.actionBar.selectTabsToCreateGroup": {
+    "english": "Select tabs to create a group",
+    "turkish": "Grup oluşturmak için sekme seç",
+  },
+  "sidepanel.actionBar.selectedCount": {
+    "english": "{{count}} selected",
+    "turkish": "{{count}} seçili",
+  },
+  "sidepanel.actionBar.unnamedGroup": {
+    "english": "Unnamed Group",
+    "turkish": "Adsız Grup",
   },
   "sidepanel.teamsPreSession.connectToHost": {
     "english": "Connect to internet to access Teams",

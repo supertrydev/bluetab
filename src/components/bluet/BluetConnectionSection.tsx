@@ -4,14 +4,14 @@
  * WHY: Display Bluet bridge connection status in Account page.
  *
  * WHAT: Shows connection state, username, stats, and connect/disconnect actions.
- *       Supports token paste flow: user opens Bluet auth, copies token, pastes here.
+ *       Connects through the browser's sign-in window: Bluet hands the bridge
+ *       token back to the extension, nothing is copied or pasted.
  *
  * HOW: Uses BluetBridgeService for data and actions, useAuth for Pro check.
  */
 
 import { useState, useEffect } from 'react'
 import { Button } from '../ui/button'
-import { Input } from '../ui/input'
 import { useAuth } from '../auth/useAuth'
 import { BluetBridgeService } from '../../services/bluet-bridge-service'
 import { ToastManager } from '../Toast'
@@ -28,22 +28,16 @@ import {
     Lock,
     FileText,
     LinkIcon,
-    ClipboardPaste,
-    ArrowLeft,
     AlertTriangle,
     BadgeCheck,
 } from 'lucide-react'
-
-type ViewState = 'status' | 'token-input'
 
 export function BluetConnectionSection() {
     const { t } = useTranslation()
     const { isPro } = useAuth()
     const [status, setStatus] = useState<BluetBridgeStatus>({ connected: false })
     const [isLoading, setIsLoading] = useState(true)
-    const [tokenInput, setTokenInput] = useState('')
-    const [isSaving, setIsSaving] = useState(false)
-    const [view, setView] = useState<ViewState>('status')
+    const [isSigningIn, setIsSigningIn] = useState(false)
     const [confirmDisconnect, setConfirmDisconnect] = useState(false)
     const [isDisconnecting, setIsDisconnecting] = useState(false)
 
@@ -87,28 +81,21 @@ export function BluetConnectionSection() {
         setIsLoading(false)
     }
 
-    const handleOpenAuthPage = async () => {
-        setView('token-input')
-        await BluetBridgeService.openAuthPage()
-    }
-
-    const handleSaveToken = async () => {
-        if (!tokenInput.trim()) return
-
-        setIsSaving(true)
-        const result = await BluetBridgeService.connectWithToken(tokenInput)
-
-        if (result.success) {
-            ToastManager.getInstance().success(t('components.bluetConnection.connected'))
-            setTokenInput('')
-            setView('status')
-            await loadStatus()
-        } else {
-            ToastManager.getInstance().error(
-                bluetErrorMessage(key => t(key), result, t('components.bluetConnection.invalidToken'))
-            )
+    const handleSignIn = async () => {
+        setIsSigningIn(true)
+        try {
+            const result = await BluetBridgeService.signIn()
+            if (result.success) {
+                ToastManager.getInstance().success(t('components.bluetConnection.connected'))
+                await loadStatus()
+            } else if (!result.cancelled) {
+                ToastManager.getInstance().error(
+                    bluetErrorMessage(key => t(key), result, t('components.bluetConnection.invalidToken'))
+                )
+            }
+        } finally {
+            setIsSigningIn(false)
         }
-        setIsSaving(false)
     }
 
     const handleDisconnect = async () => {
@@ -133,7 +120,7 @@ export function BluetConnectionSection() {
                 <div className="p-2 rounded-lg bg-primary/10">
                     <Link2 className="h-5 w-5 text-primary" />
                 </div>
-                <h3 className="text-lg font-medium text-text-strong">{t('components.bluetConnection.title')}</h3>
+                <h3 className="text-base font-semibold text-text-strong">{t('components.bluetConnection.title')}</h3>
             </div>
 
             <div className="rounded-xl bg-bg-1 border border-border shadow-sm overflow-hidden">
@@ -159,7 +146,7 @@ export function BluetConnectionSection() {
                             <div className="flex items-center justify-between">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full bg-green-500" />
+                                        <div className="w-2 h-2 rounded-full bg-success" />
                                         <span className="font-medium text-text-strong">
                                             {t('components.bluetConnection.connectedAs', {
                                                 username: isolateBidi(status.username ?? '', 'auto'),
@@ -178,9 +165,9 @@ export function BluetConnectionSection() {
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setConfirmDisconnect(true)}
-                                    className="border-border text-text hover:bg-bg-2 hover:text-text-strong"
+                                    className="border-border text-text hover:bg-accent hover:text-text-strong"
                                 >
-                                    <Link2Off className="h-3.5 w-3.5 me-1.5" />
+                                    <Link2Off className="h-3.5 w-3.5" />
                                     {t('components.bluetConnection.disconnect')}
                                 </Button>
                             </div>
@@ -189,7 +176,7 @@ export function BluetConnectionSection() {
                         {status.access === false && status.accessReason !== 'unavailable' ? (
                             <div
                                 role="status"
-                                className="px-5 py-3 flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400 bg-amber-500/10"
+                                className="px-5 py-3 flex items-start gap-2 text-sm text-warning bg-warning-muted"
                             >
                                 <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
                                 <span>
@@ -225,49 +212,6 @@ export function BluetConnectionSection() {
                             </div>
                         )}
                     </div>
-                ) : view === 'token-input' ? (
-                    /* Token paste state */
-                    <div className="p-5 space-y-3">
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => setView('status')}
-                                className="p-1 rounded hover:bg-bg-2 text-text-muted"
-                            >
-                                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-                            </button>
-                            <span className="text-sm font-medium text-text-strong">
-                                {t('components.bluetConnection.pasteToken')}
-                            </span>
-                        </div>
-                        <p className="text-xs text-text-muted">
-                            {t('components.bluetConnection.tokenHelp')}
-                        </p>
-                        <div className="flex gap-2">
-                            <Input
-                                type="text"
-                                dir="ltr"
-                                value={tokenInput}
-                                onChange={(e) => setTokenInput(e.target.value)}
-                                placeholder="eyJhbGci..."
-                                className="flex-1 text-xs font-mono"
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleSaveToken()
-                                }}
-                            />
-                            <Button
-                                onClick={handleSaveToken}
-                                disabled={!tokenInput.trim() || isSaving}
-                                size="sm"
-                                className="bg-primary hover:bg-primary-hover text-white"
-                            >
-                                {isSaving ? (
-                                    <RefreshCw className="h-4 w-4 animate-spin" />
-                                ) : (
-                                    <ClipboardPaste className="h-4 w-4" />
-                                )}
-                            </Button>
-                        </div>
-                    </div>
                 ) : (
                     /* Disconnected state */
                     <div className="p-6 text-center">
@@ -278,12 +222,22 @@ export function BluetConnectionSection() {
                             {t('components.bluetConnection.shareDescription')}
                         </p>
                         <Button
-                            onClick={handleOpenAuthPage}
+                            onClick={handleSignIn}
+                            disabled={isSigningIn}
                             className="bg-primary hover:bg-primary-hover text-white shadow-sm"
                         >
-                            <Link2 className="h-4 w-4 me-2" />
+                            {isSigningIn ? (
+                                <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                                <Link2 className="h-4 w-4" aria-hidden="true" />
+                            )}
                             {t('components.bluetConnection.connect')}
                         </Button>
+                        {isSigningIn && (
+                            <p role="status" className="mt-3 text-xs text-text-muted">
+                                {t('components.bluetConnection.signingIn')}
+                            </p>
+                        )}
                     </div>
                 )}
             </div>

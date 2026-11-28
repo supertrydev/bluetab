@@ -7,6 +7,7 @@
  * NOT:  Does not handle encryption (see ArchiveService), does not manage storage.
  */
 
+import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { TabGroup, TabItem } from '../types/models';
 import { ArchiveService } from './archive-service';
 import { ArchiveStorageService } from '../utils/archive-storage';
@@ -396,7 +397,7 @@ export class RestorationService {
 
   private static async createNewWindow(): Promise<number> {
     try {
-      const window = await chrome.windows.create({
+      const window = await createUncountedWindow({
         focused: true,
         type: 'normal'
       });
@@ -444,7 +445,7 @@ export class RestorationService {
           }
 
           // Create the tab
-          const createdTab = await chrome.tabs.create({
+          const createdTab = await createUncountedTab({
             windowId,
             url: tab.url,
             active: globalIndex === 0 && config.activateFirstTab,

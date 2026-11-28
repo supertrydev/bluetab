@@ -1,6 +1,8 @@
+import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import { consumeManagerWelcome } from '@/services/manager-welcome';
 import { ManagerWelcome } from './components/ManagerWelcome';
+import { ManagerSidePanel } from './components/ManagerSidePanel';
 import { GroupMemoryNotice } from '@/components/GroupMemoryNotice';
 import { deleteGroupsWithUndo } from '@/services/group-deletion';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
@@ -66,6 +68,7 @@ import { useBulkEditToolbar } from './components/BulkEditToolbar';
 import { useDragDrop } from './components/DragDropOverlay';
 import { useProjectPanel } from './components/ProjectPanel';
 import { BluetShareSuccessModal } from './components/BluetShareSuccessModal';
+import { useBluetShareGate } from '@/components/bluet/BluetShareGate';
 import { OfflineReadingPage } from './components/OfflineReadingPage';
 import { WrappedExperience } from './components/WrappedExperience';
 import { PastWrappedSection } from './components/PastWrappedSection';
@@ -212,7 +215,8 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
     } | null>(null);
 
     // Auth & Bluet Bridge
-    const { isPro } = useAuth();
+    const { isPro, isLoggedIn } = useAuth();
+    const { shareOrExplain, shareGateDialog } = useBluetShareGate({ isPro, isLoggedIn });
     const [bluet_sharedRefs, setBluetSharedRefs] = useState<BluetSharedRef[]>([]);
     const [organizePreview, setOrganizePreview] = useState<OrganizePreview | null>(null);
     const [organizeWarningOpen, setOrganizeWarningOpen] = useState(false);
@@ -770,18 +774,18 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
             if (shouldCreateNewWindow) {
                 if (group.tabs.length > 0) {
-                    const newWindow = await chrome.windows.create({ url: group.tabs[0].url, focused: !showNotice });
+                    const newWindow = await createUncountedWindow({ url: group.tabs[0].url, focused: !showNotice });
                     targetWindowId = newWindow.id;
                     if (newWindow.tabs && newWindow.tabs[0].id) createdTabIds.push(newWindow.tabs[0].id);
 
                     for (let i = 1; i < group.tabs.length; i++) {
-                        const newTab = await chrome.tabs.create({ url: group.tabs[i].url, windowId: newWindow.id, active: false });
+                        const newTab = await createUncountedTab({ url: group.tabs[i].url, windowId: newWindow.id, active: false });
                         if (newTab.id) createdTabIds.push(newTab.id);
                     }
                 }
             } else {
                 for (const tab of group.tabs) {
-                    const newTab = await chrome.tabs.create({ url: tab.url, active: false });
+                    const newTab = await createUncountedTab({ url: tab.url, active: false });
                     if (newTab.id) createdTabIds.push(newTab.id);
                 }
             }
@@ -865,10 +869,6 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
     };
 
     const handleShareToBluet = async (group: TabGroup) => {
-        if (!isPro) {
-            ToastManager.getInstance().warning(translate('options.manager.shareToBluetRequiresPro'));
-            return;
-        }
         const connected = await BluetBridgeService.isConnected();
         if (!connected) {
             ToastManager.getInstance().info(translate('options.manager.connectBluetFirst'));
@@ -1010,7 +1010,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
     if (sidebarOpen === null) return null;
 
-    return (
+    const manager = (
         <SidebarProvider open={sidebarOpen} onOpenChange={handleSidebarOpenChange}>
             <AppSidebar
                 activePage={activePage}
@@ -1061,7 +1061,6 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                                 settings={settings}
                                 projects={projects}
                                 activeProjectId={activeProjectId}
-                                isPro={isPro}
                                 bluet_sharedRefs={bluet_sharedRefs}
                                 collapsedGroups={collapsedGroups}
                                 toggleCollapse={toggleCollapse}
@@ -1086,7 +1085,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                                 onRestoreGroup={restoreGroup}
                                 onToggleLock={toggleGroupLock}
                                 onCopyGroupLinks={handleCopyGroupLinks}
-                                onShareToBluet={handleShareToBluet}
+                                onShareToBluet={(group, trigger) => shareOrExplain(() => handleShareToBluet(group), trigger)}
                                 onAssignToProject={projectPanel.handleAssignGroupToProject}
                                 offlineArticles={ENABLE_READINGS ? offlineArticlesMap : undefined}
                                 offlineInFlight={ENABLE_READINGS ? offlineInFlight : undefined}
@@ -1101,7 +1100,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                             <TabSelectionToolbar groups={groups} setGroups={setGroups} isDraggingTabs={dragDrop.isDraggingTabs} />
 
                             {/* Floating Action Buttons */}
-                            <div className={`fixed bottom-6 end-6 flex items-center gap-3 z-50 ${dragDrop.isDraggingTabs ? 'opacity-30 pointer-events-none' : ''}`}>
+                            <div className={`manager-action-dock fixed bottom-6 flex items-center gap-3 z-50 ${dragDrop.isDraggingTabs ? 'opacity-30 pointer-events-none' : ''}`}>
                                 {projectPanel.ProjectFloatingButtons}
                                 {archive.ArchiveFloatingButton}
                             </div>
@@ -1153,6 +1152,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                         bluetUrl={bluetShareModal?.bluetUrl ?? ''}
                         isUpdate={bluetShareModal?.isUpdate ?? false}
                     />
+                    {shareGateDialog}
 
                     <CWSReviewPrompt
                         open={reviewPromptOpen}
@@ -1177,29 +1177,29 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                             </DialogHeader>
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="rounded-xl border border-border bg-bg-1/60 p-4">
-                                    <div className="text-micro uppercase tracking-wide text-text-muted">{translate('options.manager.organizeDialog.eligibleGroups')}</div>
+                                    <div className="text-xs text-text-muted">{translate('options.manager.organizeDialog.eligibleGroups')}</div>
                                     <div className="mt-1 text-lg font-semibold text-text-strong">{organizePreview?.eligibleGroupCount ?? 0}</div>
                                 </div>
                                 <div className="rounded-xl border border-border bg-bg-1/60 p-4">
-                                    <div className="text-micro uppercase tracking-wide text-text-muted">{translate('options.manager.organizeDialog.eligibleTabs')}</div>
+                                    <div className="text-xs text-text-muted">{translate('options.manager.organizeDialog.eligibleTabs')}</div>
                                     <div className="mt-1 text-lg font-semibold text-text-strong">{organizePreview?.eligibleTabCount ?? 0}</div>
                                 </div>
                                 <div className="rounded-xl border border-border bg-bg-1/60 p-4">
-                                    <div className="text-micro uppercase tracking-wide text-text-muted">{translate('options.manager.organizeDialog.lockedGroupsSkipped')}</div>
+                                    <div className="text-xs text-text-muted">{translate('options.manager.organizeDialog.lockedGroupsSkipped')}</div>
                                     <div className="mt-1 text-lg font-semibold text-text-strong">{organizePreview?.skippedLockedGroupCount ?? 0}</div>
                                 </div>
                                 <div className="rounded-xl border border-border bg-bg-1/60 p-4">
-                                    <div className="text-micro uppercase tracking-wide text-text-muted">{translate('options.manager.organizeDialog.estimatedBatches')}</div>
+                                    <div className="text-xs text-text-muted">{translate('options.manager.organizeDialog.estimatedBatches')}</div>
                                     <div className="mt-1 text-lg font-semibold text-text-strong">{organizePreview?.batchCount ?? 0}</div>
                                 </div>
                             </div>
-                            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+                            <div className="rounded-xl border border-warning/30 bg-warning-muted p-4 text-sm text-warning">
                                 <div className="flex items-start gap-2">
-                                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                                     <div className="space-y-1.5">
                                         <p>{translate('options.manager.organizeDialog.allowanceWarning')}</p>
                                         {organizeAllowanceLabel && (
-                                            <p className="text-amber-200/90">
+                                            <p className="text-warning">
                                                 {translate('options.manager.organizeDialog.currentAllowance', { value: organizeAllowanceLabel })}
                                             </p>
                                         )}
@@ -1317,6 +1317,8 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
             </SidebarInset>
         </SidebarProvider>
     );
+
+    return <ManagerSidePanel enabled={settings.showSidePanelInManager === true}>{manager}</ManagerSidePanel>;
 }
 
 async function mountOptionsPage(): Promise<void> {

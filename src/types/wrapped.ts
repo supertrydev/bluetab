@@ -93,17 +93,19 @@ export interface WrappedSnapshot {
   year: number;
   /** Epoch ms when this snapshot was generated. */
   generatedAt: number;
+  /** Statistics clear time when the underlying data was read. */
+  statisticsClearedAt?: number;
   /** Date window the underlying data covers (Jan 1 to Nov 20 of the given year). */
   dataWindow: {
     from: string; // ISO date "YYYY-MM-DD"
     to: string;   // ISO date "YYYY-MM-DD"
   };
-  /** Total tabs saved to groups across the year. */
+  /** Total tabs opened across the year. */
   totalTabsSaved: number;
   /** Total groups created/saved across the year. */
   totalGroupsCreated: number;
-  /** Top 5 domains by activation count. Title is looked up from stored tab groups when available. */
-  topDomains: Array<{ domain: string; title?: string; visits: number }>;
+  /** Top 5 sites by active time. Older snapshots retain their historical counts. */
+  topDomains: Array<{ domain: string; title?: string; activeMs?: number; visits?: number }>;
   /** Total Pomodoro work sessions completed. */
   pomodoroSessionsCompleted: number;
   /** Total focus mode hours active. */

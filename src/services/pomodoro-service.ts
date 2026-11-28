@@ -99,6 +99,21 @@ function getSessionDuration(
   }
 }
 
+async function recordWorkSlice(state: PomodoroState, at = Date.now()): Promise<void> {
+  if (!state.isActive || state.isPaused || state.sessionType !== 'work' || state.mode === 'flowtime-break') return;
+  if (state.mode === 'flowtime') {
+    const start = state.statsStartedAt ?? state.startTime;
+    if (start !== undefined) await StatsService.recordFocusInterval(start, at);
+    return;
+  }
+  let start = state.statsStartedAt;
+  if (start === undefined) {
+    const settings = (await Storage.get<PomodoroSettings>('pomodoroSettings')) ?? getDefaultSettings();
+    start = state.endTime - getPresetDurations(settings).work * 60_000;
+  }
+  if (start > 0) await StatsService.recordFocusInterval(start, Math.min(at, state.endTime));
+}
+
 export class PomodoroService {
   /**
    * Start a new Pomodoro session.
@@ -141,8 +156,11 @@ export class PomodoroService {
       periodInMinutes: 0.5, // 30-second ticks for precise badge updates
     });
 
+    await recordWorkSlice(state, +now);
     const newState: PomodoroState = {
       ...state,
+      mode: undefined,
+      statsStartedAt: type === 'work' ? endTime - durationMs : undefined,
       isActive: true,
       isPaused: false,
       sessionType: type,
@@ -169,7 +187,9 @@ export class PomodoroService {
     const state = await Storage.get<PomodoroState>('pomodoroState');
     if (!state || !state.isActive || state.isPaused) return;
 
-    const remaining = Math.max(0, state.endTime - Date.now());
+    const pausedAt = Date.now();
+    const remaining = Math.max(0, state.endTime - pausedAt);
+    await recordWorkSlice(state, pausedAt);
 
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_END);
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_TICK);
@@ -192,7 +212,8 @@ export class PomodoroService {
     const state = await Storage.get<PomodoroState>('pomodoroState');
     if (!state || !state.isActive || !state.isPaused) return;
 
-    const newEndTime = Date.now() + state.pausedRemaining;
+    const resumedAt = Date.now();
+    const newEndTime = resumedAt + state.pausedRemaining;
 
     // Race condition safety: clear before create
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_END);
@@ -209,6 +230,7 @@ export class PomodoroService {
       isPaused: false,
       pausedRemaining: 0,
       endTime: newEndTime,
+      statsStartedAt: state.sessionType === 'work' ? resumedAt : undefined,
     });
 
     await PomodoroService.updateBadge();
@@ -225,6 +247,7 @@ export class PomodoroService {
 
     const state = (await Storage.get<PomodoroState>('pomodoroState')) || getDefaultState();
 
+    await recordWorkSlice(state);
     await Storage.set('pomodoroState', {
       ...state,
       isActive: false,
@@ -250,6 +273,7 @@ export class PomodoroService {
   static async handleSessionEnd(): Promise<void> {
     await initI18n();
     const state = (await Storage.get<PomodoroState>('pomodoroState')) || getDefaultState();
+    if (!state.isActive || state.isPaused || state.mode === 'flowtime') return;
 
     // FT3: Flowtime break mode — isolated countdown, NO auto-advance, NO history record.
     // When a flowtime-break alarm fires, simply clear state and return to idle.
@@ -286,6 +310,10 @@ export class PomodoroService {
     const history = (await Storage.get<PomodoroSession[]>('pomodoroHistory')) || [];
     const updatedHistory = historyBuffer.push(history, session);
     await Storage.set('pomodoroHistory', updatedHistory);
+    if (state.sessionType === 'work') {
+      await recordWorkSlice(state, session.completedAt);
+      await StatsService.recordSession('pomodoro');
+    }
 
     // Determine next session type
     let nextSessionType: PomodoroState['sessionType'];
@@ -347,6 +375,7 @@ export class PomodoroService {
       isPaused: false,
       sessionType: nextSessionType,
       endTime: nextEndTime,
+      statsStartedAt: nextSessionType === 'work' ? nextEndTime - nextDurationMs : undefined,
       pausedRemaining: 0,
       sessionsCompleted: nextSessionsCompleted,
       lastSessionDate: nowLocal,
@@ -504,6 +533,8 @@ export class PomodoroService {
       console.log(`${LOG_PREFIX} [Flowtime] Stopping active Pomodoro for Flowtime mutex`);
     }
 
+    await recordWorkSlice(state);
+
     // Race condition safety: always clear before create
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_END);
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_TICK);
@@ -514,12 +545,14 @@ export class PomodoroService {
       periodInMinutes: 0.5,
     });
 
+    const startedAt = Date.now();
     const flowtimeState: PomodoroState = {
       isActive: true,
       isPaused: false,
       sessionType: 'work',
       mode: 'flowtime',
-      startTime: Date.now(),
+      startTime: startedAt,
+      statsStartedAt: startedAt,
       endTime: 0,
       pausedRemaining: 0,
       sessionsCompleted: state.sessionsCompleted ?? 0,
@@ -543,7 +576,6 @@ export class PomodoroService {
    * proposedBreakMinutes = max(1, round(workMinutes × coefficient)).
    *
    * Also appends a PomodoroSession with mode='flowtime' to pomodoroHistory (ADHD-27).
-   * Calls StatsService.recordFocusMinutes (mode-agnostic daily aggregate).
    */
   static async stopFlowtime(): Promise<{ workMinutes: number; proposedBreakMinutes: number } | null> {
     const state = (await Storage.get<PomodoroState>('pomodoroState')) || getDefaultState();
@@ -552,8 +584,11 @@ export class PomodoroService {
       return null;
     }
 
-    const startTime = state.startTime ?? Date.now();
-    const workMinutes = Math.floor((Date.now() - startTime) / 60000);
+    const stoppedAt = Date.now();
+    const startTime = state.startTime ?? stoppedAt;
+    const elapsedMs = state.isPaused ? state.pausedRemaining : stoppedAt - startTime;
+    const workMinutes = Math.floor(elapsedMs / 60_000);
+    await recordWorkSlice(state, stoppedAt);
 
     // Clear alarms and state regardless of workMinutes threshold
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_END);
@@ -599,8 +634,7 @@ export class PomodoroService {
     const updatedHistory = historyBuffer.push(history, session);
     await Storage.set('pomodoroHistory', updatedHistory);
 
-    // Record focus minutes in StatsService (mode-agnostic daily aggregate)
-    await StatsService.recordFocusMinutes(workMinutes, 'flowtime');
+    await StatsService.recordSession('flowtime');
 
     // NEW (Plan 12-04): Write transient break proposal to storage so PomodoroBar
     // can pick it up via storage.onChanged and render the FlowtimeBreakCard.
@@ -629,7 +663,9 @@ export class PomodoroService {
     const state = (await Storage.get<PomodoroState>('pomodoroState')) || getDefaultState();
     if (!state.isActive || state.mode !== 'flowtime' || state.isPaused) return;
 
-    const elapsedMs = Date.now() - (state.startTime ?? Date.now());
+    const pausedAt = Date.now();
+    const elapsedMs = pausedAt - (state.startTime ?? pausedAt);
+    await recordWorkSlice(state, pausedAt);
 
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_TICK);
 
@@ -657,7 +693,8 @@ export class PomodoroService {
     if (!state.isActive || state.mode !== 'flowtime' || !state.isPaused) return;
 
     // Recalculate startTime so that: Date.now() - startTime = pausedRemaining
-    const newStartTime = Date.now() - state.pausedRemaining;
+    const resumedAt = Date.now();
+    const newStartTime = resumedAt - state.pausedRemaining;
 
     await chrome.alarms.create(ALARM_NAMES.POMODORO_TICK, {
       delayInMinutes: 0.08,
@@ -669,6 +706,7 @@ export class PomodoroService {
       isPaused: false,
       pausedRemaining: 0,
       startTime: newStartTime,
+      statsStartedAt: resumedAt,
     });
 
     await PomodoroService.updateBadge();
@@ -686,6 +724,7 @@ export class PomodoroService {
     await chrome.alarms.clear(ALARM_NAMES.POMODORO_TICK);
 
     const state = (await Storage.get<PomodoroState>('pomodoroState')) || getDefaultState();
+    await recordWorkSlice(state);
     await Storage.set('pomodoroState', {
       ...state,
       isActive: false,

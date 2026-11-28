@@ -1,10 +1,8 @@
-import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
+import { groupMatchesSearch } from '@/utils/group-search';
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Grid3X3, LayoutGrid, LayoutDashboard, Pencil, X, Layers } from 'lucide-react';
 // DownloadCheck (HardDriveDownload alias) is used in MasonryGroupCard tab-row indicators — imported there.
-// @ts-expect-error -- react-responsive-masonry has no type declarations
-import Masonry, { ResponsiveMasonry } from 'react-responsive-masonry';
 import { MasonryGroupCard } from '@/components/MasonryGroupCard';
 import { GroupInfoModal } from '@/components/GroupInfoModal';
 import { InputGroup, InputGroupInput, InputGroupAddon } from '@/components/ui/input-group';
@@ -16,6 +14,7 @@ import { sortGroupsWithPinning, SORT_OPTIONS, type SortOrder } from '@/utils/sor
 import { Storage } from '@/utils/storage';
 import { ToastManager } from '@/components/Toast';
 import { GroupMenu } from './GroupMenu';
+import { ManagerMasonry } from './ManagerMasonry';
 import { ReminderQuickPicker } from './ReminderQuickPicker';
 import { ReminderService } from '@/services/reminder-service';
 import { restoreSavedTabWithBehavior } from '@/services/saved-tab-actions';
@@ -37,7 +36,6 @@ export interface GroupListViewProps {
     settings: Settings;
     projects: Project[];
     activeProjectId: string | null;
-    isPro: boolean;
     bluet_sharedRefs: BluetSharedRef[];
     // Collapsed state
     collapsedGroups: Map<string, boolean>;
@@ -67,7 +65,7 @@ export interface GroupListViewProps {
     onRestoreGroup: (group: TabGroup) => void;
     onToggleLock: (groupId: string) => void;
     onCopyGroupLinks: (groupId: string) => void;
-    onShareToBluet: (group: TabGroup) => void;
+    onShareToBluet: (group: TabGroup, trigger: HTMLButtonElement | null) => void;
     onAssignToProject: (groupId: string, projectId: string | undefined) => void;
     sidebarTrigger?: React.ReactNode;
     bulkEditToolbar?: React.ReactNode;
@@ -88,7 +86,6 @@ export function GroupListView({
     settings,
     projects,
     activeProjectId,
-    isPro,
     bluet_sharedRefs,
     collapsedGroups,
     toggleCollapse,
@@ -266,23 +263,7 @@ export function GroupListView({
             }
         }
 
-        filtered = filtered.filter(group => {
-            if (search === '') return true;
-            const searchLower = normalizeForSearch(search);
-
-            const matchesText = matchesSearch(group.name, searchLower) ||
-                group.tabs.some(tab =>
-                    matchesSearch(tab.title, searchLower) ||
-                    matchesSearch(tab.url, searchLower)
-                );
-
-            const matchesTag = group.tags && group.tags.some(tagId => {
-                const tag = tags.find(t => t.id === tagId);
-                return tag && matchesSearch(tag.name, searchLower);
-            });
-
-            return matchesText || matchesTag;
-        });
+        filtered = filtered.filter(group => groupMatchesSearch(group, tags, search));
 
         return sortGroupsWithPinning(filtered, currentSortOrder);
     }, [groups, tags, search, currentSortOrder, activeProjectId, projects]);
@@ -314,7 +295,6 @@ export function GroupListView({
             group={group}
             settings={settings}
             projects={projects}
-            isPro={isPro}
             bluet_sharedRefs={bluet_sharedRefs}
             onOpenTagModal={onOpenTagModal}
             onOpenNotesModal={onOpenNotesModal}
@@ -385,62 +365,68 @@ export function GroupListView({
     ), [t]);
 
     const emptyState = (
-        <div className="bg-bg-1 rounded-lg shadow-sm p-8 text-center border border-border">
-            <p className="text-gray-500 dark:text-gray-400">{t('options.groupList.empty')}</p>
+        <div className="flex flex-col items-center px-6 py-16 text-center">
+            <Layers className="mb-3 h-6 w-6 text-text-muted" />
+            <p className="text-sm text-text-muted">{t('options.groupList.empty')}</p>
         </div>
     );
 
     return (
         <>
             {/* Header */}
-            <header className="sticky top-0 z-50 flex flex-wrap lg:flex-nowrap items-center gap-2 border-b border-border-glass bg-glass-bg backdrop-blur-md px-4 py-2 lg:py-0 lg:h-16">
-                {sidebarTrigger}
-                <div className="flex items-center gap-2">
-                    <Layers className="h-5 w-5 text-primary" />
-                    <div>
-                        <h1 className="text-lg font-semibold text-text-strong leading-tight">{t('options.groupList.title')}</h1>
-                        {/* Header stats are decorative metadata — hidden under
-                            Default Simplify. Action buttons in the header row
-                            stay visible. */}
-                        <p className="text-xs text-text-muted leading-tight bt-decor">
-                            {t('options.groupList.stats', {
-                                groups: isolateBidi(formatNumber(stats.totalGroups), 'ltr'),
-                                tabs: isolateBidi(formatNumber(stats.totalTabs), 'ltr'),
-                            })}
-                        </p>
+            <header className="manager-groups-header sticky top-0 z-50 flex flex-wrap manager-lg:flex-nowrap items-center gap-2 border-b border-border-glass bg-glass-bg backdrop-blur-md px-4 py-2 manager-lg:py-0 manager-lg:h-16">
+                <div className="manager-groups-heading flex items-center gap-2">
+                    {sidebarTrigger}
+                    <div className="flex items-center gap-2">
+                        <Layers className="h-5 w-5 text-primary" />
+                        <div>
+                            <h1 className="text-lg font-semibold text-text-strong">{t('options.groupList.title')}</h1>
+                            {/* Header stats are decorative metadata — hidden under
+                                Default Simplify. Action buttons in the header row
+                                stay visible. */}
+                            <p className="text-xs text-text-muted leading-tight bt-decor">
+                                {t('options.groupList.stats', {
+                                    groups: isolateBidi(formatNumber(stats.totalGroups), 'ltr'),
+                                    tabs: isolateBidi(formatNumber(stats.totalTabs), 'ltr'),
+                                })}
+                            </p>
+                        </div>
                     </div>
                 </div>
                 {/* Row 1 on mobile: Layout */}
-                <div className="flex items-center gap-2 w-full lg:w-auto lg:ms-auto">
+                <div className="flex items-center gap-2 w-full manager-lg:w-auto manager-lg:ms-auto">
 
                     {/* Layout Toggle */}
-                    <div className="flex items-center gap-1 lg:ms-4">
+                    <div className="flex h-9 items-center gap-0.5 rounded-full border border-border-glass bg-accent p-1 manager-lg:ms-4">
                         <button
                             onClick={() => setLayoutMode('grid')}
-                            className={`p-2 rounded transition-colors ${layoutMode === 'grid'
-                                ? 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300'
-                                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                            className={`flex h-7 w-9 items-center justify-center rounded-full transition-all duration-slow ${layoutMode === 'grid'
+                                ? 'bg-segment text-text-strong shadow-md'
+                                : 'text-text-muted hover:text-text-strong'
                                 }`}
+                            aria-pressed={layoutMode === 'grid'}
                             title={t('options.groupList.layoutGrid')}
                         >
                             <Grid3X3 className="w-4 h-4" />
                         </button>
                         <button
                             onClick={() => setLayoutMode('masonry')}
-                            className={`p-2 rounded transition-colors ${layoutMode === 'masonry'
-                                ? 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300'
-                                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                            className={`flex h-7 w-9 items-center justify-center rounded-full transition-all duration-slow ${layoutMode === 'masonry'
+                                ? 'bg-segment text-text-strong shadow-md'
+                                : 'text-text-muted hover:text-text-strong'
                                 }`}
+                            aria-pressed={layoutMode === 'masonry'}
                             title={t('options.groupList.layoutMasonry')}
                         >
                             <LayoutDashboard className="w-4 h-4" />
                         </button>
                         <button
                             onClick={() => setLayoutMode('dashboard')}
-                            className={`p-2 rounded transition-colors ${layoutMode === 'dashboard'
-                                ? 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300'
-                                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                            className={`flex h-7 w-9 items-center justify-center rounded-full transition-all duration-slow ${layoutMode === 'dashboard'
+                                ? 'bg-segment text-text-strong shadow-md'
+                                : 'text-text-muted hover:text-text-strong'
                                 }`}
+                            aria-pressed={layoutMode === 'dashboard'}
                             title={t('options.groupList.layoutDashboard')}
                         >
                             <LayoutGrid className="w-4 h-4" />
@@ -449,7 +435,7 @@ export function GroupListView({
                 </div>
 
                 {/* Row 2 on mobile: Search + Edit */}
-                <div className="flex items-center gap-2 w-full lg:w-auto lg:flex-1 lg:ms-8 lg:me-8">
+                <div className="flex items-center gap-2 w-full manager-lg:w-auto manager-lg:flex-1 manager-lg:ms-8 manager-lg:me-8">
                     <div className="flex-1">
                         <InputGroup>
                             <InputGroupInput
@@ -462,7 +448,7 @@ export function GroupListView({
                             <InputGroupAddon align="inline-end">
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <button className="flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 transition-colors px-2">
+                                        <button className="flex items-center gap-1 text-xs font-medium text-text-strong hover:text-text-strong transition-colors px-2">
                                             {localizedSortOptions.find(opt => opt.value === currentSortOrder)?.label || t('options.groupList.sortFallback')}
                                             <ChevronDown className="size-3" />
                                         </button>
@@ -491,7 +477,7 @@ export function GroupListView({
                         title={t('common.edit')}
                     >
                         {bulkMode ? <X className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
-                        <span className="hidden lg:inline ms-1.5">{t('common.edit')}</span>
+                        <span className="hidden manager-lg:inline ms-1.5">{t('common.edit')}</span>
                     </Button>
                 </div>
             </header>
@@ -500,12 +486,11 @@ export function GroupListView({
 
             {/* Groups List */}
             <div
-                style={{ padding: '2rem' }}
                 data-layout-mode={layoutMode}
-                className={`options-groups-list mx-auto py-4 sm:py-6 ${layoutMode === 'grid' ? 'max-w-7xl px-4 sm:px-6 lg:px-8' : 'px-4 sm:px-6'}`}
+                className={`options-groups-list mx-auto py-6 manager-sm:py-8 ${layoutMode === 'grid' ? 'max-w-7xl px-4 manager-sm:px-6 manager-lg:px-8' : 'px-4 manager-sm:px-6 manager-lg:px-8'}`}
             >
                 {layoutMode === 'dashboard' ? (
-                    <div className="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                    <div className="grid gap-4 grid-cols-1 manager-md:grid-cols-2 manager-xl:grid-cols-3 manager-2xl:grid-cols-4">
                         {filteredAndSortedGroups.length === 0 ? (
                             <div className="col-span-full">{emptyState}</div>
                         ) : (
@@ -515,19 +500,17 @@ export function GroupListView({
                         )}
                     </div>
                 ) : layoutMode === 'masonry' ? (
-                    <ResponsiveMasonry columnsCountBreakPoints={{ 0: 1, 900: 2, 1350: 3, 1800: 4 }}>
-                        <Masonry gutter="1rem" sequential={useSequentialMasonry}>
-                            {filteredAndSortedGroups.length === 0 ? (
-                                emptyState
-                            ) : (
-                                filteredAndSortedGroups.map(group => (
-                                    <MasonryGroupCard {...getCardProps(group, 'masonry')} />
-                                ))
-                            )}
-                        </Masonry>
-                    </ResponsiveMasonry>
+                    <ManagerMasonry sequential={useSequentialMasonry}>
+                        {filteredAndSortedGroups.length === 0 ? (
+                            emptyState
+                        ) : (
+                            filteredAndSortedGroups.map(group => (
+                                <MasonryGroupCard {...getCardProps(group, 'masonry')} />
+                            ))
+                        )}
+                    </ManagerMasonry>
                 ) : (
-                    <div className="space-y-3 sm:space-y-4">
+                    <div className="space-y-3 manager-sm:space-y-4">
                         {filteredAndSortedGroups.length === 0 ? (
                             emptyState
                         ) : (

@@ -25,9 +25,11 @@
  *       logic directly (returns snapshot data for the caller to handle).
  */
 
+import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import { isBrowserInternalUrl } from '@/platform/extension-platform';
 import { ALARM_NAMES } from '@/config/alarms';
+import { RSSService } from '@/services/rss-service';
 import { Storage } from '@/utils/storage';
 import { ArchiveStorageService } from '@/utils/archive-storage';
 import { RingBuffer } from '@/utils/ring-buffer';
@@ -104,15 +106,17 @@ export class BackupService {
     }
 
     // Copy the persisted representation. In particular, never decrypt archives.
-    const [groups, tags, projects, brainDump, archives] = await Promise.all([
+    const [groups, tags, projects, brainDump, archives, rss] = await Promise.all([
       Storage.get<BackupSavedData['groups']>('groups'),
       Storage.get<BackupSavedData['tags']>('tags'),
       Storage.get<BackupSavedData['projects']>('projects'),
       Storage.get<BackupSavedData['brain_dump_inbox']>('brain_dump_inbox'),
       Storage.get<BackupSavedData['archivedGroups']>('archivedGroups'),
+      // Feeds must never keep the rest from being backed up.
+      RSSService.exportBackup().catch((): undefined => undefined),
     ]);
     const snapshot: BackupSnapshot = {
-      savedData: { groups: groups || [], tags: tags || [], projects: projects || [], brain_dump_inbox: brainDump || [], archivedGroups: archives },
+      savedData: { groups: groups || [], tags: tags || [], projects: projects || [], brain_dump_inbox: brainDump || [], archivedGroups: archives, rss },
       id: crypto.randomUUID(),
       timestamp: Date.now(),
       windows: backupWindows,
@@ -183,6 +187,7 @@ export class BackupService {
           return [...records, ...(current || []).filter(record => !restoredIds.has(record.id))];
         }, []);
       }
+      if (snapshot.savedData.rss) await RSSService.importBackup(snapshot.savedData.rss);
       const savedArchives = snapshot.savedData.archivedGroups;
       if (savedArchives) {
         await Storage.atomicUpdate<NonNullable<BackupSavedData['archivedGroups']>>('archivedGroups', current => {
@@ -210,7 +215,7 @@ export class BackupService {
 
     // mode === 'window': recreate windows with tabs and tab groups
     for (const win of snapshot.windows) {
-      const newWindow = await chrome.windows.create({ focused: win.focused });
+      const newWindow = await createUncountedWindow({ focused: win.focused });
       const newWindowId = newWindow.id!;
 
       // Track mapping from old groupId -> new tab IDs
@@ -218,7 +223,7 @@ export class BackupService {
       const tabIdMap: number[] = [];
 
       for (const tab of win.tabs) {
-        const createdTab = await chrome.tabs.create({
+        const createdTab = await createUncountedTab({
           url: tab.url,
           pinned: tab.pinned,
           windowId: newWindowId,

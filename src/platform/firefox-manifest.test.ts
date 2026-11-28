@@ -29,7 +29,7 @@ describe('toFirefoxManifest', () => {
     for (const permission of ['system.memory', 'sidePanel', 'offscreen', 'favicon', 'windows', 'commands']) {
       expect(firefox.permissions).not.toContain(permission);
     }
-    expect(firefox.permissions).toEqual(expect.arrayContaining(['tabs', 'tabGroups', 'storage', 'declarativeNetRequest']));
+    expect(firefox.permissions).toEqual(expect.arrayContaining(['tabs', 'tabGroups', 'storage', 'declarativeNetRequest', 'idle']));
     expect(firefox.key).toBeUndefined();
   });
 
@@ -56,6 +56,13 @@ describe('toFirefoxManifest', () => {
     expect(firefox.commands).toEqual(chromeManifest.commands);
     expect(firefox.optional_permissions).toEqual(chromeManifest.optional_permissions);
     expect(firefox.optional_host_permissions).toEqual(chromeManifest.optional_host_permissions);
+  });
+
+  it('binds Alt+T to the toolbar action in both browsers', () => {
+    for (const { commands } of [chromeManifest, firefox]) {
+      expect(commands._execute_action?.suggested_key).toEqual({ default: 'Alt+T' });
+      expect(commands['open-side-panel']).toBeUndefined();
+    }
   });
 
   it('adds bluet.in access so Share works without CORS (Firefox origin is random per install)', () => {

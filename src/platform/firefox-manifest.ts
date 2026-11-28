@@ -62,7 +62,9 @@ export function toFirefoxManifest(chromeManifest: Manifest): Manifest {
   // Chrome pins the unpacked extension ID with `key`; Firefox uses gecko.id.
   delete manifest.key;
 
-  manifest.permissions = (manifest.permissions ?? []).filter((p) => !CHROME_ONLY_PERMISSIONS.has(p));
+  const permissions = new Set(manifest.permissions ?? []);
+  permissions.add('idle');
+  manifest.permissions = [...permissions].filter(permission => !CHROME_ONLY_PERMISSIONS.has(permission));
 
   manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), ...FIREFOX_EXTRA_HOST_PERMISSIONS])];
 
@@ -76,8 +78,8 @@ export function toFirefoxManifest(chromeManifest: Manifest): Manifest {
   if (!backgroundScript) throw new Error('manifest.background.service_worker missing');
   manifest.background = { scripts: [backgroundScript], type: 'module' } as Manifest['background'];
 
-  // Chrome side panel → Firefox sidebar. The toolbar button toggles it
-  // (configureToolbarOpensSidePanel in extension-platform.ts).
+  // Chrome side panel → Firefox sidebar. The toolbar button and
+  // _execute_action use configureToolbar to toggle it by default.
   const panelPath = manifest.side_panel?.default_path;
   delete manifest.side_panel;
   if (panelPath) {

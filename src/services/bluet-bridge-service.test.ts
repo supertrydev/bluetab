@@ -38,6 +38,7 @@ function jwt(payload: Record<string, unknown>): string {
   return `${encode({ alg: 'HS256' })}.${encode(payload)}.signature`
 }
 
+const REDIRECT = 'https://hddffdgifegmcilhcnamabcamdbpogdb.chromiumapp.org/'
 const TOKEN = jwt({ userId: 7, scope: 'bridge', exp: NOW / 1000 + 3600 })
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -73,6 +74,10 @@ beforeEach(async () => {
   mockAuthState.mockResolvedValue({ isPro: false } as never)
   mockAccessToken.mockResolvedValue('supertry-access')
   ;(globalThis as unknown as { chrome: { tabs: { create: jest.Mock } } }).chrome.tabs = { create: jest.fn() } as never
+  ;(globalThis as unknown as { chrome: Record<string, unknown> }).chrome.identity = {
+    getRedirectURL: jest.fn(() => REDIRECT),
+    launchWebAuthFlow: jest.fn(),
+  }
   await BluetBridgeService.clearLocalData() // also drops the cached assertion
   jest.mocked(Storage.set).mockClear()
 })
@@ -128,30 +133,6 @@ describe('pure helpers', () => {
 })
 
 describe('Bluetab Pro assertion', () => {
-  it('opens the auth page with the assertion in the URL fragment for Pro users', async () => {
-    mockAuthState.mockResolvedValue({ isPro: true } as never)
-    fetchMock.mockResolvedValueOnce(json(200, { assertion: 'signed.jwt.value', expiresAt: NOW / 1000 + 300 }))
-
-    await BluetBridgeService.openAuthPage()
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://supertry.net/api/bluet/entitlement',
-      expect.objectContaining({ method: 'POST', headers: { Authorization: 'Bearer supertry-access' } }),
-    )
-    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'https://bluet.in/auth/bridge#bluetab=signed.jwt.value' })
-  })
-
-  it('opens the plain auth page when the user is not Pro or Supertry refuses', async () => {
-    await BluetBridgeService.openAuthPage()
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(chrome.tabs.create).toHaveBeenLastCalledWith({ url: 'https://bluet.in/auth/bridge' })
-
-    mockAuthState.mockResolvedValue({ isPro: true } as never)
-    fetchMock.mockResolvedValueOnce(json(403, { code: 'not_pro' }))
-    await BluetBridgeService.openAuthPage()
-    expect(chrome.tabs.create).toHaveBeenLastCalledWith({ url: 'https://bluet.in/auth/bridge' })
-  })
-
   it('sends a cached assertion with status calls', async () => {
     connect()
     mockAuthState.mockResolvedValue({ isPro: true } as never)
@@ -384,5 +365,88 @@ describe('debouncedBluetSync', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+})
+
+describe('signIn', () => {
+  const flow = () => (globalThis as unknown as { chrome: { identity: { launchWebAuthFlow: jest.Mock } } }).chrome.identity.launchWebAuthFlow
+
+  /** Answers the sign-in window like Bluet does, echoing the request's state. */
+  function answer(fragment: (state: string) => string) {
+    flow().mockImplementation(async ({ url }: { url: string }) => {
+      const state = new URL(url).searchParams.get('state')!
+      return `${REDIRECT}#${fragment(state)}`
+    })
+  }
+
+  it('opens Bluet with the redirect, a fresh state and the Pro assertion in the fragment', async () => {
+    mockAuthState.mockResolvedValue({ isPro: true } as never)
+    fetchMock.mockResolvedValueOnce(json(200, { assertion: 'signed.jwt.value', expiresAt: NOW / 1000 + 300 }))
+    flow().mockRejectedValue(new Error('The user did not approve access.'))
+
+    await BluetBridgeService.signIn()
+
+    const { url, interactive } = flow().mock.calls[0][0] as { url: string; interactive: boolean }
+    const opened = new URL(url)
+    expect(interactive).toBe(true)
+    expect(opened.origin + opened.pathname).toBe('https://bluet.in/auth/bridge')
+    expect(opened.searchParams.get('redirect_uri')).toBe(REDIRECT)
+    expect(opened.searchParams.get('state')).toMatch(/^[A-Za-z0-9_-]{32}$/)
+    expect(opened.hash).toBe('#bluetab=signed.jwt.value')
+    expect(chrome.tabs.create).not.toHaveBeenCalled()
+  })
+
+  it('leaves the fragment out when there is no Pro assertion', async () => {
+    flow().mockRejectedValue(new Error('The user did not approve access.'))
+    await BluetBridgeService.signIn()
+    expect(new URL((flow().mock.calls[0][0] as { url: string }).url).hash).toBe('')
+  })
+
+  it('uses a new state for every sign-in', async () => {
+    flow().mockRejectedValue(new Error('User cancelled or denied access.'))
+    await BluetBridgeService.signIn()
+    await BluetBridgeService.signIn()
+    const states = flow().mock.calls.map(c => new URL((c[0] as { url: string }).url).searchParams.get('state'))
+    expect(states[0]).not.toBe(states[1])
+  })
+
+  it('stores the token handed back by Bluet', async () => {
+    answer(state => `token=${TOKEN}&state=${state}`)
+    fetchMock.mockResolvedValue(json(200, { connected: true, userId: 7, username: 'emre' }))
+
+    await expect(BluetBridgeService.signIn()).resolves.toEqual({ success: true })
+    expect(store.get('bluet_bridge')).toMatchObject({ token: TOKEN, bluet: { username: 'emre' } })
+  })
+
+  it('rejects an answer for another request', async () => {
+    flow().mockResolvedValue(`${REDIRECT}#token=${TOKEN}&state=someone-elses-state-value`)
+    await expect(BluetBridgeService.signIn()).resolves.toMatchObject({ success: false, code: 'invalid_token' })
+    expect(store.has('bluet_bridge')).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('treats a closed window and a cancel on Bluet as cancelled, without an error', async () => {
+    flow().mockRejectedValue(new Error('The user did not approve access.'))
+    await expect(BluetBridgeService.signIn()).resolves.toEqual({ success: false, cancelled: true })
+    flow().mockRejectedValue(new Error('User cancelled or denied access.'))
+    await expect(BluetBridgeService.signIn()).resolves.toEqual({ success: false, cancelled: true })
+    answer(state => `error=cancelled&state=${state}`)
+    await expect(BluetBridgeService.signIn()).resolves.toEqual({ success: false, cancelled: true })
+  })
+
+  it('maps the errors Bluet sends back', async () => {
+    answer(state => `error=not_pro&state=${state}`)
+    await expect(BluetBridgeService.signIn()).resolves.toMatchObject({ code: 'bluetab_pro_required' })
+    answer(state => `error=proof_missing&state=${state}`)
+    await expect(BluetBridgeService.signIn()).resolves.toMatchObject({ code: 'session_expired' })
+    answer(state => `error=failed&state=${state}`)
+    await expect(BluetBridgeService.signIn()).resolves.toMatchObject({ code: 'server_error' })
+    answer(state => `state=${state}`)
+    await expect(BluetBridgeService.signIn()).resolves.toMatchObject({ code: 'invalid_token' })
+  })
+
+  it('reports a window that could not load as a network problem', async () => {
+    flow().mockRejectedValue(new Error('Authorization page could not be loaded.'))
+    await expect(BluetBridgeService.signIn()).resolves.toMatchObject({ success: false, code: 'network' })
   })
 })

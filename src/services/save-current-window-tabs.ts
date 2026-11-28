@@ -1,3 +1,4 @@
+import { createUncountedTab } from '@/services/stats-service';
 import { readAvailableMemory, measureFreedMemory } from './freed-memory';
 import { saveTabsToBlueTab, type SaveTabsToBlueTabResult } from './saved-tab-actions';
 import { getAuthState } from '../utils/auth-state';
@@ -22,6 +23,7 @@ export interface SaveCurrentWindowTabsResult extends SaveTabsToBlueTabResult {
 export interface SaveCurrentWindowTabsOptions {
   now?: number;
   projectId?: string | null;
+  windowId?: number;
 }
 
 export interface SaveBrowserTabsSelectionOptions extends SaveCurrentWindowTabsOptions {
@@ -67,7 +69,7 @@ export async function ensureManagerTabOpenBeforeClosing(
     .filter((tabId): tabId is number => typeof tabId === 'number');
 
   if (!hasManager && savableTabs.length >= nonManagerIds.length) {
-    await chrome.tabs.create({ url: managerUrl });
+    await createUncountedTab({ url: managerUrl });
   }
 }
 
@@ -119,9 +121,9 @@ export async function saveBrowserTabsSelection(
 }
 
 export async function saveCurrentWindowTabs(
-  { now = Date.now(), projectId = null }: SaveCurrentWindowTabsOptions = {},
+  { now = Date.now(), projectId = null, windowId }: SaveCurrentWindowTabsOptions = {},
 ): Promise<SaveCurrentWindowTabsResult | null> {
-  const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
+  const currentWindowTabs = await chrome.tabs.query(windowId === undefined ? { currentWindow: true } : { windowId });
   return saveBrowserTabsSelection({
     tabs: currentWindowTabs,
     currentWindowTabs,

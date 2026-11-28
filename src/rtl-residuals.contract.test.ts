@@ -11,7 +11,7 @@ describe('final RTL presentation residuals', () => {
       "t('components.masonry.moreTabs', { count: selectedTabs.size - maxPreviewTabs })",
     );
     expect(source('options/components/DragDropOverlay.tsx')).not.toContain(' more tabs`');
-    expect(source('components/MasonryGroupCard.tsx')).toContain(
+    expect(source('components/ProjectBadge.tsx')).toContain(
       "t('components.groupInfo.project')",
     );
     expect(source('sidepanel/components/BrainDumpPanel.tsx')).toContain(
@@ -23,7 +23,7 @@ describe('final RTL presentation residuals', () => {
     expect(source('styles/navbar/logo.css')).toContain('margin-inline-end:');
     expect(source('styles/navbar/logo.css')).not.toContain('margin-right:');
     expect(source('styles/popup-header.css')).toContain('margin-inline-end: 0;');
-    expect(source('options/components/ReaderPanel.tsx')).toContain('text-align: start;');
+    expect(source('feeds/reader.css')).toContain('text-align: start;');
     expect(source('options/components/OfflineReaderView.tsx')).toContain('text-align: start;');
   });
 

@@ -1,5 +1,5 @@
 import { openShortcutSettings, SHORTCUTS_SETTINGS_LABEL } from '@/platform/extension-platform';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ChevronDown, BookOpen, ExternalLink, HelpCircle, Keyboard, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { t as translate } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
 import { Storage } from '../../utils/storage';
 import { SUPPORT_EMAIL } from '@/utils/support-contact';
+import { getReleaseChangesVersion } from '@/utils/release-changes-route';
 
 interface HelpPageProps {
   sidebarTrigger: ReactNode;
@@ -76,8 +77,16 @@ const SHORTCUTS = [
   { keys: ['Alt', 'B'], actionKey: 'options.helpPage.shortcutActions.openManager' },
 ];
 
-// Release notes (latest version only)
 const CHANGELOG = [
+  {
+    version: '2.0.0',
+    changeKeys: [
+      'options.helpPage.changelog.v2_0_0_1',
+      'options.helpPage.changelog.v2_0_0_2',
+      'options.helpPage.changelog.v2_0_0_3',
+      'options.helpPage.changelog.v2_0_0_4',
+    ],
+  },
   {
     version: '1.0.7',
     date: '2026-11',
@@ -121,6 +130,12 @@ function FAQItem({ id, question, answer, isOpen, onToggle }: {
 export function HelpPage({ sidebarTrigger }: HelpPageProps) {
   const { t } = useTranslation();
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+  const [releaseVersion] = useState(() => getReleaseChangesVersion(window.location.hash));
+  const releaseHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    releaseHeading.current?.focus();
+  }, []);
 
   const faqItems = FAQ_ITEMS.map((item) => ({
     id: item.id,
@@ -162,7 +177,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
       <div className="flex flex-1 flex-col gap-4 p-4">
         <div className="max-w-3xl mx-auto w-full">
           {/* Onboarding re-trigger */}
-          <div className="flex items-center justify-between mb-6 py-3 px-4 rounded-lg border border-border bg-muted/30">
+          <div className="flex items-center justify-between mb-6 py-4 px-5 rounded-md bg-primary-muted">
             <div>
               <p className="text-sm font-medium">{t('options.helpPage.firstTimeTitle')}</p>
               <p className="text-xs text-muted-foreground">{t('options.helpPage.firstTimeDescription')}</p>
@@ -177,13 +192,13 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
           </div>
 
           {/* Tabs */}
-          <Tabs.Root defaultValue="faq">
-            <Tabs.List className="flex border-b border-border mb-4 gap-0">
+          <Tabs.Root defaultValue={releaseVersion ? 'changelog' : 'faq'}>
+            <Tabs.List className="mb-2 inline-flex h-10 max-w-full items-stretch gap-0.5 overflow-x-auto rounded-full border border-border-glass bg-accent p-1">
               {(['faq', 'shortcuts', 'changelog', 'feedback'] as const).map((tab) => (
                 <Tabs.Trigger
                   key={tab}
                   value={tab}
-                  className="px-4 py-2 text-sm font-medium capitalize text-muted-foreground border-b-2 border-transparent hover:text-foreground transition-colors data-[state=active]:text-foreground data-[state=active]:border-primary -mb-px"
+                  className="whitespace-nowrap rounded-full px-4 text-sm font-medium capitalize text-muted-foreground transition-all duration-300 hover:text-foreground data-[state=active]:bg-segment data-[state=active]:text-foreground data-[state=active]:shadow-md"
                 >
                   {tabLabels[tab]}
                 </Tabs.Trigger>
@@ -192,7 +207,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
 
             {/* FAQ Tab */}
             <Tabs.Content value="faq" className="py-4">
-              <div className="rounded-lg border border-border bg-card px-4">
+              <div className="rounded-lg border border-border bg-card px-5">
                 {faqItems.map((item) => (
                   <FAQItem
                     key={item.id}
@@ -218,25 +233,25 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                 <button
                   type="button"
                   onClick={openShortcutSettings}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
                 >
                   <Keyboard className="h-4 w-4" />
                   {t('options.helpPage.editShortcuts')}
                   <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                 </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 manager-sm:grid-cols-2 gap-3">
                 {SHORTCUTS.map(({ keys, actionKey }) => (
                   <div
                     key={actionKey}
-                    className="flex items-center justify-between p-3 rounded-lg border border-border bg-card"
+                    className="flex items-center justify-between gap-3 rounded-md bg-muted px-4 py-3"
                   >
                     <span className="text-sm">{translate(actionKey)}</span>
                     <div className="flex items-center gap-1">
                       {keys.map((k, i) => (
                         <Fragment key={k}>
                           {i > 0 && <span className="text-muted-foreground text-xs">+</span>}
-                          <kbd dir="ltr" className="px-2 py-1 rounded bg-muted border border-border text-xs font-mono">
+                          <kbd dir="ltr" className="inline-flex h-6 min-w-6 items-center justify-center rounded-xs bg-bg-1 border border-border px-1.5 text-xs font-mono text-text-muted">
                             {k}
                           </kbd>
                         </Fragment>
@@ -258,8 +273,15 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                     </div>
                     <div className="pb-4 flex-1">
                       <div className="flex items-baseline gap-3 mb-3">
-                        <h3 dir="ltr" className="text-base font-semibold">v{entry.version}</h3>
-                        <span dir="ltr" className="text-xs text-muted-foreground">{entry.date}</span>
+                        <h3
+                          dir="ltr"
+                          ref={entry.version === releaseVersion ? releaseHeading : undefined}
+                          tabIndex={entry.version === releaseVersion ? -1 : undefined}
+                          className="scroll-mt-20 rounded-sm text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          v{entry.version}
+                        </h3>
+                        {entry.date && <span dir="ltr" className="text-xs text-muted-foreground">{entry.date}</span>}
                       </div>
                       <ul className="space-y-1.5">
                         {entry.changeKeys.map((changeKey) => (
@@ -294,7 +316,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                   </p>
                   <a
                     href={`mailto:${SUPPORT_EMAIL}`}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm"
+                    className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover hover:text-primary-foreground transition-colors text-sm font-medium"
                   >
                     <Mail className="w-4 h-4" />
                     <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
@@ -310,7 +332,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                     href="https://github.com/supertrydev/bluetab/issues/new?template=bug.yml"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm"
+                    className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover hover:text-primary-foreground transition-colors text-sm font-medium"
                   >
                     <ExternalLink className="w-4 h-4" />
                     {t('options.helpPage.feedback.bugButton')}

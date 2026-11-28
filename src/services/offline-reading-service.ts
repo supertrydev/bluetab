@@ -49,6 +49,7 @@
  *       Does not implement the extraction dispatch / retry queue — Wave 2.
  */
 
+import { createUncountedTab } from '@/services/stats-service';
 import { sendOffscreenMessage } from '@/platform/offscreen-bridge';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type {
@@ -343,7 +344,7 @@ async function extractOnceViaOffscreen(job: ExtractionJob): Promise<OfflineExtra
 async function extractViaBackgroundTab(job: ExtractionJob): Promise<OfflineExtractionResult> {
   let tabId: number | undefined;
   try {
-    const tab = await chrome.tabs.create({ url: job.url, active: false });
+    const tab = await createUncountedTab({ url: job.url, active: false });
     tabId = tab.id!;
     await waitForTabComplete(tabId, 30_000);
 

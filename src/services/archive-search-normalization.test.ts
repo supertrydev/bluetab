@@ -1,3 +1,4 @@
+import { ArchiveService } from './archive-service';
 import { ArchiveSearchService } from './archive-search-service';
 import { Storage } from '@/utils/storage';
 import { ArchiveStorageService } from '@/utils/archive-storage';
@@ -37,4 +38,38 @@ it('searches the persisted archive index using the shared normalisation', async 
     const result = await ArchiveStorageService.searchArchives({ searchQuery: query, sortBy: 'name', sortOrder: 'asc' });
     expect(result.map(item => item.id)).toEqual(['one']);
   }
+});
+
+it('combines date and protection filters and honors the existing protection exclusion', async () => {
+  jest.spyOn(ArchiveStorageService, 'getArchives').mockResolvedValue({
+    archives: {
+      one: archive,
+      two: {
+        ...archive, id: 'two', originalGroup: 'encrypted',
+        metadata: { ...archive.metadata, archivedDate: 10 },
+        protection: { passwordProtected: true },
+      },
+      three: {
+        ...archive, id: 'three', originalGroup: 'encrypted',
+        metadata: { ...archive.metadata, archivedDate: 100 },
+        protection: { passwordProtected: true },
+      },
+    },
+    metadata: { totalArchives: 3, totalSizeBytes: 0, version: '1' },
+  });
+  const dateRange = { start: 1, end: 10 };
+  expect((await ArchiveService.getArchiveList({ dateRange, protectionStatus: 'protected' })).map(item => item.id)).toEqual(['two']);
+  expect((await ArchiveService.getArchiveList({ dateRange, includeProtected: false })).map(item => item.id)).toEqual(['one']);
+});
+
+it('finds the archive reason without changing the persisted search index', async () => {
+  jest.spyOn(ArchiveStorageService, 'getArchives').mockResolvedValue({
+    archives: {
+      one: { ...archive, metadata: { ...archive.metadata, archiveReason: 'Quarterly Research' } },
+    },
+    metadata: { totalArchives: 1, totalSizeBytes: 0, version: '1' },
+  });
+  jest.spyOn(Storage, 'get').mockResolvedValue([]);
+  const results = await ArchiveService.getArchiveList({ searchQuery: 'quarterly' });
+  expect(results.map(item => item.id)).toEqual(['one']);
 });

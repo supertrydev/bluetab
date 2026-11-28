@@ -99,10 +99,8 @@ async function saveState(state: CWSReviewPromptState): Promise<void> {
 }
 
 async function hasUsageThreshold(): Promise<boolean> {
-  const [daily, aggregate] = await Promise.all([
-    StatsService.getDailyStats(365),
-    StatsService.getAggregateStats(365),
-  ]);
+  const daily = await StatsService.getDailyStats(365);
+  const groupsSaved = daily.reduce((sum, entry) => sum + entry.groupsSaved, 0);
 
   const activeDays = daily.filter((entry) => (
     entry.groupsSaved > 0
@@ -110,7 +108,9 @@ async function hasUsageThreshold(): Promise<boolean> {
     || entry.tabsRemoved > 0
     || entry.tabsActivated > 0
     || (entry.focusMinutes ?? 0) > 0
+    || (entry.activeMs ?? 0) > 0
+    || (entry.focusIntervals?.length ?? 0) > 0
   )).length;
 
-  return activeDays >= MIN_ACTIVE_DAYS && aggregate.totalGroupsSaved >= MIN_GROUPS_SAVED;
+  return activeDays >= MIN_ACTIVE_DAYS && groupsSaved >= MIN_GROUPS_SAVED;
 }

@@ -7,6 +7,7 @@
  * NOT: Does not handle storage (use FlowStorageService), does not handle UI
  */
 
+import { StatsService } from '@/services/stats-service';
 import {
     FlowRule,
     FlowCondition,
@@ -124,6 +125,7 @@ export class FlowService {
             // Save updated groups
             if (groupsCreated.length > 0 || groupsModified.length > 0) {
                 await Storage.set('groups', groups);
+                if (groupsCreated.length > 0) await StatsService.recordGroupSaved(groupsCreated.length);
             }
 
             // Update stats

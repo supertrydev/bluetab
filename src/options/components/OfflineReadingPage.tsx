@@ -188,7 +188,7 @@ export function OfflineReadingPage({
             <Button
               variant="ghost"
               size="sm"
-              className="md:hidden h-8 w-8 p-0"
+              className="manager-md:hidden h-8 w-8 p-0"
               onClick={() => setSelectedId(null)}
               aria-label={t('options.offlineReadingPage.back')}
             >
@@ -223,7 +223,7 @@ export function OfflineReadingPage({
             md/lg : library + reader side by side, reader shows placeholder when empty */}
       <div className="flex flex-1 min-h-0 overflow-hidden [&>*+*]:border-s">
         {/* Library pane */}
-        <div className={`${hasSelection ? 'hidden md:flex' : 'flex'} flex-col min-h-0 w-full md:w-80 lg:w-96 md:shrink-0`}>
+        <div className={`${hasSelection ? 'hidden manager-md:flex' : 'flex'} flex-col min-h-0 w-full manager-md:w-80 manager-lg:w-96 manager-md:shrink-0`}>
           {/* Search (top row, full width) + filter chips (below) */}
           <div className="shrink-0 px-4 pt-3 pb-2 border-b border-border bg-background flex flex-col gap-2">
             <Input
@@ -253,10 +253,10 @@ export function OfflineReadingPage({
           <div className="flex-1 min-h-0 overflow-y-auto">
             {/* 80% soft-warning cleanup banner */}
             {quota?.isWarning && !quota.isBlocked && (
-              <div className="border border-amber-500/60 bg-amber-50 dark:bg-amber-950/30 p-3 flex items-start gap-2 text-sm mx-4 mt-4">
-                <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="border border-warning/30 bg-warning-muted p-3 flex items-start gap-2 text-sm mx-4 mt-4">
+                <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" aria-hidden="true" />
                 <div className="flex-1">
-                  <div className="font-medium text-amber-900 dark:text-amber-200">
+                  <div className="font-medium text-warning">
                     {t('options.offlineReadingPage.storageLow', {
                       percent: Math.round(quota.percentUsed * 100),
                     })}
@@ -304,10 +304,10 @@ export function OfflineReadingPage({
                         ) : (
                           <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
                         )}
-                        <h2 className="text-caption font-semibold uppercase tracking-wider text-muted-foreground truncate">
+                        <h2 className="text-xs font-semibold text-muted-foreground truncate">
                           <bdi dir="auto">{displayName}</bdi>
                         </h2>
-                        <span dir="ltr" className="text-caption font-medium text-muted-foreground/70 shrink-0">
+                        <span dir="ltr" className="text-xs font-medium text-muted-foreground/70 shrink-0">
                           {list.length}
                         </span>
                       </button>
@@ -354,7 +354,7 @@ export function OfflineReadingPage({
 
         {/* Reader pane — independent scroll; always visible on md+ with
             a placeholder when no article is selected (matches FeedsPage pattern). */}
-        <div className={`${hasSelection ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 min-h-0 overflow-hidden flex-col`}>
+        <div className={`${hasSelection ? 'flex' : 'hidden manager-md:flex'} flex-1 min-w-0 min-h-0 overflow-hidden flex-col`}>
           {hasSelection ? (
             <OfflineReaderView
               articleId={selectedId}

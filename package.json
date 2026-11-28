@@ -1,6 +1,6 @@
 {
     "name": "bluetab",
-    "version": "1.0.7",
+    "version": "2.0.0",
     "private": true,
     "description": "Bluetab: a calm, private tab manager for Chrome and Firefox",
     "license": "AGPL-3.0-only",

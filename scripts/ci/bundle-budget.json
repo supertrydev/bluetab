@@ -34,6 +34,9 @@
         "assets/ConfirmModal.js": [
           1709
         ],
+        "assets/FeedIcon.js": [
+          3162
+        ],
         "assets/IntegrationReauthBanner.css": [
           2671
         ],
@@ -46,8 +49,14 @@
         "assets/PomodoroStatus.js": [
           2668
         ],
+        "assets/ProUpgradeModal.js": [
+          95866
+        ],
         "assets/ReminderQuickPicker.js": [
           4747
+        ],
+        "assets/SearchBar.js": [
+          1118
         ],
         "assets/TeamsPanel.js": [
           38263
@@ -56,7 +65,7 @@
           4045
         ],
         "assets/Toast.js": [
-          89599
+          94154
         ],
         "assets/UpgradeToProButton.js": [
           13547
@@ -80,7 +89,7 @@
           269
         ],
         "assets/ai-service.js": [
-          113340
+          126059
         ],
         "assets/app-sidebar.js": [
           52929
@@ -112,11 +121,20 @@
         "assets/bluetab-avatar.png": [
           9352
         ],
+        "assets/brain-dump-focus.js": [
+          896
+        ],
+        "assets/brain-dump-site-match.js": [
+          708
+        ],
         "assets/calendar.js": [
           261
         ],
         "assets/circle-check.js": [
           177
+        ],
+        "assets/circle-plus.js": [
+          388
         ],
         "assets/circle-x.js": [
           206
@@ -127,11 +145,23 @@
         "assets/copy.js": [
           235
         ],
+        "assets/download.js": [
+          236
+        ],
+        "assets/ellipsis-vertical.js": [
+          355
+        ],
         "assets/extension-platform.js": [
           1299
         ],
+        "assets/external-link.js": [
+          255
+        ],
+        "assets/feeds.css": [
+          1954
+        ],
         "assets/feeds.js": [
-          47369
+          63476
         ],
         "assets/file-text.js": [
           389
@@ -186,8 +216,14 @@
           3729,
           3516
         ],
+        "assets/keyboard.js": [
+          588
+        ],
         "assets/kill-switch-service.js": [
           1100
+        ],
+        "assets/local-date.js": [
+          542
         ],
         "assets/logo-dark.svg": [
           18097
@@ -203,6 +239,9 @@
         ],
         "assets/message-circle.js": [
           245
+        ],
+        "assets/minus.js": [
+          121
         ],
         "assets/modal-template.js": [
           2709
@@ -235,16 +274,22 @@
           1095
         ],
         "assets/options-layout.js": [
-          178
+          48997
         ],
         "assets/options.js": [
-          180711
+          193760
+        ],
+        "assets/organize-open-tabs.js": [
+          3194
         ],
         "assets/pause.js": [
           215
         ],
         "assets/pin-indicators.css": [
           2627
+        ],
+        "assets/pin-indicators.js": [
+          121
         ],
         "assets/pin.js": [
           350
@@ -258,11 +303,20 @@
         "assets/preload-helper.js": [
           1110
         ],
+        "assets/productivity.js": [
+          2666
+        ],
+        "assets/project-tints.js": [
+          4743
+        ],
         "assets/proxy.js": [
           112122
         ],
         "assets/purify.es.js": [
           64514
+        ],
+        "assets/release-changes-route.js": [
+          4755
         ],
         "assets/reminder-service.js": [
           3669
@@ -270,8 +324,11 @@
         "assets/ring-buffer.js": [
           195
         ],
+        "assets/rss-notifications.js": [
+          24565
+        ],
         "assets/rss-service.js": [
-          49963
+          58453
         ],
         "assets/rss.js": [
           198
@@ -318,6 +375,12 @@
         ],
         "assets/square.js": [
           151
+        ],
+        "assets/stats-service.js": [
+          4463
+        ],
+        "assets/storage.js": [
+          284734
         ],
         "assets/switch.js": [
           3844
@@ -497,7 +560,7 @@
           343
         ],
         "src/background/service-worker.js": [
-          112680
+          121907
         ],
         "src/blocked/index.html": [
           1757
@@ -613,6 +676,9 @@
         "assets/ConfirmModal.js": [
           1709
         ],
+        "assets/FeedIcon.js": [
+          3162
+        ],
         "assets/IntegrationReauthBanner.css": [
           2671
         ],
@@ -625,8 +691,14 @@
         "assets/PomodoroStatus.js": [
           2668
         ],
+        "assets/ProUpgradeModal.js": [
+          95866
+        ],
         "assets/ReminderQuickPicker.js": [
           4747
+        ],
+        "assets/SearchBar.js": [
+          1118
         ],
         "assets/TeamsPanel.js": [
           38263
@@ -635,7 +707,7 @@
           4045
         ],
         "assets/Toast.js": [
-          89599
+          94154
         ],
         "assets/UpgradeToProButton.js": [
           13547
@@ -659,7 +731,7 @@
           269
         ],
         "assets/ai-service.js": [
-          113340
+          126059
         ],
         "assets/app-sidebar.js": [
           52929
@@ -691,11 +763,20 @@
         "assets/bluetab-avatar.png": [
           9352
         ],
+        "assets/brain-dump-focus.js": [
+          896
+        ],
+        "assets/brain-dump-site-match.js": [
+          708
+        ],
         "assets/calendar.js": [
           261
         ],
         "assets/circle-check.js": [
           177
+        ],
+        "assets/circle-plus.js": [
+          388
         ],
         "assets/circle-x.js": [
           206
@@ -706,11 +787,23 @@
         "assets/copy.js": [
           235
         ],
+        "assets/download.js": [
+          236
+        ],
+        "assets/ellipsis-vertical.js": [
+          355
+        ],
         "assets/extension-platform.js": [
           1795
         ],
+        "assets/external-link.js": [
+          255
+        ],
+        "assets/feeds.css": [
+          1954
+        ],
         "assets/feeds.js": [
-          47369
+          63476
         ],
         "assets/file-text.js": [
           389
@@ -765,8 +858,14 @@
           3729,
           3516
         ],
+        "assets/keyboard.js": [
+          588
+        ],
         "assets/kill-switch-service.js": [
           1100
+        ],
+        "assets/local-date.js": [
+          542
         ],
         "assets/logo-dark.svg": [
           18097
@@ -782,6 +881,9 @@
         ],
         "assets/message-circle.js": [
           245
+        ],
+        "assets/minus.js": [
+          121
         ],
         "assets/modal-template.js": [
           2709
@@ -814,16 +916,22 @@
           1095
         ],
         "assets/options-layout.js": [
-          178
+          48997
         ],
         "assets/options.js": [
-          180711
+          193760
+        ],
+        "assets/organize-open-tabs.js": [
+          3194
         ],
         "assets/pause.js": [
           215
         ],
         "assets/pin-indicators.css": [
           2627
+        ],
+        "assets/pin-indicators.js": [
+          121
         ],
         "assets/pin.js": [
           350
@@ -837,11 +945,20 @@
         "assets/preload-helper.js": [
           1110
         ],
+        "assets/productivity.js": [
+          2666
+        ],
+        "assets/project-tints.js": [
+          4743
+        ],
         "assets/proxy.js": [
           112122
         ],
         "assets/purify.es.js": [
           64514
+        ],
+        "assets/release-changes-route.js": [
+          4755
         ],
         "assets/reminder-service.js": [
           3734
@@ -849,8 +966,11 @@
         "assets/ring-buffer.js": [
           195
         ],
+        "assets/rss-notifications.js": [
+          24565
+        ],
         "assets/rss-service.js": [
-          49963
+          58453
         ],
         "assets/rss.js": [
           198
@@ -897,6 +1017,12 @@
         ],
         "assets/square.js": [
           151
+        ],
+        "assets/stats-service.js": [
+          4463
+        ],
+        "assets/storage.js": [
+          284734
         ],
         "assets/switch.js": [
           3844
@@ -1073,7 +1199,7 @@
           36096
         ],
         "src/background/service-worker.js": [
-          113008
+          122102
         ],
         "src/blocked/index.html": [
           1757

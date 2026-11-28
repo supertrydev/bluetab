@@ -1,22 +1,23 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, Archive, ChevronLeft, ChevronRight } from 'lucide-react';
-import { ArchivedGroup, ArchiveFilters } from '../../../types/archive';
-import { ArchiveItem } from './ArchiveItem';
-import { ArchiveService } from '../../../services/archive-service';
 import { useTranslation } from 'react-i18next';
+import type { ArchivedGroup, ArchiveFilters } from '@/types/archive';
+import { ArchiveService } from '@/services/archive-service';
+import { Button } from '@/components/ui/button';
+import { ArchiveItem } from './ArchiveItem';
 
 interface ArchiveListProps {
-    onArchiveSelect?: (archive: ArchivedGroup) => void;
     onArchiveRestore?: (archive: ArchivedGroup) => void;
     onArchiveView?: (archive: ArchivedGroup) => void;
     onArchiveDelete?: (archive: ArchivedGroup) => void;
-    filters?: ArchiveFilters;
-    onFiltersChange?: (filters: ArchiveFilters) => void;
+    filters: ArchiveFilters;
+    onFiltersChange: (filters: ArchiveFilters) => void;
     refreshKey?: number;
 }
 
+const itemsPerPage = 10;
+
 export function ArchiveList({
-    onArchiveSelect,
     onArchiveRestore,
     onArchiveView,
     onArchiveDelete,
@@ -25,133 +26,115 @@ export function ArchiveList({
     refreshKey
 }: ArchiveListProps) {
     const { t } = useTranslation();
-    const [archives, setArchives] = useState<ArchivedGroup[]>([]);
+    const [archives, setArchives] = useState<ArchivedGroup[] | null>(null);
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(10);
-
-    const loadArchives = useCallback(async () => {
-        setLoading(true);
-        try {
-            const result = await ArchiveService.getArchiveList(filters);
-            setArchives(result);
-        } catch (error) {
-            console.error('Failed to load archives:', error);
-            setArchives([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [filters]);
 
     useEffect(() => {
+        let active = true;
+        setLoading(true);
         setCurrentPage(1);
-        loadArchives();
-    }, [filters, refreshKey, loadArchives]);
+        void ArchiveService.getArchiveList(filters).then(result => {
+            if (active) setArchives(result);
+        }).catch(error => {
+            console.error('Failed to load archives:', error);
+            if (active) setArchives([]);
+        }).finally(() => {
+            if (active) setLoading(false);
+        });
+        return () => { active = false; };
+    }, [filters, refreshKey]);
 
-
-    // Pagination
-    const totalPages = Math.ceil(archives.length / itemsPerPage);
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    const currentArchives = archives.slice(startIndex, endIndex);
-
-    if (loading) {
+    if (archives === null || (loading && archives.length === 0)) {
         return (
-            <div className="flex items-center justify-center py-8">
-                <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{t('archive.list.loading')}</span>
-                </div>
+            <div role="status" className="flex items-center justify-center gap-2 px-6 py-12 text-sm text-text-muted">
+                <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+                {t('archive.list.loading')}
             </div>
         );
     }
 
     if (archives.length === 0) {
+        const isFiltered = Boolean(filters.dateRange || (filters.protectionStatus && filters.protectionStatus !== 'all'));
+
         return (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center -mt-12">
-                {/* Icon Circle */}
-                <div className="w-24 h-24 rounded-full bg-gray-300 dark:bg-gray-700/30 flex items-center justify-center mb-6">
-                    <Archive className="w-8 h-8 text-gray-500 dark:text-gray-500" />
-                </div>
-
-                {/* Title */}
-                <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                    {t('archive.list.emptyTitle')}
-                </h3>
-
-                {/* Description */}
-                <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md leading-relaxed">
-                    {filters?.searchQuery ? (
-                        <>{t('archive.list.emptySearch')}</>
-                    ) : (
-                        <>{t('archive.list.emptyDefault')}</>
-                    )}
-                </p>
-
-                {/* Clear Search Button */}
-                {filters?.searchQuery && (
-                    <button
-                        onClick={() => onFiltersChange?.({
-                            ...filters,
-                            searchQuery: undefined
-                        })}
-                        className="mt-6 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg transition-colors"
+            <div className="flex w-full flex-col items-center px-6 py-12 text-center">
+                <Archive aria-hidden="true" className="mb-3 h-6 w-6 text-text-muted" />
+                <h3 className="max-w-full break-words text-base font-semibold text-text-strong">{t('archive.list.emptyTitle')}</h3>
+                {(filters.searchQuery || !isFiltered) && (
+                    <p className="mt-1 max-w-sm text-sm text-text-muted">
+                        {t(filters.searchQuery ? 'archive.list.emptySearch' : 'archive.list.emptyDefault')}
+                    </p>
+                )}
+                {filters.searchQuery && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onFiltersChange({ ...filters, searchQuery: undefined })}
+                        className="mt-5"
                     >
                         {t('archive.list.clearSearch')}
-                    </button>
+                    </Button>
                 )}
             </div>
         );
     }
 
-    return (
-        <div className="archive-list">
-            {/* Archive Items */}
-            <div className="space-y-2 mb-4 mt-2">
-                {currentArchives.map(archive => (
-                    <ArchiveItem
-                        key={archive.id}
-                        archive={archive}
-                        onSelect={onArchiveSelect}
-                        onRestore={onArchiveRestore}
-                        onView={onArchiveView}
-                        onDelete={onArchiveDelete}
-                        showActions={true}
-                    />
-                ))}
-            </div>
+    const totalPages = Math.ceil(archives.length / itemsPerPage);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
 
-            {/* Pagination */}
+    return (
+        <div aria-busy={loading}>
+            <ul className="space-y-3">
+                {archives.slice(startIndex, endIndex).map(archive => (
+                    <li key={archive.id}>
+                        <ArchiveItem
+                            archive={archive}
+                            onRestore={onArchiveRestore}
+                            onView={onArchiveView}
+                            onDelete={onArchiveDelete}
+                        />
+                    </li>
+                ))}
+            </ul>
+
             {totalPages > 1 && (
-                <div className="flex items-center justify-between">
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-text-muted" role="status">
                         {t('archive.list.showing', {
                             start: startIndex + 1,
                             end: Math.min(endIndex, archives.length),
                             total: archives.length,
                         })}
-                    </div>
-
-                    <div className="flex gap-1">
-                        <button
-                            onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    </span>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 border-field hover:border-ring"
+                            aria-label={t('onboarding.back')}
+                            onClick={() => setCurrentPage(page => page - 1)}
                             disabled={currentPage === 1}
-                            className="px-2 py-1 text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
-                            <ChevronLeft className="w-3 h-3 rtl:rotate-180" />
-                        </button>
-
-                        <span dir="ltr" className="px-2 py-1 text-xs text-gray-700 dark:text-gray-300">
+                            <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+                        </Button>
+                        <span dir="ltr" className="text-xs tabular-nums text-text-strong">
                             {currentPage} / {totalPages}
                         </span>
-
-                        <button
-                            onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 border-field hover:border-ring"
+                            aria-label={t('onboarding.next')}
+                            onClick={() => setCurrentPage(page => page + 1)}
                             disabled={currentPage === totalPages}
-                            className="px-2 py-1 text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
-                            <ChevronRight className="w-3 h-3 rtl:rotate-180" />
-                        </button>
+                            <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
+                        </Button>
                     </div>
                 </div>
             )}

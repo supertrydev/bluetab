@@ -1,35 +1,10 @@
-/**
- * @module services/wrapped-service
- *
- * WHY:  Bluetab Wrapped delivers a Spotify-style year-end stats story to users.
- *       The data layer must be solid before any UI can be built. TDD ensures
- *       correctness of date logic (year-boundary edge cases), personality
- *       assignment (highest-margin algorithm), and storage bounds (5-year cap).
- *
- * WHAT: Static WrappedService class providing:
- *       - Seasonal window detection (Nov 25 – Jan 7)
- *       - Wrapped year resolution (Jan = previous year, Nov/Dec = current year)
- *       - Snapshot generation by aggregating Phase 3 stats_state data
- *       - Personality title assignment via highest-margin algorithm (19 titles)
- *       - Bounded snapshot storage via RingBuffer(5) with same-year upsert
- *
- * HOW:  - isSeasonalWindowOpen checks month/day against Nov 25 – Jan 7 range
- *       - getWrappedYear returns current year in Nov/Dec, previous year in Jan
- *       - generateSnapshot reads 'stats_state' key (Phase 3 StatsService format)
- *         and computes derived metrics in one isolated function for easy adaptation
- *       - assignPersonalityTitle iterates TITLE_DEFINITIONS, picks highest margin
- *       - saveSnapshot filters same year, pushes via RingBuffer(5), writes back
- *
- * NOT:  Does not render UI — consumed by story components and statistics page.
- *       Does not manage alarms — WRAPPED_SEASONAL_CHECK registration is in
- *       service-worker.ts when seasonal checks are wired up.
- *       Does not import from StatsService directly — reads raw storage keys to
- *       avoid circular dependencies and remain adapter-ready for Phase 3 changes.
- */
+/** Seasonal summaries and the five most recent saved Wrapped snapshots. */
 
 import { Storage } from '@/utils/storage';
-import { RingBuffer } from '@/utils/ring-buffer';
 import { parseLocalDateKey } from '@/utils/local-date';
+import { focusMs, sumSites } from '@/utils/stats-time';
+import { siteNameFromTabs, LOCAL_SITE } from './stats-sites';
+import { cacheWrappedSnapshot, StatsService, WRAPPED_SNAPSHOTS_KEY } from './stats-service';
 import { getLocaleWeekInfo } from '@/i18n/format';
 import type {
   WrappedSnapshot,
@@ -37,16 +12,11 @@ import type {
   TitleDefinition,
   DerivedMetrics,
 } from '@/types/wrapped';
-import type { StatsState, DailyStats } from '@/types/stats';
+import type { DailyStats } from '@/types/stats';
 
 const LOG_PREFIX = '[BlueTab][WrappedService]';
-const SNAPSHOTS_KEY = 'wrapped_snapshots';
-const STATS_KEY = 'stats_state';
-const SNAPSHOT_MAX = 5;
 const MIN_TRACKED_DAYS = 7;
 const TOP_DOMAINS_LIMIT = 5;
-
-const snapshotBuffer = new RingBuffer<WrappedSnapshot>(SNAPSHOT_MAX);
 
 // ---------------------------------------------------------------------------
 // Personality title catalogue (19 titles, organised by category)
@@ -316,7 +286,7 @@ function computeStreakDays(sortedDates: string[]): number {
  * All metrics that require data the Phase 3 pipeline doesn't yet track
  * are approximated conservatively (defaulting to 0 / safe values).
  */
-function deriveMetrics(days: DailyStats[]): DerivedMetrics {
+function deriveMetrics(days: DailyStats[], longestSiteMs: number): DerivedMetrics {
   if (days.length === 0) {
     return {
       avgOpenTabs: 0,
@@ -364,21 +334,9 @@ function deriveMetrics(days: DailyStats[]): DerivedMetrics {
   }
   const weekendVolumePercent = totalCreated > 0 ? (weekendTabs / totalCreated) * 100 : 0;
 
-  // Top domain stats
-  const domainTotals: Record<string, number> = {};
-  for (const d of days) {
-    for (const [domain, count] of Object.entries(d.domainCounts)) {
-      domainTotals[domain] = (domainTotals[domain] ?? 0) + count;
-    }
-  }
-  const totalDomainActivations = Object.values(domainTotals).reduce((s, c) => s + c, 0);
-  const topDomainCount = Object.values(domainTotals).sort((a, b) => b - a)[0] ?? 0;
-  const singleDomainPercent =
-    totalDomainActivations > 0 ? (topDomainCount / totalDomainActivations) * 100 : 0;
-
-  // singleDomainFocusHours: approximate from top domain activation count
-  // 1 activation ~= 3 minutes of focus time (rough heuristic)
-  const singleDomainFocusHours = (topDomainCount * 3) / 60;
+  const totalActiveMs = days.reduce((sum, day) => sum + (day.activeMs ?? 0), 0);
+  const singleDomainPercent = totalActiveMs ? (longestSiteMs / totalActiveMs) * 100 : 0;
+  const singleDomainFocusHours = longestSiteMs / 3_600_000;
 
   // zeroDayEndings: days where tabsRemoved >= tabsCreated (ended with ≈0 tabs)
   const zeroDayEndings = days.filter((d) => d.tabsRemoved >= d.tabsCreated && d.tabsCreated > 0).length;
@@ -389,7 +347,7 @@ function deriveMetrics(days: DailyStats[]): DerivedMetrics {
   const earlyRiserDays = 0;
   const maxTabsInGroup = 0;
   const bulkCloseActions = 0;
-  const dailyPomodoroMax = 0;
+  const dailyPomodoroMax = Math.max(...days.map(day => day.sessionTimes?.pomodoro?.length ?? 0), 0);
   const socialPlatformsDaily = 0;
   const groupsShared = 0;
   const duplicateUrlMax = 0;
@@ -500,18 +458,13 @@ export class WrappedService {
   /**
    * Generate a WrappedSnapshot for the given year by reading raw stats from storage.
    *
-   * Reads 'stats_state' key (Phase 3 StatsService format). Returns null if:
-   * - Key is missing or empty
-   * - Fewer than 7 days of tracked activity exist for the given year
-   *
-   * The data reading is intentionally isolated to the first few lines of this method
-   * so it can be easily adapted when Phase 3 adds richer aggregates.
+   * Returns null when fewer than seven tracked days are available.
    *
    * @param year - Calendar year to generate the snapshot for
    */
   static async generateSnapshot(year: number): Promise<WrappedSnapshot | null> {
     try {
-      const state = await Storage.get<StatsState>(STATS_KEY);
+      const state = await StatsService.getState();
       if (!state || !state.daily || state.daily.length === 0) {
         console.log(`${LOG_PREFIX} generateSnapshot: no stats data found for year ${year}`);
         return null;
@@ -538,41 +491,15 @@ export class WrappedService {
       const totalTabsSaved = sorted.reduce((s, d) => s + d.tabsCreated, 0);
       const totalGroupsCreated = sorted.reduce((s, d) => s + d.groupsSaved, 0);
 
-      // Top 5 domains by activation count
-      const domainMap: Record<string, number> = {};
-      for (const d of sorted) {
-        for (const [domain, count] of Object.entries(d.domainCounts)) {
-          domainMap[domain] = (domainMap[domain] ?? 0) + count;
-        }
-      }
-      const topDomains = Object.entries(domainMap)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, TOP_DOMAINS_LIMIT)
-        .map(([domain, visits]): { domain: string; title?: string; visits: number } => ({ domain, visits }));
-
-      // Enrich top domains with titles from stored tab groups
-      try {
-        const storedGroups = (await Storage.get<Array<{ tabs: Array<{ url: string; title: string }> }>>('groups')) || [];
-        const allTabs = storedGroups.flatMap(g => g.tabs);
-        for (const td of topDomains) {
-          const cleanDomain = td.domain.replace(/^www\./, '');
-          const match = allTabs.find(tab => {
-            try {
-              const hostname = new URL(tab.url).hostname.replace(/^www\./, '');
-              return hostname === cleanDomain;
-            } catch { return false; }
-          });
-          if (match?.title) {
-            // Extract site name: "Page - SiteName" → "SiteName"
-            const parts = match.title.split(/\s[-|–]\s/);
-            td.title = parts.length > 1 ? parts[parts.length - 1].trim() : match.title.trim();
-            // Truncate long titles
-            if (td.title.length > 30) td.title = td.title.slice(0, 27) + '...';
-          }
-        }
-      } catch {
-        console.warn(`${LOG_PREFIX} generateSnapshot: title lookup failed (non-critical)`);
-      }
+      const topSites = sumSites(sorted).slice(0, TOP_DOMAINS_LIMIT);
+      const groups = topSites.length
+        ? await Storage.get<Array<{ tabs: Array<{ url: string; title: string }> }>>('groups') : undefined;
+      const tabs = Array.isArray(groups) ? groups.flatMap(group => group.tabs) : [];
+      const topDomains = topSites.map(({ site, activeMs }) => ({
+        domain: site,
+        title: site === LOCAL_SITE ? undefined : siteNameFromTabs(site, tabs),
+        activeMs,
+      }));
 
       // Most productive day (highest tabsCreated)
       const mostProductiveDayEntry = sorted.reduce(
@@ -584,12 +511,13 @@ export class WrappedService {
       const streakDays = computeStreakDays(sorted.map((d) => d.date));
 
       // Derived metrics for personality title assignment
-      const derivedMetrics = deriveMetrics(sorted);
+      const derivedMetrics = deriveMetrics(sorted, topDomains[0]?.activeMs ?? 0);
 
       // Assemble snapshot (without personalityTitle for now to pass to assignPersonalityTitle)
       const partialSnapshot: Omit<WrappedSnapshot, 'personalityTitle'> = {
         year,
         generatedAt: Date.now(),
+        statisticsClearedAt: state.clearedAt,
         dataWindow: {
           from: `${year}-01-01`,
           to: cutoffTo,
@@ -597,8 +525,8 @@ export class WrappedService {
         totalTabsSaved,
         totalGroupsCreated,
         topDomains,
-        pomodoroSessionsCompleted: 0, // Phase 3 pomodoro stats not yet in stats_state
-        focusHoursTotal: 0,           // Phase 6 focus hours not yet aggregated in stats_state
+        pomodoroSessionsCompleted: sorted.reduce((sum, day) => sum + (day.sessionTimes?.pomodoro?.length ?? 0), 0),
+        focusHoursTotal: sorted.reduce((sum, day) => sum + focusMs(day), 0) / 3_600_000,
         remindersSet: 0,              // Phase 2 reminder count not yet in stats_state
         streakDays,
         mostProductiveDay: mostProductiveDayEntry.date,
@@ -619,22 +547,12 @@ export class WrappedService {
   }
 
   /**
-   * Persist a snapshot to storage using RingBuffer(5) eviction.
-   *
-   * Same-year snapshots are replaced (upsert) before pushing, so the buffer
-   * never contains duplicate years. When the buffer is at capacity and a new
-   * year is added, the oldest year is evicted.
+   * Save a snapshot, replacing the same year and retaining up to five years.
    *
    * @param snapshot - WrappedSnapshot to save
    */
   static async saveSnapshot(snapshot: WrappedSnapshot): Promise<void> {
-    const existing = (await Storage.get<WrappedSnapshot[]>(SNAPSHOTS_KEY)) ?? [];
-    // Upsert: filter out any existing entry for the same year
-    const filtered = existing.filter((s) => s.year !== snapshot.year);
-    // Push through RingBuffer(5) — evicts oldest if at capacity
-    const next = snapshotBuffer.push(filtered, snapshot);
-    await Storage.set(SNAPSHOTS_KEY, next);
-    console.log(`${LOG_PREFIX} saveSnapshot: stored ${next.length} snapshots (year ${snapshot.year})`);
+    await cacheWrappedSnapshot(snapshot);
   }
 
   /**
@@ -643,7 +561,7 @@ export class WrappedService {
    * @param year - Calendar year to retrieve
    */
   static async getSnapshot(year: number): Promise<WrappedSnapshot | null> {
-    const snapshots = (await Storage.get<WrappedSnapshot[]>(SNAPSHOTS_KEY)) ?? [];
+    const snapshots = (await Storage.get<WrappedSnapshot[]>(WRAPPED_SNAPSHOTS_KEY)) ?? [];
     return snapshots.find((s) => s.year === year) ?? null;
   }
 
@@ -651,7 +569,7 @@ export class WrappedService {
    * Retrieve all stored Wrapped snapshots, sorted by year descending (newest first).
    */
   static async getAllSnapshots(): Promise<WrappedSnapshot[]> {
-    const snapshots = (await Storage.get<WrappedSnapshot[]>(SNAPSHOTS_KEY)) ?? [];
+    const snapshots = (await Storage.get<WrappedSnapshot[]>(WRAPPED_SNAPSHOTS_KEY)) ?? [];
     return [...snapshots].sort((a, b) => b.year - a.year);
   }
 }

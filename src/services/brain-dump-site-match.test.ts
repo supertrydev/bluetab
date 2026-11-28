@@ -1,4 +1,4 @@
-import { BRAIN_DUMP_PREVIEW_MAX_CHARS, getBrainDumpSiteMatch, hasMatchingBrainDumpSite, normalizeBrainDumpLink } from './brain-dump-site-match';
+import { BRAIN_DUMP_PREVIEW_MAX_CHARS, getBrainDumpSiteMatch, hasMatchingBrainDumpSite, normalizeBrainDumpLink, orderBrainDumpEntries } from './brain-dump-site-match';
 import type { BrainDumpEntry } from '@/types/adhd';
 
 function entry(url?: string): BrainDumpEntry {
@@ -79,7 +79,7 @@ describe('getBrainDumpSiteMatch', () => {
       linked('new', '  call   Ayse\nabout the  draft ', 5),
       linked('other', 'elsewhere', 9, 'https://example.com/other'),
     ]);
-    expect(result).toEqual({ count: 2, preview: 'call Ayse about the draft' });
+    expect(result).toEqual({ count: 2, preview: 'call Ayse about the draft', entryId: 'new' });
   });
 
   it('prefers updatedAt over createdAt when choosing the newest note', () => {
@@ -96,4 +96,20 @@ describe('getBrainDumpSiteMatch', () => {
   it('returns an empty match when nothing is linked to the page', () => {
     expect(getBrainDumpSiteMatch(page, [entry('https://example.com/other')])).toEqual({ count: 0, preview: '' });
   });
+});
+
+it('sorts all related notes first and drops their marks when the active page changes', () => {
+  const one = { ...entry('https://example.com/current'), id: 'one', createdAt: 1, updatedAt: 4 };
+  const two = { ...entry('https://example.com/current#part'), id: 'two', createdAt: 3 };
+  const other = { ...entry('https://other.example/'), id: 'other', createdAt: 5 };
+  const entries = [one, two, other];
+
+  const current = orderBrainDumpEntries(entries, 'https://example.com/current');
+  expect(current.notes.map((entry) => entry.id)).toEqual(['one', 'two', 'other']);
+  expect([...current.relatedIds]).toEqual(['one', 'two']);
+  expect(getBrainDumpSiteMatch('https://example.com/current', entries).entryId).toBe('one');
+
+  const next = orderBrainDumpEntries(entries, 'https://example.net/');
+  expect(next.notes.map((entry) => entry.id)).toEqual(['other', 'two', 'one']);
+  expect(next.relatedIds.size).toBe(0);
 });

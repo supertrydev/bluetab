@@ -72,7 +72,6 @@ describe('Spanish copy quality', () => {
     'notifications.appTitle',
     'notifications.pomodoroTitle',
     'onboarding.extended.sync.badge',
-    'options.addFeedDialog.urlPlaceholder',
     'options.groupList.sort.alphabetical',
     'options.helpPage.tabs.faq',
     'options.projectModal.colorLabel',
@@ -101,8 +100,8 @@ describe('Spanish copy quality', () => {
     'settingsTabs.general',
     'settingsTabs.mcp',
     'settingsTabs.pomodoro',
+    'sidepanel.actionBar.flow', // Flow is the feature name.
     'sidepanel.aiPanel.chat',
-    'sidepanel.aiUpgradePrompt.assistantName',
     'sidepanel.brainDump',
     'sidepanel.tabsPanel.loadError',
     'sidepanel.teams',

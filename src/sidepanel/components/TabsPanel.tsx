@@ -1,3 +1,4 @@
+import { StatsService } from '@/services/stats-service';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { createBrowserTabGroup, minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
@@ -144,6 +145,7 @@ async function saveSuspendedTabsAs(
     try {
         const existing = (await Storage.get<TabGroup[]>('groups')) || [];
         await Storage.set('groups', [...existing, newGroup]);
+        await StatsService.recordGroupSaved();
     } catch (error) {
         return { kind: 'error', error };
     }
@@ -469,7 +471,7 @@ export function TabsPanel() {
         await updateGroup(groupId, { color });
     };
 
-    const handleOrganize = async () => {
+    const handleApplyFlow = async () => {
         try {
             const enabledRules = await FlowStorageService.getEnabledRules();
             if (enabledRules.length === 0) return;
@@ -524,7 +526,7 @@ export function TabsPanel() {
             }
             if (skippedSingleTabGroup) toast.info(t('sidepanel.tabsPanel.operaGroupMinimum'));
         } catch (err) {
-            console.error('[BlueTab] Organize failed:', err);
+            console.error('[BlueTab] Applying Flow rules failed:', err);
         }
     };
 
@@ -715,7 +717,7 @@ export function TabsPanel() {
                 onToggleSelectionMode={handleToggleSelectionMode}
                 onClearSelection={() => setSelectedTabIds(new Set())}
                 onNewGroup={handleNewGroup}
-                onOrganize={handleOrganize}
+                onApplyFlow={handleApplyFlow}
                 onSaveToBlueTab={(tabs) => handleSaveToBlueTab(tabs, translate('contextMenu.generatedGroups.selected', { date: formatDate(Date.now()) }))}
                 onMoveToGroup={async (tabIds, groupId) => {
                     await chrome.tabs.group({ tabIds, groupId });
@@ -731,13 +733,13 @@ export function TabsPanel() {
                     <div className="flex gap-1">
                         <button
                             onClick={() => setMatchIndex(i => (i - 1 + matchingTabIds.length) % matchingTabIds.length)}
-                            className="p-0.5 rounded hover:bg-bg-2 transition-colors"
+                            className="p-0.5 rounded-full hover:bg-accent transition-colors"
                         >
                             <ChevronUp className="w-3.5 h-3.5" />
                         </button>
                         <button
                             onClick={() => setMatchIndex(i => (i + 1) % matchingTabIds.length)}
-                            className="p-0.5 rounded hover:bg-bg-2 transition-colors"
+                            className="p-0.5 rounded-full hover:bg-accent transition-colors"
                         >
                             <ChevronDown className="w-3.5 h-3.5" />
                         </button>

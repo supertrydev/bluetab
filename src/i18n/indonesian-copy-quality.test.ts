@@ -76,8 +76,9 @@ describe('Indonesian copy quality', () => {
     'newTab.tabLabel',
     'notifications.appTitle',
     'notifications.pomodoroTitle',
+    'options.feeds.addShort',
+    'options.feeds.folderShort',
     'onboarding.extended.sync.badge',
-    'options.addFeedDialog.urlPlaceholder',
     'options.addGroupToProject.tabs_one',
     'options.dragDrop.tabCount_one',
     'options.groupList.sort.alphabetical',
@@ -111,8 +112,9 @@ describe('Indonesian copy quality', () => {
     'settingsTabs.brainDump',
     'settingsTabs.mcp',
     'settingsTabs.pomodoro',
+    'sidepanel.actionBar.flow', // Flow is the feature name.
+    'sidepanel.actionBar.organizedTabs_one', // Both languages use the term tab.
     'sidepanel.aiPanel.chat',
-    'sidepanel.aiUpgradePrompt.assistantName',
     'sidepanel.brainDump',
     'sidepanel.teams',
     'sidepanel.teamsChat.label',

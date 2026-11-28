@@ -5,14 +5,16 @@
  *       often surprising and always relatable.
  *
  * WHAT: Slide 3 — ranked list of top 5 domains with animated width bars that
- *       reveal sequentially. Each entry shows rank, domain, visit count, and bar.
+ *       reveal sequentially. Each entry shows rank, domain, active time, and bar.
  *
- * HOW:  Stagger delay 0.15s per item. Bar width proportional to max visits.
+ * HOW:  Stagger delay 0.15s per item. Bar width proportional to the largest duration.
  *       Ocean teal to arctic blue gradient for a cool, data-viz feel.
  *
  * NOT:  Does not fetch live data — uses topDomains from the snapshot.
  */
 
+import { LOCAL_SITE } from '@/services/stats-sites';
+import { formatStatsDuration } from '@/utils/stats-time';
 import { motion } from 'framer-motion';
 import type { WrappedSnapshot } from '../../../types/wrapped';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +34,9 @@ export function TopDomainsSlide({ snapshot }: TopDomainsSlideProps) {
     t('components.wrapped.rank5'),
   ];
   const domains = snapshot.topDomains.slice(0, 5);
-  const maxVisits = domains.length > 0 ? Math.max(...domains.map(d => d.visits)) : 1;
+  const valueFor = (site: typeof domains[number]) => site.activeMs ?? site.visits ?? 0;
+  const maxValue = Math.max(...domains.map(valueFor), 1);
+  const legacy = domains.some(site => site.activeMs === undefined);
 
   return (
     <div
@@ -56,12 +60,12 @@ export function TopDomainsSlide({ snapshot }: TopDomainsSlideProps) {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.2, duration: 0.5 }}
       >
-        {t('components.wrapped.topSitesSubtitle')}
+        {t(legacy ? 'components.wrapped.historicalSiteCounts' : 'components.wrapped.topSitesSubtitle')}
       </motion.p>
 
       <div className="w-full max-w-sm flex flex-col gap-4">
         {domains.map((item, index) => {
-          const widthPercent = maxVisits > 0 ? (item.visits / maxVisits) * 100 : 0;
+          const widthPercent = valueFor(item) / maxValue * 100;
 
           return (
             <motion.div
@@ -81,11 +85,11 @@ export function TopDomainsSlide({ snapshot }: TopDomainsSlideProps) {
                     {rankLabels[index]}
                   </span>
                   <span className="text-base font-semibold text-white tracking-tight">
-                    <bdi dir={item.title ? 'auto' : 'ltr'}>{item.title || item.domain.replace(/^www\./, '')}</bdi>
+                    <bdi dir={item.title ? 'auto' : 'ltr'}>{item.domain === LOCAL_SITE ? t('options.stats.local') : item.title || item.domain.replace(/^www\./, '')}</bdi>
                   </span>
                 </div>
                 <span dir="ltr" className="text-sm font-medium text-white/60 tabular-nums">
-                  {item.visits.toLocaleString(getLocaleTag())}
+                  {item.activeMs === undefined ? valueFor(item).toLocaleString(getLocaleTag()) : formatStatsDuration(item.activeMs, getLocaleTag())}
                 </span>
               </div>
 

@@ -549,7 +549,7 @@ set_reminder: create (for a saved group, a Brain Dump note, urls, the current ta
 block_site: adds domains to the Focus Mode blocklist without removing existing ones ("block youtube.com") and turns Focus Mode on. Pass bare domains. Only mention something extra if the result note says site access is missing.
 
 get_context:
-- stats: returns aggregate tab statistics for the requested period (default 7 days)
+- stats: returns tabs opened, groups saved, focus and active time in milliseconds, and top sites ranked by active time for the requested period (default 7 days)
 - pomodoro: returns current timer state (active, paused, session type, time remaining)
 - focus: returns focus mode state and settings (active, blocked domains)
 - rss: returns feed list with unread counts

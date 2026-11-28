@@ -64,6 +64,7 @@ const RELATED_DUMP_BUBBLE_RESUME_MS = 2000;
 const SUMMARY_PROBLEM_MS = 6000;
 const SUMMARY_PROBLEM_CLASS = 'bluetab-fab-problem';
 let summaryProblemTimer: number | null = null;
+let showSidePanelInManager = false;
 // Pages (without hash) that already showed the bubble in this page session.
 const relatedDumpBubbleShownFor = new Set<string>();
 let currentRelatedDumpBubble: HTMLElement | null = null;
@@ -140,11 +141,11 @@ async function initFloatingButton() {
     });
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName !== 'local' || (!changes.brain_dump_inbox && !changes.brain_dump_prefs)) {
-            return;
+        if (areaName !== 'local') return;
+        if (changes.settings) {
+            showSidePanelInManager = changes.settings.newValue?.showSidePanelInManager === true;
         }
-
-        void refreshMatchingDumpState();
+        if (changes.brain_dump_inbox || changes.brain_dump_prefs) void refreshMatchingDumpState();
     });
 
     setupLocationObservers();
@@ -155,6 +156,7 @@ async function getSettings(): Promise<FloatingButtonSettings> {
         chrome.runtime.sendMessage({ type: 'GET_FLOATING_BUTTON_SETTINGS', pageUrl: location.href }, (response) => {
             if (response) {
                 rememberDumpMatch(response);
+                showSidePanelInManager = response.showSidePanelInManager === true;
                 resolve({
                     enabled: response.floatingButtonEnabled ?? true,
                     position: response.floatingButtonPosition ?? 'bottom-right',
@@ -283,7 +285,8 @@ function maybeShowRelatedDumpBubble() {
         event.stopPropagation();
         hideRelatedDumpBubble();
         try {
-            chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL_BRAIN_DUMP' }, () => {
+            // Include the current setting so the browser-panel call can run in the click gesture.
+            chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL_BRAIN_DUMP', showSidePanelInManager }, () => {
                 void chrome.runtime.lastError;
             });
         } catch {

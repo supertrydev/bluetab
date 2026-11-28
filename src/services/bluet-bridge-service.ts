@@ -126,6 +126,15 @@ function timeoutSignal(): AbortSignal {
   return AbortSignal.timeout(config.bluet.requestTimeoutMs)
 }
 
+/** Outcome of the sign-in window; `cancelled` means the user closed it. */
+export type BluetSignInResult = { success: boolean; cancelled?: boolean; error?: string; code?: BluetErrorCode }
+
+/** 32 URL-safe characters binding the sign-in answer to this request. */
+function randomState(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24))
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
 /** Network and timeout errors from fetch. */
 function networkFailure(error: unknown): BluetShareResult {
   const timedOut = error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')
@@ -226,19 +235,55 @@ export class BluetBridgeService {
   }
 
   /**
-   * Open Bluet auth page so the user can get a bridge token.
-   * For Bluetab Pro users the Supertry assertion travels in the URL fragment,
-   * which browsers never send to the server or in Referer headers.
+   * Sign in to Bluet in the browser's sign-in window and connect with the
+   * bridge token it hands back. Bluet only redirects to the extension's own
+   * redirect URL (an exact allowlist on the server), with the token and the
+   * state in the fragment. For Bluetab Pro users the Supertry assertion also
+   * travels in the fragment, which browsers never send to the server or in
+   * Referer headers.
    */
-  static async openAuthPage(): Promise<void> {
+  static async signIn(): Promise<BluetSignInResult> {
     const assertion = await this.fetchEntitlementAssertion({ force: true })
-    const base = `${config.bluet.baseUrl}${config.bluet.bridgeAuthPath}`
+    const state = randomState()
+    const query = new URLSearchParams({ redirect_uri: chrome.identity.getRedirectURL(), state })
+    const base = `${config.bluet.baseUrl}${config.bluet.bridgeAuthPath}?${query.toString()}`
     const url = assertion ? `${base}#bluetab=${encodeURIComponent(assertion)}` : base
-    await chrome.tabs.create({ url })
+
+    let redirected: string | undefined
+    try {
+      redirected = await chrome.identity.launchWebAuthFlow({ url, interactive: true })
+    } catch (error) {
+      // Closing the window rejects the call ("The user did not approve access." in
+      // Chrome, "User cancelled or denied access." in Firefox).
+      const message = error instanceof Error ? error.message : String(error)
+      if (/approve|cancel|denied|closed/i.test(message)) return { success: false, cancelled: true }
+      console.error(LOG_PREFIX, 'Bluet sign-in window failed:', message)
+      return { success: false, code: 'network', error: message }
+    }
+    if (!redirected) return { success: false, cancelled: true }
+
+    let answer: URLSearchParams
+    try {
+      answer = new URLSearchParams(new URL(redirected).hash.slice(1))
+    } catch {
+      return { success: false, code: 'invalid_token', error: 'Unreadable answer from Bluet' }
+    }
+    if (answer.get('state') !== state) {
+      return { success: false, code: 'invalid_token', error: 'Sign-in answer does not match this request' }
+    }
+    const failed = answer.get('error')
+    if (failed === 'cancelled') return { success: false, cancelled: true }
+    if (failed === 'not_pro') return { success: false, code: 'bluetab_pro_required', error: failed }
+    if (failed === 'proof_missing') return { success: false, code: 'session_expired', error: failed }
+    if (failed) return { success: false, code: 'server_error', error: failed }
+
+    const token = answer.get('token')
+    if (!token) return { success: false, code: 'invalid_token', error: 'Bluet sent no token' }
+    return this.connectWithToken(token)
   }
 
   /**
-   * Connect using a manually pasted bridge token.
+   * Connect with a bridge token from the sign-in window.
    * The token is checked with Bluet before it is stored.
    */
   static async connectWithToken(

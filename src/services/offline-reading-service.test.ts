@@ -609,6 +609,17 @@ describe('enqueueExtraction — bg-tab fallback on content-gate failure', () => 
   let saveSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    const offscreenReply = jest.fn()
+      .mockResolvedValueOnce({ success: false, failureBucket: 'limited_content', error: 'content gate' })
+      .mockResolvedValueOnce({
+        success: true,
+        title: 'Fallback Article',
+        byline: null,
+        contentHtml: '<p>fallback</p>',
+        contentLength: 600,
+        wordCount: 250,
+        heroBlob: null,
+      });
     const chromeMock = {
       storage: { local: makeStatefulStorageMock() },
       offscreen: {
@@ -617,17 +628,8 @@ describe('enqueueExtraction — bg-tab fallback on content-gate failure', () => 
         closeDocument: jest.fn(async () => {}),
       },
       runtime: {
-        sendMessage: jest.fn()
-          .mockResolvedValueOnce({ success: false, failureBucket: 'limited_content', error: 'content gate' })
-          .mockResolvedValueOnce({
-            success: true,
-            title: 'Fallback Article',
-            byline: null,
-            contentHtml: '<p>fallback</p>',
-            contentLength: 600,
-            wordCount: 250,
-            heroBlob: null,
-          }),
+        sendMessage: jest.fn(async ({ type }) =>
+          type === 'bluetab:statistics' ? undefined : offscreenReply()),
       },
       tabs: {
         create: jest.fn(async () => ({ id: 42, url: 'https://example.com' })),

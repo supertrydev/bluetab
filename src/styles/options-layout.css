@@ -32,14 +32,14 @@
 }
 
 /* Desktop can have even bigger logo */
-@media (min-width: 1024px) {
+@container manager (min-width: 1024px) {
   .options-header-spacing .logo-image {
     height: 100px;
   }
 }
 
 /* Tablet and up - Progressive enhancement */
-@media (min-width: 640px) {
+@container manager (min-width: 640px) {
   .options-header-spacing {
     padding-left: 3rem;
     padding-right: 3rem;
@@ -56,7 +56,7 @@
 }
 
 /* Desktop - Optimal navbar logo ratio */
-@media (min-width: 1024px) {
+@container manager (min-width: 1024px) {
   .options-header-spacing {
     padding-left: 6rem;
     padding-right: 6rem;
@@ -73,7 +73,7 @@
 }
 
 /* Large Desktop */
-@media (min-width: 1280px) {
+@container manager (min-width: 1280px) {
   .options-header-spacing {
     padding-left: 8rem;
     padding-right: 8rem;
@@ -81,9 +81,130 @@
 }
 
 /* Extra Large Desktop */
-@media (min-width: 1536px) {
+@container manager (min-width: 1536px) {
   .options-header-spacing {
     padding-left: 12rem;
     padding-right: 12rem;
+  }
+}
+
+.manager-side-panel-layout {
+  --manager-area-width: calc(100vw - var(--manager-panel-space, 0px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  block-size: 100dvh;
+}
+
+.manager-side-panel-layout > .manager-side-panel-content {
+  container: manager / inline-size;
+}
+
+/* Keep the query width independent of the vertical scrollbar. */
+.manager-side-panel-layout .manager-side-panel-scroll {
+  block-size: 100%;
+  overflow: auto;
+  /* Continue the header and its rule behind the manager's scrollbar. */
+  background:
+    linear-gradient(var(--border-glass), var(--border-glass)) 0 calc(4rem - 1px) / 100% 1px no-repeat,
+    linear-gradient(var(--glass-bg), var(--glass-bg)) 0 0 / 100% 4rem no-repeat;
+  scrollbar-color: var(--border) transparent;
+}
+
+.manager-side-panel-layout .manager-side-panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.manager-side-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(var(--manager-panel-width), 46vw);
+}
+
+.manager-side-panel[data-collapsed="true"] {
+  inline-size: 2.75rem;
+}
+
+.manager-side-panel-resize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 6px;
+  z-index: 1;
+}
+
+.manager-side-panel-resize:hover {
+  background-color: hsl(var(--field));
+}
+
+@media (min-width: 1024px) {
+  .manager-side-panel-layout[data-panel-collapsed="false"] {
+    --manager-panel-space: min(var(--manager-panel-width), 46vw);
+  }
+
+  .manager-side-panel-layout[data-panel-collapsed="true"] {
+    --manager-panel-space: 2.75rem;
+  }
+}
+
+.manager-action-dock {
+  inset-inline-end: 1.5rem;
+}
+
+/* The viewport and manager share the inline-start edge in both directions. */
+.manager-side-panel-layout .manager-action-dock {
+  inset-inline-end: auto;
+  inset-inline-start: calc(var(--manager-area-width) - 1.5rem);
+  inline-size: max-content;
+  translate: -100%;
+}
+
+.manager-side-panel-layout[dir="rtl"] .manager-action-dock {
+  translate: 100%;
+}
+
+.manager-side-panel-layout [data-selection-toolbar],
+.manager-side-panel-layout [data-drop-zone] {
+  left: calc(var(--manager-area-width) / 2);
+}
+
+.manager-side-panel-layout[dir="rtl"] [data-selection-toolbar],
+.manager-side-panel-layout[dir="rtl"] [data-drop-zone] {
+  left: auto;
+  right: calc(var(--manager-area-width) / 2);
+  --tw-translate-x: 50%;
+}
+
+@media (width < 1024px) {
+  .manager-side-panel-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .manager-side-panel-layout .manager-groups-header {
+    padding-block-start: 0;
+    border-block-end: 0;
+  }
+
+  .manager-side-panel-layout .manager-groups-heading {
+    flex: 0 0 calc(100% + 2rem);
+    block-size: 4rem;
+    margin-inline: -1rem;
+    padding-inline: 1rem 3.75rem;
+    border-block-end: 1px solid var(--border-glass);
+  }
+
+  .manager-side-panel {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 55;
+    inline-size: min(var(--manager-panel-width), calc(100vw - 1rem));
+    box-shadow: var(--shadow-xl);
+  }
+
+  .manager-side-panel[data-collapsed="true"] {
+    inset-block-end: auto;
+    box-shadow: none;
   }
 }
