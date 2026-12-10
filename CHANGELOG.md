@@ -3,7 +3,7 @@
 All notable changes to Bluetab. Versions are the same in the Chrome Web Store
 and Firefox Add-ons.
 
-## 2.1.0 (unreleased)
+## 2.1.0
 
 - Sign in or sign up with Supertry in your browser: Google, GitHub and email all
   work. Before, people who joined with Google or GitHub could not sign in to the
