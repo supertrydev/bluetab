@@ -61,7 +61,6 @@ const INTENTIONAL_IDENTICAL_COPY = new Set([
     'document.flowTitle',
     'document.newTabTitle',
     'document.popupTitle',
-    'auth.login.emailPlaceholder',
     'auth.account.proPlan',
     'settingsTabs.pomodoro',
     'settingsTabs.brainDump',

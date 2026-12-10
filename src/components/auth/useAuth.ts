@@ -20,7 +20,7 @@ export interface UseAuthReturn {
     user: User | null
     subscription: SubscriptionStatus | null
     isPro: boolean
-    login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
+    loginWithBrowser: () => Promise<{ success: boolean; cancelled?: boolean; error?: string }>
     logout: () => Promise<void>
     refresh: () => Promise<void>
 }
@@ -67,9 +67,9 @@ export function useAuth(): UseAuthReturn {
         }
     }, [loadAuthState])
 
-    const login = useCallback(async (email: string, password: string) => {
+    const loginWithBrowser = useCallback(async () => {
         // Firefox: built-in data collection consent, requested synchronously
-        // inside the submit event (no await before it). Always true in Chrome.
+        // inside the click (no await before it). Always true in Chrome.
         const consented = await requestAccountDataConsent()
         if (!consented) {
             return {
@@ -77,21 +77,9 @@ export function useAuth(): UseAuthReturn {
                 error: 'Signing in needs your permission to send account and sync data to Supertry. Allow it in the Firefox prompt to continue.',
             }
         }
-        setIsLoading(true)
-        try {
-            const result = await AuthService.login(email, password)
-
-            if (result.success) {
-                await loadAuthState()
-            }
-
-            return {
-                success: result.success,
-                error: result.error,
-            }
-        } finally {
-            setIsLoading(false)
-        }
+        const result = await AuthService.loginWithBrowser()
+        if (result.success) await loadAuthState()
+        return { success: result.success, cancelled: result.errorCode === 'CANCELLED' }
     }, [loadAuthState])
 
     const logout = useCallback(async () => {
@@ -116,7 +104,7 @@ export function useAuth(): UseAuthReturn {
         user: authState.user,
         subscription: authState.subscription,
         isPro: authState.isPro,
-        login,
+        loginWithBrowser,
         logout,
         refresh,
     }

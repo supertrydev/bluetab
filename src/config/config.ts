@@ -16,6 +16,9 @@ export const config = {
         baseUrl: 'https://supertry.net',
         apiUrl: 'https://supertry.net/api',
         authEndpoint: '/api/auth',
+        /** Page opened in the browser's sign-in window, and where its one-time code is exchanged. */
+        connectPath: '/extension/connect',
+        sessionEndpoint: '/api/extension/session',
         subscriptionEndpoint: '/api/creem/subscription',
         wsUrl: 'wss://supertry.net',
         /**
@@ -34,8 +37,7 @@ export const config = {
         tokenRefreshInterval: 30 * 60 * 1000, // 30 minutes
         sessionCheckInterval: 60 * 60 * 1000, // 1 hour
         offlineGracePeriod: 24 * 60 * 60 * 1000, // 24 hours
-        maxLoginAttempts: 5,
-        lockoutDuration: 15 * 60 * 1000, // 15 minutes
+        signInTimeoutMs: 15_000,
     },
     storage: {
         keys: {

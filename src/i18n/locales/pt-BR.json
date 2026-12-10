@@ -90,16 +90,10 @@
     "login": {
       "title": "Entrar no Bluetab",
       "description": "Entre com sua conta da Supertry para desbloquear recursos premium",
-      "missingCredentials": "Digite o e-mail e a senha",
       "failed": "Não foi possível entrar",
       "email": "E-mail",
-      "emailPlaceholder": "you@example.com",
-      "password": "Senha",
-      "forgotPassword": "Esqueceu a senha?",
       "signingIn": "Entrando...",
-      "signIn": "Entrar",
-      "or": "ou",
-      "createAccount": "Criar conta na Supertry",
+      "withSupertry": "Entre ou cadastre-se com a Supertry",
       "agreement": "Ao entrar, você concorda com nossos Termos de Serviço e nossa Política de Privacidade"
     },
     "account": {
@@ -1638,6 +1632,7 @@
         "v1_0_7_3": "Nomes inteligentes para grupos (Pro) dá nomes aos grupos sem nome assim que você ativa o recurso.",
         "v1_0_7_4": "Mais leve e silencioso: o Bluetab carrega apenas o seu idioma e não é mais ativado a cada minuto em segundo plano.",
         "previousVersions": "Versões anteriores",
+        "v2_1_0_1": "Entre ou cadastre-se na Supertry com Google, GitHub ou e-mail.",
         "v2_0_0_1": "O Bluetab está de cara nova, com cores, controles e textos consistentes.",
         "v2_0_0_2": "Organize os feeds em pastas e leia artigos no novo leitor.",
         "v2_0_0_3": "As Estatísticas mostram o tempo ativo por site, hora, dia ou mês.",

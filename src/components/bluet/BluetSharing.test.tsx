@@ -25,7 +25,7 @@ const group: TabGroup = { id: 'group-1', name: 'Reading', tabs: [], created: 0, 
 const callback = () => {};
 const freeAccount = { isLoggedIn: true, isPro: false };
 const signedOut = { isLoggedIn: false, isPro: false };
-const login = jest.fn();
+const loginWithBrowser = jest.fn();
 type Entitlement = Pick<UseAuthReturn, 'isLoggedIn' | 'isPro'>;
 
 let container: HTMLDivElement;
@@ -57,7 +57,7 @@ async function openProjectMenu(entitlement: Entitlement) {
         isLoading: false,
         user: null,
         subscription: null,
-        login,
+        loginWithBrowser,
         logout: jest.fn(),
         refresh: jest.fn(),
     });
@@ -172,12 +172,11 @@ it('returns keyboard focus to the project menu after dismissing the share dialog
     expect(document.activeElement).toBe(trigger);
 });
 
-it('offers the existing sign-in form first for a signed-out account', async () => {
+it('offers sign-in first for a signed-out account', async () => {
     await chooseProjectShare(signedOut);
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('options.groupMenu.bluetShareDescription');
     await act(async () => dialogButton('auth.account.signIn').click());
-    expect(document.querySelector('[role="dialog"] input[autocomplete="email"]')).not.toBeNull();
-    expect(document.querySelector('[role="dialog"] input[autocomplete="current-password"]')).not.toBeNull();
+    expect(dialogButton('auth.login.withSupertry')).toBeDefined();
     expect(chrome.tabs.create).not.toHaveBeenCalled();
     expect(BluetBridgeService.shareProject).not.toHaveBeenCalled();
 });
@@ -186,20 +185,10 @@ it('shows the pricing action after a signed-out user signs in with a free accoun
     jest.spyOn(authState, 'getAuthState').mockResolvedValue({
         ...freeAccount, user: null, subscription: null, lastChecked: 0, offlineSince: null,
     });
-    login.mockResolvedValue({ success: true });
+    loginWithBrowser.mockResolvedValue({ success: true });
     await chooseProjectShare(signedOut);
     await act(async () => dialogButton('auth.account.signIn').click());
-
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-    await act(async () => {
-        const email = document.querySelector<HTMLInputElement>('input[autocomplete="email"]')!;
-        const password = document.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!;
-        setValue.call(email, 'reader@example.test');
-        email.dispatchEvent(new Event('input', { bubbles: true }));
-        setValue.call(password, 'sample-password');
-        password.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => dialogButton('auth.login.signIn').click());
+    await act(async () => dialogButton('auth.login.withSupertry').click());
 
     expect(dialogButton('auth.account.upgrade')).toBeDefined();
     expect(BluetBridgeService.shareProject).not.toHaveBeenCalled();

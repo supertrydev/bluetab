@@ -45,7 +45,6 @@ describe('Arabic copy quality', () => {
 
   const intentionalEnglishValues = [
     'auth.account.proPlan',
-    'auth.login.emailPlaceholder',
     'brainDumpModal.title',
     'common.extensionName',
     'components.navigation.wrapped',

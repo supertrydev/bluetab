@@ -43,7 +43,6 @@ describe('Indonesian copy quality', () => {
   const intentionallyIdenticalKeys = [
     'auth.account.proPlan',
     'auth.login.email',
-    'auth.login.emailPlaceholder',
     'brainDumpModal.title',
     'common.arabic',
     'common.brazilianPortuguese',

@@ -90,16 +90,10 @@
     "login": {
       "title": "Bluetab'e giriş yap",
       "description": "Premium özelliklerin kilidini açmak için Supertry hesabınla giriş yap",
-      "missingCredentials": "E-posta ve şifreyi birlikte gir",
       "failed": "Giriş başarısız oldu",
       "email": "E-posta",
-      "emailPlaceholder": "you@example.com",
-      "password": "Şifre",
-      "forgotPassword": "Şifreni mi unuttun?",
       "signingIn": "Giriş yapılıyor...",
-      "signIn": "Giriş Yap",
-      "or": "veya",
-      "createAccount": "Supertry'da Hesap Oluştur",
+      "withSupertry": "Supertry ile giriş yap veya kayıt ol",
       "agreement": "Giriş yaparak Hizmet Şartları ve Gizlilik Politikası'ni kabul etmiş olursun"
     },
     "account": {
@@ -1638,6 +1632,7 @@
         "v1_0_7_3": "Akıllı Grup Adlandırma (Pro), açar açmaz adsız gruplara ad veriyor.",
         "v1_0_7_4": "Daha hafif ve sessiz: Bluetab yalnızca kullandığın dili yüklüyor ve artık arka planda her dakika uyanmıyor.",
         "previousVersions": "Önceki sürümler",
+        "v2_1_0_1": "Supertry'de Google, GitHub veya e-posta ile giriş yap ya da kayıt ol.",
         "v2_0_0_1": "Bluetab'in yeni görünümünde renkler, kontroller ve yazılar her ekranda uyumlu.",
         "v2_0_0_2": "Feed'leri klasörlerde düzenle, yazıları yeni okuyucuda oku.",
         "v2_0_0_3": "İstatistiklerde sitelerde geçirdiğin etkin süreyi saat, gün veya aya göre gör.",
