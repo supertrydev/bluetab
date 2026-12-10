@@ -39,18 +39,18 @@ describe('Help changelog', () => {
   }
 
   it.each<[SupportedLanguage, string, string]>([
-    ['en', 'Previous versions', 'Bluetab has a new look with consistent colors, controls and text.'],
-    ['tr', '\u00d6nceki s\u00fcr\u00fcmler', "Bluetab'in yeni g\u00f6r\u00fcn\u00fcm\u00fcnde renkler, kontroller ve yaz\u0131lar her ekranda uyumlu."],
-    ['es', 'Versiones anteriores', 'Bluetab estrena un diseño con colores, controles y textos coherentes.'],
-    ['pt-BR', 'Versões anteriores', 'O Bluetab está de cara nova, com cores, controles e textos consistentes.'],
-    ['id', 'Versi sebelumnya', 'Bluetab tampil baru dengan warna, kontrol, dan teks yang konsisten.'],
-    ['ar', 'الإصدارات السابقة', 'أصبح لـ Bluetab مظهر جديد بألوان وعناصر تحكم ونصوص متناسقة.'],
+    ['en', 'Previous versions', 'Sign in or sign up with Google, GitHub or email on Supertry.'],
+    ['tr', '\u00d6nceki s\u00fcr\u00fcmler', "Supertry'de Google, GitHub veya e-posta ile giri\u015f yap ya da kay\u0131t ol."],
+    ['es', 'Versiones anteriores', 'Inicia sesión o regístrate en Supertry con Google, GitHub o correo electrónico.'],
+    ['pt-BR', 'Versões anteriores', 'Entre ou cadastre-se na Supertry com Google, GitHub ou e-mail.'],
+    ['id', 'Versi sebelumnya', 'Masuk atau daftar di Supertry dengan Google, GitHub, atau email.'],
+    ['ar', 'الإصدارات السابقة', 'سجّل الدخول أو أنشئ حسابًا على Supertry باستخدام Google أو GitHub أو البريد الإلكتروني.'],
   ])('shows the releases newest first and localized notes in %s', async (language, label, firstItem) => {
     const panel = await openChangelog(language);
-    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v2.0.0', 'v1.0.7']);
+    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v2.1.0', 'v2.0.0', 'v1.0.7']);
     expect(panel.textContent).toContain('2026-11');
     const items = Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent);
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(1);
     expect(items[0]).toBe(firstItem);
     for (const item of items) {
       expect(item?.trim()).toBeTruthy();
@@ -63,17 +63,14 @@ describe('Help changelog', () => {
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  it('renders the four user-facing release notes', async () => {
+  it('renders the user-facing notes of the newest release', async () => {
     const panel = await openChangelog('en');
     expect(Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent)).toEqual([
-      'Bluetab has a new look with consistent colors, controls and text.',
-      'Organize feeds in folders and read articles in the new reader.',
-      'Statistics shows active time by site, hour, day or month.',
-      'Group open tabs with Pro Organize and sign in to Bluet directly in your browser.',
+      'Sign in or sign up with Google, GitHub or email on Supertry.',
     ]);
   });
 
-  it.each(['2.0.0', '1.0.7'])('opens Changes and focuses version %s from the notification URL', async (version) => {
+  it.each(['2.1.0', '2.0.0', '1.0.7'])('opens Changes and focuses version %s from the notification URL', async (version) => {
     window.history.replaceState(null, '', `#help?tab=changelog&version=${version}`);
     await initI18n({ language: 'en' });
     await act(async () => root.render(<HelpPage sidebarTrigger={null} />));

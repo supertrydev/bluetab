@@ -90,16 +90,10 @@
     "login": {
       "title": "Masuk ke Bluetab",
       "description": "Masuk dengan akun Supertry untuk membuka fitur premium",
-      "missingCredentials": "Masukkan email dan kata sandi",
       "failed": "Gagal masuk",
       "email": "Email",
-      "emailPlaceholder": "you@example.com",
-      "password": "Kata sandi",
-      "forgotPassword": "Lupa kata sandi?",
       "signingIn": "Sedang masuk...",
-      "signIn": "Masuk",
-      "or": "atau",
-      "createAccount": "Buat Akun di Supertry",
+      "withSupertry": "Masuk atau daftar dengan Supertry",
       "agreement": "Dengan masuk, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi kami"
     },
     "account": {
@@ -1638,6 +1632,7 @@
         "v1_0_7_3": "Penamaan Grup Pintar (Pro) memberi nama pada grup yang belum bernama begitu fitur ini diaktifkan.",
         "v1_0_7_4": "Lebih ringan dan lebih tenang: Bluetab hanya memuat bahasa Anda dan tidak lagi aktif setiap menit di latar belakang.",
         "previousVersions": "Versi sebelumnya",
+        "v2_1_0_1": "Masuk atau daftar di Supertry dengan Google, GitHub, atau email.",
         "v2_0_0_1": "Bluetab tampil baru dengan warna, kontrol, dan teks yang konsisten.",
         "v2_0_0_2": "Atur feed dalam folder dan baca artikel dengan pembaca baru.",
         "v2_0_0_3": "Statistik menampilkan waktu aktif per situs, jam, hari, atau bulan.",

@@ -42,7 +42,6 @@ function protectedTokens(value: string): string[] {
 describe('Brazilian Portuguese copy quality', () => {
   const intentionallyIdenticalKeys = [
     'auth.account.proPlan',
-    'auth.login.emailPlaceholder',
     'brainDumpModal.duration15m',
     'brainDumpModal.duration30m',
     'brainDumpModal.duration45m',

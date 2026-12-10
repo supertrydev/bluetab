@@ -223,7 +223,7 @@ export async function previewNotificationSound(sound: string, justification: str
 /**
  * Data types declared as optional `data_collection_permissions` in the
  * Firefox manifest. Signing in turns on features that send them to
- * supertry.net: account email and password (sign-in), saved tab URLs and
+ * supertry.net: account details and session (sign-in), saved tab URLs and
  * titles (sync, Share, Distraction Scan), page text (AI page summary).
  */
 export const FIREFOX_ACCOUNT_DATA_COLLECTION: readonly string[] = FIREFOX_OPTIONAL_DATA_COLLECTION;

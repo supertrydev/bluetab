@@ -231,6 +231,9 @@
         "assets/logo-light.svg": [
           17973
         ],
+        "assets/mail.js": [
+          217
+        ],
         "assets/manager-welcome.js": [
           4413
         ],
@@ -872,6 +875,9 @@
         ],
         "assets/logo-light.svg": [
           17973
+        ],
+        "assets/mail.js": [
+          217
         ],
         "assets/manager-welcome.js": [
           4413

@@ -3,12 +3,12 @@
  *
  * WHY: Modal for user authentication.
  *
- * WHAT: Provides email/password login form with error handling.
+ * WHAT: One button that signs in or signs up on supertry.net.
  *
- * HOW: Uses Dialog from shadcn/ui and calls AuthService.
+ * HOW: Uses Dialog from shadcn/ui and AuthService's browser sign-in (useAuth).
  */
 
-import React, { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
     Dialog,
     DialogContent,
@@ -17,11 +17,8 @@ import {
     DialogDescription,
 } from '../ui/dialog'
 import { Button } from '../ui/button'
-import { Input } from '../ui/input'
-import { Label } from '../ui/label'
 import { useAuth } from './useAuth'
-import { config } from '../../config/config'
-import { Eye, EyeOff, Loader2, Mail, Lock, ExternalLink, LogIn } from 'lucide-react'
+import { Loader2, LogIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 interface LoginModalProps {
@@ -33,43 +30,41 @@ interface LoginModalProps {
 
 export function LoginModal({ isOpen, onClose, onSuccess, onCloseAutoFocus }: LoginModalProps) {
     const { t } = useTranslation()
-    const { login, isLoading } = useAuth()
-    const [email, setEmail] = useState('')
-    const [password, setPassword] = useState('')
-    const [showPassword, setShowPassword] = useState(false)
+    const { loginWithBrowser } = useAuth()
+    const [isSigningIn, setIsSigningIn] = useState(false)
     const [error, setError] = useState('')
+    // Closing the modal while the sign-in window is open skips the follow-up step;
+    // the session is saved either way. Being unmounted is not closing: the parent
+    // re-renders as signed in (and drops this modal) before this call returns.
+    const dismissed = useRef(false)
+    useEffect(() => {
+        dismissed.current = !isOpen
+    }, [isOpen])
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
+    const handleSignIn = async () => {
+        dismissed.current = false
         setError('')
-
-        if (!email.trim() || !password.trim()) {
-            setError(t('auth.login.missingCredentials'))
-            return
-        }
-
-        const result = await login(email, password)
+        setIsSigningIn(true)
+        const result = await loginWithBrowser()
+        setIsSigningIn(false)
+        if (dismissed.current) return
 
         if (result.success) {
-            setEmail('')
-            setPassword('')
             onSuccess?.()
             onClose()
-        } else {
+        } else if (!result.cancelled) {
             setError(result.error || t('auth.login.failed'))
         }
     }
 
-    const handleOpenSupertry = () => {
-        chrome.tabs.create({ url: `${config.supertry.baseUrl}/register` })
-    }
-
-    const handleForgotPassword = () => {
-        chrome.tabs.create({ url: `${config.supertry.baseUrl}/forgot-password` })
+    const handleClose = () => {
+        dismissed.current = true
+        setError('')
+        onClose()
     }
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
             <DialogContent className="sm:max-w-md bg-bg-1 border-border" onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <div className="flex items-center gap-3 mb-1">
@@ -83,105 +78,29 @@ export function LoginModal({ isOpen, onClose, onSuccess, onCloseAutoFocus }: Log
                     </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+                <div className="space-y-4 mt-4">
                     {error && (
-                        <div className="p-3 rounded-lg bg-danger-muted text-danger text-sm">
+                        <div role="alert" className="p-3 rounded-lg bg-danger-muted text-danger text-sm">
                             {error}
                         </div>
                     )}
 
-                    <div className="space-y-2">
-                        <Label htmlFor="email" className="text-text-strong">
-                            {t('auth.login.email')}
-                        </Label>
-                        <div className="relative">
-                            <Mail className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-                            <Input
-                                id="email"
-                                type="email"
-                                dir="ltr"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                placeholder={t('auth.login.emailPlaceholder')}
-                                className="ps-10 bg-bg-0 border-border text-text-strong placeholder:text-text-muted"
-                                disabled={isLoading}
-                                autoComplete="email"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label htmlFor="password" className="text-text-strong">
-                            {t('auth.login.password')}
-                        </Label>
-                        <div className="relative">
-                            <Lock className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-                            <Input
-                                id="password"
-                                type={showPassword ? 'text' : 'password'}
-                                dir="ltr"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                placeholder="••••••••"
-                                className="ps-10 pe-10 bg-bg-0 border-border text-text-strong placeholder:text-text-muted"
-                                disabled={isLoading}
-                                autoComplete="current-password"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowPassword(!showPassword)}
-                                className="absolute end-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-strong transition-colors"
-                                title={showPassword ? t('popup.passwordInput.hidePassword') : t('popup.passwordInput.showPassword')}
-                            >
-                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end">
-                        <button
-                            type="button"
-                            onClick={handleForgotPassword}
-                            className="text-sm text-primary hover:text-primary-hover transition-colors"
-                        >
-                            {t('auth.login.forgotPassword')}
-                        </button>
-                    </div>
-
                     <Button
-                        type="submit"
+                        type="button"
                         className="w-full bg-primary hover:bg-primary-hover text-white"
-                        disabled={isLoading}
+                        disabled={isSigningIn}
+                        onClick={() => { void handleSignIn() }}
                     >
-                        {isLoading ? (
+                        {isSigningIn ? (
                             <>
                                 <Loader2 className="me-2 h-4 w-4 animate-spin" />
                                 {t('auth.login.signingIn')}
                             </>
                         ) : (
-                            t('auth.login.signIn')
+                            t('auth.login.withSupertry')
                         )}
                     </Button>
-
-                    <div className="relative my-4">
-                        <div className="absolute inset-0 flex items-center">
-                            <div className="w-full border-t border-border" />
-                        </div>
-                        <div className="relative flex justify-center text-xs">
-                            <span className="bg-bg-1 px-2 text-text-muted">{t('auth.login.or')}</span>
-                        </div>
-                    </div>
-
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="w-full border-border text-text hover:bg-accent hover:text-text-strong"
-                        onClick={handleOpenSupertry}
-                    >
-                        <ExternalLink className="me-2 h-4 w-4" />
-                        {t('auth.login.createAccount')}
-                    </Button>
-                </form>
+                </div>
 
                 <p className="text-xs text-text-muted text-center mt-4">
                     {t('auth.login.agreement')}

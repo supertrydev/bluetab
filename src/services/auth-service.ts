@@ -5,7 +5,7 @@
  *      Handles login, logout, token refresh, and subscription checks.
  *
  * WHAT: Provides AuthService class with static methods for:
- *       - Email/password login
+ *       - Sign-in through supertry.net in the browser's sign-in window
  *       - Session management
  *       - Subscription status checks
  *       - Token refresh
@@ -20,159 +20,120 @@
 
 import { config } from '../config/config'
 import * as AuthState from '../utils/auth-state'
+import { generatePKCE, randomBase64Url } from '../utils/pkce'
 import type { AuthResult, SubscriptionStatus, User, AuthSession } from '../types/auth'
 
-interface AuthLockoutState {
-    failedAttempts: number
-    lockoutUntil: number
+/** Answer of POST /api/extension/session. */
+interface ExtensionSessionResponse {
+    token: string
+    expiresAt?: string
+    user: Partial<User> & { id: string; email: string }
 }
 
+function isExtensionSession(value: unknown): value is ExtensionSessionResponse {
+    const data = value as Partial<ExtensionSessionResponse> | null
+    return typeof data?.token === 'string' && data.token !== ''
+        && typeof data.user?.id === 'string' && typeof data.user.email === 'string'
+}
+
+/** Closing the sign-in window rejects the call; Chrome and Firefox word it differently. */
+const WINDOW_CLOSED = /did not approve|cancel|denied|closed/i
+
 export class AuthService {
-    private static readonly LOCKOUT_STORAGE_KEY = 'bluetab_auth_lockout'
-
-    private static async getLockoutState(): Promise<AuthLockoutState> {
-        if (typeof chrome === 'undefined' || !chrome.storage?.session) {
-            return { failedAttempts: 0, lockoutUntil: 0 }
-        }
-        const result = await Promise.resolve(chrome.storage.session.get(this.LOCKOUT_STORAGE_KEY)).catch(() => null)
-        return (result?.[this.LOCKOUT_STORAGE_KEY] as AuthLockoutState | undefined) ?? {
-            failedAttempts: 0,
-            lockoutUntil: 0,
-        }
-    }
-
-    private static async setLockoutState(state: AuthLockoutState): Promise<void> {
-        if (typeof chrome === 'undefined' || !chrome.storage?.session) return
-        await Promise.resolve(chrome.storage.session.set({ [this.LOCKOUT_STORAGE_KEY]: state })).catch(() => {})
-    }
-
-    private static async clearLockoutState(): Promise<void> {
-        if (typeof chrome === 'undefined' || !chrome.storage?.session) return
-        await Promise.resolve(chrome.storage.session.remove(this.LOCKOUT_STORAGE_KEY)).catch(() => {})
-    }
+    private static signInInProgress: Promise<AuthResult> | null = null
 
     /**
-     * Login with email and password
+     * Sign in on supertry.net (Google, GitHub or email) in the browser's sign-in
+     * window. OAuth authorization code with PKCE: the window hands back a one-time
+     * code that only this call can exchange for the extension's own session.
+     * A second call while a window is open joins the first one.
      */
-    static async login(email: string, password: string): Promise<AuthResult> {
-        // Check lockout
-        const lockout = await this.getLockoutState()
-        if (Date.now() < lockout.lockoutUntil) {
-            const remainingMinutes = Math.ceil((lockout.lockoutUntil - Date.now()) / 60000)
-            return {
-                success: false,
-                error: `Too many login attempts. Try again in ${remainingMinutes} minutes.`,
-                errorCode: 'RATE_LIMITED',
-            }
+    static loginWithBrowser(): Promise<AuthResult> {
+        this.signInInProgress ??= this.runBrowserSignIn().finally(() => {
+            this.signInInProgress = null
+        })
+        return this.signInInProgress
+    }
+
+    private static async runBrowserSignIn(): Promise<AuthResult> {
+        const failed = (errorCode: AuthResult['errorCode'], error: string): AuthResult => {
+            if (errorCode !== 'CANCELLED') console.error('[BlueTab][Auth] Sign-in failed:', error)
+            return { success: false, errorCode, error }
         }
 
         try {
-            const response = await fetch(`${config.supertry.baseUrl}${config.supertry.authEndpoint}/sign-in/email`, {
+            const redirectUri = chrome.identity.getRedirectURL()
+            const state = randomBase64Url()
+            const { verifier, challenge } = await generatePKCE()
+            const url = new URL(config.supertry.connectPath, config.supertry.baseUrl)
+            url.search = new URLSearchParams({
+                // Firefox reads this exact parameter to know when to close the window.
+                redirect_uri: redirectUri,
+                state,
+                code_challenge: challenge,
+                code_challenge_method: 'S256',
+            }).toString()
+
+            let redirected: string | undefined
+            try {
+                redirected = await chrome.identity.launchWebAuthFlow({ url: url.href, interactive: true })
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error)
+                return WINDOW_CLOSED.test(message)
+                    ? failed('CANCELLED', 'Sign-in window closed')
+                    : failed('NETWORK_ERROR', message)
+            }
+            if (!redirected) return failed('CANCELLED', 'Sign-in window closed')
+
+            if (!redirected.startsWith(redirectUri)) return failed('SIGN_IN_FAILED', 'Unexpected sign-in address')
+            const answer = new URL(redirected).searchParams
+            if (answer.get('state') !== state) {
+                return failed('SIGN_IN_FAILED', 'Sign-in answer does not match this request')
+            }
+            if (answer.get('error') === 'access_denied') return failed('CANCELLED', 'Sign-in cancelled')
+            const code = answer.get('code')
+            if (!code) return failed('SIGN_IN_FAILED', 'Supertry sent no sign-in code')
+
+            const response = await fetch(`${config.supertry.baseUrl}${config.supertry.sessionEndpoint}`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ email, password }),
+                headers: { 'Content-Type': 'application/json' },
+                // The session comes from the code alone, never from supertry.net cookies.
+                credentials: 'omit',
+                body: JSON.stringify({ code, code_verifier: verifier, redirect_uri: redirectUri }),
+                signal: AbortSignal.timeout(config.auth.signInTimeoutMs),
             })
+            if (response.status === 429) return failed('RATE_LIMITED', 'Too many sign-in attempts')
+            if (!response.ok) return failed('SIGN_IN_FAILED', `Supertry refused the sign-in (${response.status})`)
 
-            if (!response.ok) {
-                const failedAttempts = lockout.failedAttempts + 1
-
-                if (failedAttempts >= config.auth.maxLoginAttempts) {
-                    await this.setLockoutState({
-                        failedAttempts: 0,
-                        lockoutUntil: Date.now() + config.auth.lockoutDuration,
-                    })
-                    return {
-                        success: false,
-                        error: 'Too many failed attempts. Please try again in 15 minutes.',
-                        errorCode: 'RATE_LIMITED',
-                    }
-                }
-                await this.setLockoutState({ failedAttempts, lockoutUntil: 0 })
-
-                const errorData = await response.json().catch(() => ({}))
-
-                if (response.status === 401) {
-                    return {
-                        success: false,
-                        error: errorData.message || 'Invalid email or password',
-                        errorCode: 'INVALID_CREDENTIALS',
-                    }
-                }
-
-                if (response.status === 403 && errorData.code === 'EMAIL_NOT_VERIFIED') {
-                    return {
-                        success: false,
-                        error: 'Please verify your email before logging in',
-                        errorCode: 'EMAIL_NOT_VERIFIED',
-                    }
-                }
-
-                return {
-                    success: false,
-                    error: errorData.message || 'Login failed',
-                }
-            }
-
-            // Reset attempts on success
-            await this.clearLockoutState()
-
-            const data = await response.json()
-            const session = data.session || data
-
-            // Get user info
-            const user: User = {
-                id: session.user?.id || session.userId,
-                email: session.user?.email || email,
-                name: session.user?.name || null,
-                image: session.user?.image || null,
-                emailVerified: session.user?.emailVerified || false,
-                createdAt: session.user?.createdAt || new Date().toISOString(),
-            }
-
-            // Check subscription
-            const subscription = await this.checkSubscription(session.token)
-
-            // Calculate token expiry (default 7 days if not provided)
-            const tokenExpiry = session.expiresAt
-                ? new Date(session.expiresAt).getTime()
-                : Date.now() + (7 * 24 * 60 * 60 * 1000)
-
-            // Save to storage
-            const saved = await AuthState.saveAuthState(
-                session.token,
-                session.refreshToken || session.token,
-                user,
-                subscription,
-                tokenExpiry
-            )
-
-            if (!saved) {
-                return {
-                    success: false,
-                    error: 'Failed to save session',
-                }
-            }
-
-            console.log('[BlueTab][Auth] Login successful for:', user.email)
-
-            return {
-                success: true,
-                session: {
-                    user,
-                    token: session.token,
-                    expiresAt: tokenExpiry,
-                },
-            }
+            const data: unknown = await response.json()
+            if (!isExtensionSession(data)) return failed('SIGN_IN_FAILED', 'Unreadable answer from Supertry')
+            return await this.saveSession(data)
         } catch (error) {
-            console.error('[BlueTab][Auth] Login error:', error)
-            return {
-                success: false,
-                error: 'Network error. Please check your connection.',
-                errorCode: 'NETWORK_ERROR',
-            }
+            return failed('NETWORK_ERROR', error instanceof Error ? error.message : String(error))
         }
+    }
+
+    private static async saveSession(session: ExtensionSessionResponse): Promise<AuthResult> {
+        const user: User = {
+            id: session.user.id,
+            email: session.user.email,
+            name: session.user.name ?? null,
+            image: session.user.image ?? null,
+            emailVerified: session.user.emailVerified ?? false,
+            createdAt: session.user.createdAt ?? new Date().toISOString(),
+        }
+
+        // Check subscription
+        const subscription = await this.checkSubscription(session.token)
+
+        // Default 7 days if the server sends no readable date
+        const serverExpiry = session.expiresAt ? Date.parse(session.expiresAt) : NaN
+        const expiresAt = Number.isNaN(serverExpiry) ? Date.now() + 7 * 24 * 60 * 60 * 1000 : serverExpiry
+
+        const saved = await AuthState.saveAuthState(session.token, session.token, user, subscription, expiresAt)
+        if (!saved) return { success: false, errorCode: 'SIGN_IN_FAILED', error: 'Failed to save session' }
+
+        return { success: true, session: { user, token: session.token, expiresAt } }
     }
 
     /**

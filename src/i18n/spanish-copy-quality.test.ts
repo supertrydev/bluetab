@@ -45,7 +45,6 @@ describe('Spanish copy quality', () => {
 
   const intentionallyIdenticalKeys = [
     'auth.account.proPlan',
-    'auth.login.emailPlaceholder',
     'brainDumpModal.duration15m',
     'brainDumpModal.duration30m',
     'brainDumpModal.duration45m',

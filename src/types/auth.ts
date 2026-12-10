@@ -35,7 +35,7 @@ export interface AuthResult {
     success: boolean
     session?: AuthSession
     error?: string
-    errorCode?: 'INVALID_CREDENTIALS' | 'EMAIL_NOT_VERIFIED' | 'RATE_LIMITED' | 'NETWORK_ERROR'
+    errorCode?: 'CANCELLED' | 'RATE_LIMITED' | 'NETWORK_ERROR' | 'SIGN_IN_FAILED'
 }
 
 export interface AuthState {

@@ -90,16 +90,10 @@
     "login": {
       "title": "Inicia sesión en Bluetab",
       "description": "Inicia sesión con tu cuenta de Supertry para desbloquear las funciones premium",
-      "missingCredentials": "Introduce el correo electrónico y la contraseña",
       "failed": "No se pudo iniciar sesión",
       "email": "Correo electrónico",
-      "emailPlaceholder": "you@example.com",
-      "password": "Contraseña",
-      "forgotPassword": "¿Olvidaste la contraseña?",
       "signingIn": "Iniciando sesión...",
-      "signIn": "Iniciar sesión",
-      "or": "o",
-      "createAccount": "Crear una cuenta en Supertry",
+      "withSupertry": "Inicia sesión o regístrate con Supertry",
       "agreement": "Al iniciar sesión, aceptas nuestros Términos del servicio y la Política de privacidad"
     },
     "account": {
@@ -1638,6 +1632,7 @@
         "v1_0_7_3": "Nombres inteligentes para grupos (Pro) asigna nombres a los grupos sin nombre en cuanto se activa.",
         "v1_0_7_4": "Más ligero y silencioso: Bluetab carga solo tu idioma y ya no se activa cada minuto en segundo plano.",
         "previousVersions": "Versiones anteriores",
+        "v2_1_0_1": "Inicia sesión o regístrate en Supertry con Google, GitHub o correo electrónico.",
         "v2_0_0_1": "Bluetab estrena un diseño con colores, controles y textos coherentes.",
         "v2_0_0_2": "Organiza tus fuentes en carpetas y lee los artículos en el nuevo lector.",
         "v2_0_0_3": "Estadísticas muestra el tiempo activo por sitio, hora, día o mes.",

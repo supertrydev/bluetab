@@ -33,37 +33,13 @@ import { addAccount, disconnectAccount } from './integration-token-storage';
 import { getAccessToken } from '../utils/auth-state';
 import { config } from '../config/config';
 import { mapOAuthLaunchError } from './oauth-errors';
+import { generatePKCE } from '../utils/pkce';
 
 // ============================================================================
-// PKCE Helper (Web Crypto — ~30 lines)
+// PKCE helper (shared, see utils/pkce)
 // ============================================================================
 
-/**
- * Generate a PKCE code_verifier and code_challenge pair.
- * code_verifier: 32 random bytes → base64url (no padding, - for +, _ for /)
- * code_challenge: base64url(SHA-256(verifier))
- *
- * RESEARCH §Pattern 2 — standard PKCE, RFC 7636 compliant.
- */
-export async function generatePKCE(): Promise<{ verifier: string; challenge: string }> {
-  const array = new Uint8Array(32);
-  crypto.getRandomValues(array);
-  const verifier = btoa(String.fromCharCode(...array))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=/g, '');
-
-  const challengeBytes = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(verifier)
-  );
-  const challenge = btoa(String.fromCharCode(...new Uint8Array(challengeBytes)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=/g, '');
-
-  return { verifier, challenge };
-}
+export { generatePKCE };
 
 // ============================================================================
 // Bridge client_id resolver — runtime fetch + in-memory cache

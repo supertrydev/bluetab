@@ -90,16 +90,10 @@
     "login": {
       "title": "Sign in to Bluetab",
       "description": "Sign in with your Supertry account to unlock premium features",
-      "missingCredentials": "Enter both email and password",
       "failed": "Sign-in failed",
       "email": "Email",
-      "emailPlaceholder": "you@example.com",
-      "password": "Password",
-      "forgotPassword": "Forgot password?",
       "signingIn": "Signing in...",
-      "signIn": "Sign In",
-      "or": "or",
-      "createAccount": "Create Account on Supertry",
+      "withSupertry": "Sign in or sign up with Supertry",
       "agreement": "By signing in, you agree to our Terms of Service and Privacy Policy"
     },
     "account": {
@@ -1638,6 +1632,7 @@
         "v1_0_7_3": "Smart Group Naming (Pro) names unnamed groups as soon as it is on.",
         "v1_0_7_4": "Lighter and quieter: Bluetab loads only your language and no longer wakes up every minute in the background.",
         "previousVersions": "Previous versions",
+        "v2_1_0_1": "Sign in or sign up with Google, GitHub or email on Supertry.",
         "v2_0_0_1": "Bluetab has a new look with consistent colors, controls and text.",
         "v2_0_0_2": "Organize feeds in folders and read articles in the new reader.",
         "v2_0_0_3": "Statistics shows active time by site, hour, day or month.",
