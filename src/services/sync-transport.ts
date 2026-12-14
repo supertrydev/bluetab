@@ -36,7 +36,7 @@ import type {
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error'
 
-export type SSEEventCallback = (event: SyncSSEEventData) => void
+export type SSEEventCallback = (event: SyncSSEEventData, streamToken: string) => void
 export type ConnectionStateCallback = (state: ConnectionState) => void
 
 // ============================================================================
@@ -123,7 +123,7 @@ export async function connect(): Promise<boolean> {
     console.log('[SyncTransport] SSE connected')
     reconnectAttempts = 0
     updateConnectionState('connected')
-    void consumeEventStream(response.body, controller.signal).finally(() => {
+    void consumeEventStream(response.body, controller.signal, token).finally(() => {
       if (eventStreamAbort !== controller) return
       eventStreamAbort = null
       if (!controller.signal.aborted) {
@@ -144,7 +144,7 @@ export async function connect(): Promise<boolean> {
   }
 }
 
-function dispatchSSEBlock(block: string): void {
+function dispatchSSEBlock(block: string, streamToken: string): void {
   const data = block
     .split('\n')
     .filter((line) => line.startsWith('data:'))
@@ -152,7 +152,7 @@ function dispatchSSEBlock(block: string): void {
     .join('\n')
   if (!data) return
   try {
-    notifyEventCallbacks(JSON.parse(data) as SyncSSEEventData)
+    notifyEventCallbacks(JSON.parse(data) as SyncSSEEventData, streamToken)
   } catch {
     console.error('[SyncTransport] Dropped malformed SSE event')
   }
@@ -161,6 +161,7 @@ function dispatchSSEBlock(block: string): void {
 async function consumeEventStream(
   stream: ReadableStream<Uint8Array>,
   signal: AbortSignal,
+  streamToken: string,
 ): Promise<void> {
   const reader = stream.getReader()
   const decoder = new TextDecoder()
@@ -173,7 +174,7 @@ async function consumeEventStream(
       if (buffered.length > 256 * 1024) throw new Error('SSE buffer exceeded')
       let boundary = buffered.indexOf('\n\n')
       while (boundary >= 0) {
-        dispatchSSEBlock(buffered.slice(0, boundary))
+        dispatchSSEBlock(buffered.slice(0, boundary), streamToken)
         buffered = buffered.slice(boundary + 2)
         boundary = buffered.indexOf('\n\n')
       }
@@ -239,10 +240,10 @@ function updateConnectionState(state: ConnectionState): void {
 /**
  * Notify event callbacks of new SSE event.
  */
-function notifyEventCallbacks(event: SyncSSEEventData): void {
+function notifyEventCallbacks(event: SyncSSEEventData, streamToken: string): void {
   eventCallbacks.forEach((cb) => {
     try {
-      cb(event)
+      cb(event, streamToken)
     } catch (error) {
       console.error('[SyncTransport] Event callback error:', error)
     }

@@ -21,7 +21,7 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *            Every dispatch writes one entry to mcp_invocations.
  *         3. Replay queued writes (MCP-07) — Supertry buffers writes
  *            for up to 7 days while Bluetab is offline, then pushes
- *            them through the SSE channel as `mcp-replay` events. Each
+ *            them through SSE and the pending-writes API. Each
  *            replay applies record-level LWW (`event.queuedAt` vs the
  *            local record's `modified` timestamp) before dispatching
  *            through the same WRITE_HANDLERS map as live calls.
@@ -839,7 +839,12 @@ async function dispatchToolImpl(
   }
 }
 
-async function replayWriteImpl(rawEvent: unknown): Promise<void> {
+export type ReplayOutcome = {
+  outcome: 'replayed' | 'lww-skipped' | 'failed';
+  error_message?: string;
+};
+
+async function replayWriteImpl(rawEvent: unknown): Promise<ReplayOutcome | undefined> {
   let event: MCPReplayEvent;
   try {
     event = MCPReplayEventSchema.parse(rawEvent);
@@ -858,7 +863,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'error',
       error_message: 'method not found',
     });
-    return;
+    return { outcome: 'failed', error_message: 'method not found' };
   }
   // Replay path is write-only by spec — but defend anyway.
   if (entry.writeLevel !== 'write') {
@@ -870,7 +875,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'error',
       error_message: 'replay non-write tool rejected',
     });
-    return;
+    return { outcome: 'failed', error_message: 'replay non-write tool rejected' };
   }
 
   // Per-record LWW: compare against existing record's modified
@@ -888,7 +893,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'replayed',
       error_message: 'superseded by local edit',
     });
-    return;
+    return { outcome: 'lww-skipped' };
   }
 
   const handler = WRITE_HANDLERS[event.toolName];
@@ -901,7 +906,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'error',
       error_message: 'handler missing',
     });
-    return;
+    return { outcome: 'failed', error_message: 'handler missing' };
   }
 
   try {
@@ -916,16 +921,18 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       arg_summary: summarizeArgs(event.args),
       outcome: 'replayed',
     });
+    return { outcome: 'replayed' };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 200);
     await logInvocation({
       timestamp: Date.now(),
       source_client_id: event.clientId,
       tool_name: event.toolName,
       arg_summary: summarizeArgs(event.args),
       outcome: 'error',
-      error_message: message.slice(0, 200),
+      error_message: message,
     });
+    return { outcome: 'failed', error_message: message };
   }
 }
 
@@ -954,7 +961,7 @@ export class MCPServerService {
     return dispatchToolImpl(toolName, args, ctx);
   }
 
-  static async replayWrite(event: unknown): Promise<void> {
+  static async replayWrite(event: unknown): Promise<ReplayOutcome | undefined> {
     return replayWriteImpl(event);
   }
 }
