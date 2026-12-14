@@ -101,13 +101,14 @@ export function useArchivePanel({ groups, setGroups }: UseArchivePanelOptions) {
         />
     );
 
-    const ArchiveFloatingButton = (
+    const ArchiveButton = (
         <Button
             ref={archiveButton}
             type="button"
+            variant="secondary"
             size="icon"
             onClick={openArchiveBrowser}
-            className="h-14 w-14 border border-field shadow-lg hover:border-ring [&_svg]:size-5"
+            className="size-8 shrink-0 hover:border-ring"
             aria-haspopup="dialog"
             aria-label={t('options.archivePanel.openArchives')}
             title={t('options.archivePanel.openArchives')}
@@ -119,7 +120,7 @@ export function useArchivePanel({ groups, setGroups }: UseArchivePanelOptions) {
     return {
         ArchiveBrowserModal,
         CreateArchiveModalElement,
-        ArchiveFloatingButton,
+        ArchiveButton,
         openArchiveForGroups,
         openArchiveBrowser,
     };

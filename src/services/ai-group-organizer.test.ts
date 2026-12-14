@@ -1,6 +1,9 @@
 import { Storage } from '../utils/storage'
+import { getAccessToken } from '../utils/auth-state'
 import type { TabGroup, TabItem } from '../types/models'
+import { AIAllowanceService } from './ai-allowance-service'
 import {
+  AIGroupOrganizerService,
   buildOrganizeBuckets,
   organizeGroupsSnapshot,
   runAtomicGroupOrganize,
@@ -12,6 +15,7 @@ jest.mock('../utils/storage', () => ({
     set: jest.fn(),
   },
 }))
+jest.mock('../utils/auth-state', () => ({ getAccessToken: jest.fn() }))
 
 function makeTab(id: string, url: string, title: string = url): TabItem {
   return {
@@ -163,5 +167,30 @@ describe('runAtomicGroupOrganize', () => {
     ).rejects.toThrow('boom')
 
     expect(mockStorageSet).not.toHaveBeenCalled()
+  })
+})
+
+describe('AIGroupOrganizerService.organizeSavedGroups', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('sends the UI language when organizing saved groups', async () => {
+    (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({ settings: { language: 'ar' } })
+    jest.mocked(getAccessToken).mockResolvedValue('test-token')
+    jest.mocked(Storage.get).mockResolvedValueOnce([
+      makeGroup('g1', 'Reading', [makeTab('t1', 'https://example.test', 'Read later')]),
+    ])
+    jest.spyOn(AIAllowanceService, 'syncFromAIResponse').mockResolvedValue(undefined)
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ categories: [{ name: 'Reading', tabIds: [0] }] }),
+    )
+
+    await AIGroupOrganizerService.organizeSavedGroups()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/api\/ai\/organize$/)
+    expect(JSON.parse(options?.body as string)).toMatchObject({ language: 'ar' })
   })
 })

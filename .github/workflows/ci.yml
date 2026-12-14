@@ -48,6 +48,9 @@ jobs:
       - name: Unit Tests
         run: npm test -- --runInBand
 
+      - name: Release Script Tests
+        run: node --test scripts/release/release-scripts.test.mjs
+
       - name: Build (Chrome)
         run: npm run build
 

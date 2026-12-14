@@ -23,6 +23,7 @@ export const ALARM_NAMES = {
   SUBSCRIPTION_CHECK: 'bluetab-subscription-check',
   BLUET_BRIDGE_HEARTBEAT: 'bluet-bridge-heartbeat',
   SYNC_POLL: 'bluetab-sync-poll',
+  MCP_WRITE_RETRY: 'bluetab-mcp-write-retry',
 
   // Phase 2 — reserved (not yet implemented)
   POMODORO_END: 'bluetab-pomodoro-end',

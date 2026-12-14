@@ -28,6 +28,14 @@ interface LoginModalProps {
     onCloseAutoFocus?: (event: Event) => void
 }
 
+const SIGN_IN_ERROR_KEYS = {
+    WINDOW_ALREADY_OPEN: 'auth.login.windowAlreadyOpen',
+    NETWORK_ERROR: 'auth.login.networkError',
+    RATE_LIMITED: 'auth.login.rateLimited',
+    CONSENT_DENIED: 'auth.login.consentDenied',
+    SIGN_IN_FAILED: 'auth.login.failed',
+} as const
+
 export function LoginModal({ isOpen, onClose, onSuccess, onCloseAutoFocus }: LoginModalProps) {
     const { t } = useTranslation()
     const { loginWithBrowser } = useAuth()
@@ -52,8 +60,9 @@ export function LoginModal({ isOpen, onClose, onSuccess, onCloseAutoFocus }: Log
         if (result.success) {
             onSuccess?.()
             onClose()
-        } else if (!result.cancelled) {
-            setError(result.error || t('auth.login.failed'))
+        } else if (result.errorCode !== 'CANCELLED') {
+            const key = result.errorCode && SIGN_IN_ERROR_KEYS[result.errorCode]
+            setError(t(key ?? 'auth.login.failed'))
         }
     }
 

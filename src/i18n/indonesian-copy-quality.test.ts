@@ -41,6 +41,7 @@ function protectedTokens(value: string): string[] {
 
 describe('Indonesian copy quality', () => {
   const intentionallyIdenticalKeys = [
+    'archive.item.tabCount_one', // Tab is also the established Indonesian UI term.
     'auth.account.proPlan',
     'auth.login.email',
     'brainDumpModal.title',

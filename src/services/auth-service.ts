@@ -37,7 +37,9 @@ function isExtensionSession(value: unknown): value is ExtensionSessionResponse {
 }
 
 /** Closing the sign-in window rejects the call; Chrome and Firefox word it differently. */
-const WINDOW_CLOSED = /did not approve|cancel|denied|closed/i
+const WINDOW_CLOSED = /did not approve|cancell?ed|denied access|access[_ ]denied|(?:window|popup)(?: was| has been)?[_ ]closed|user closed/i
+const WINDOW_ALREADY_OPEN = /only one web auth flow is allowed at a time|(?:web auth flow|sign-in window) (?:is )?already (?:open|in progress)/i
+const NETWORK_FAILURE = /page could not be loaded|load[_ ]failed|network(?:[_ -]?error| request failed)|failed to fetch|fetch failed|timed?[_ -]?out|net::err_|err_(?:connection_|name_not_resolved|internet_disconnected)|ns_error_(?:net_|connection_|unknown_host|offline)/i
 
 export class AuthService {
     private static signInInProgress: Promise<AuthResult> | null = null
@@ -79,9 +81,11 @@ export class AuthService {
                 redirected = await chrome.identity.launchWebAuthFlow({ url: url.href, interactive: true })
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error)
-                return WINDOW_CLOSED.test(message)
-                    ? failed('CANCELLED', 'Sign-in window closed')
-                    : failed('NETWORK_ERROR', message)
+                if (WINDOW_ALREADY_OPEN.test(message)) return failed('WINDOW_ALREADY_OPEN', message)
+                if (!NETWORK_FAILURE.test(String(error)) && WINDOW_CLOSED.test(message)) {
+                    return failed('CANCELLED', 'Sign-in window closed')
+                }
+                throw error
             }
             if (!redirected) return failed('CANCELLED', 'Sign-in window closed')
 
@@ -109,7 +113,8 @@ export class AuthService {
             if (!isExtensionSession(data)) return failed('SIGN_IN_FAILED', 'Unreadable answer from Supertry')
             return await this.saveSession(data)
         } catch (error) {
-            return failed('NETWORK_ERROR', error instanceof Error ? error.message : String(error))
+            const message = error instanceof Error ? error.message : String(error)
+            return failed(NETWORK_FAILURE.test(String(error)) ? 'NETWORK_ERROR' : 'SIGN_IN_FAILED', message)
         }
     }
 
@@ -124,7 +129,7 @@ export class AuthService {
         }
 
         // Check subscription
-        const subscription = await this.checkSubscription(session.token)
+        const subscription = await this.checkSubscription(session.token, user.id)
 
         // Default 7 days if the server sends no readable date
         const serverExpiry = session.expiresAt ? Date.parse(session.expiresAt) : NaN
@@ -150,6 +155,7 @@ export class AuthService {
                     headers: {
                         'Authorization': `Bearer ${token}`,
                     },
+                    signal: AbortSignal.timeout(config.auth.signInTimeoutMs),
                 }).catch(() => {
                     // Ignore server errors during logout
                 })
@@ -192,7 +198,7 @@ export class AuthService {
     /**
      * Check subscription status from Supertry
      */
-    static async checkSubscription(token?: string): Promise<SubscriptionStatus> {
+    static async checkSubscription(token?: string, signingInUserId?: string): Promise<SubscriptionStatus> {
         const defaultFree: SubscriptionStatus = {
             isActive: false,
             plan: 'free',
@@ -200,6 +206,7 @@ export class AuthService {
             expiresAt: null,
             cancelAtPeriodEnd: false,
         }
+        const signal = AbortSignal.timeout(config.auth.signInTimeoutMs)
 
         try {
             const accessToken = token || await AuthState.getAccessToken()
@@ -213,6 +220,7 @@ export class AuthService {
                 headers: {
                     'Authorization': `Bearer ${accessToken}`,
                 },
+                signal,
             })
 
             if (!response.ok) {
@@ -246,6 +254,10 @@ export class AuthService {
             return status
         } catch (error) {
             console.error('[BlueTab][Auth] Subscription check failed:', error)
+            if (signal.aborted && signingInUserId !== undefined) {
+                const stored = await AuthState.getAuthState()
+                if (stored.user?.id === signingInUserId) return stored.subscription ?? defaultFree
+            }
             return defaultFree
         }
     }
@@ -267,6 +279,7 @@ export class AuthService {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                 },
+                signal: AbortSignal.timeout(config.auth.signInTimeoutMs),
             })
 
             if (!response.ok) {
@@ -317,6 +330,7 @@ export class AuthService {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                 },
+                signal: AbortSignal.timeout(config.auth.signInTimeoutMs),
             })
 
             if (!response.ok) {

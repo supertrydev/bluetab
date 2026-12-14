@@ -150,9 +150,6 @@ export const BRAIN_DUMP_INBOX_KEY = 'brain_dump_inbox' as const;
 /** chrome.storage.local key for the Brain Dump preferences (BrainDumpPrefs). */
 export const BRAIN_DUMP_PREFS_KEY = 'brain_dump_prefs' as const;
 
-/** RingBuffer capacity for the Brain Dump Inbox (entries beyond this are evicted oldest-first). */
-export const BRAIN_DUMP_CAPACITY = 200;
-
 // ---------------------------------------------------------------------------
 // Phase 12 sub-feature settings interfaces + Zod schemas
 // ---------------------------------------------------------------------------

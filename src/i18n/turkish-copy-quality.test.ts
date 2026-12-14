@@ -38,6 +38,7 @@ const MIGRATED_HARDCODED_COPY = Object.fromEntries(
             || key.startsWith('sidepanel.actionBar.')
             || key === 'aiNotice.items.chat'
             || key === 'aiNotice.items.openTabs'
+            || key === 'auth.login.consentDenied'
             || key === 'sidepanel.teamsSession.noGroupsSharedYet'
             || key.startsWith('sidepanel.teamsPreSession.') && [
                 'signInToHost',

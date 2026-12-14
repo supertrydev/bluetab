@@ -1,4 +1,5 @@
 import { matchesSearch, normalizeForSearch, findSearchMatch } from '@/utils/search-text';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { deleteGroupsWithUndo } from '@/services/group-deletion';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import React, { useState, useEffect } from 'react';
@@ -691,7 +692,7 @@ export function GroupsPanel() {
                                     className="flex min-h-7 min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 py-1.5 text-start text-xs cursor-pointer disabled:cursor-not-allowed"
                                     title={group.locked ? t('components.masonry.unlockRestore') : isolateBidi(tab.url, 'ltr')}
                                 >
-                                    <img src={tab.favicon || '/icons/default-favicon.png'} alt="" className="w-3.5 h-3.5 flex-shrink-0" onError={(e) => { e.currentTarget.src = '/icons/default-favicon.png'; }} />
+                                    <img src={tab.favicon || FALLBACK_FAVICON} alt="" className="w-3.5 h-3.5 flex-shrink-0" onError={(e) => { e.currentTarget.src = FALLBACK_FAVICON; }} />
                                     <span className="truncate text-muted-foreground"><bdi dir="auto">{highlightMatch(tab.title, search)}</bdi></span>
                                 </button>
                                 {!group.locked && (

@@ -91,6 +91,10 @@
       "title": "Entrar no Bluetab",
       "description": "Entre com sua conta da Supertry para desbloquear recursos premium",
       "failed": "Não foi possível entrar",
+      "windowAlreadyOpen": "Já existe uma janela de login aberta. Termine de entrar por lá ou feche a janela e tente novamente.",
+      "networkError": "Não foi possível conectar à Supertry. Verifique sua conexão com a internet e tente novamente.",
+      "rateLimited": "Houve muitas tentativas de login. Aguarde um minuto e tente novamente.",
+      "consentDenied": "Para entrar, precisamos da sua permissão para enviar dados da conta e de sincronização à Supertry. Para continuar, aceite quando o Firefox pedir sua permissão.",
       "email": "E-mail",
       "signingIn": "Entrando...",
       "withSupertry": "Entre ou cadastre-se com a Supertry",
@@ -465,9 +469,14 @@
       "createToken": "Criar token",
       "noClients": "Nenhum app conectado ainda. Conecte um acima.",
       "enableLabel": "Permitir que apps de IA usem o Bluetab",
-      "enableDescription": "Envia um snapshot privado dos seus grupos, projetos e notas do Brain Dump para que os apps conectados possam lê-los.",
+      "enableDescription": "O Bluetab guarda um snapshot dos seus grupos, projetos e notas do Brain Dump nos servidores da Supertry para que os apps conectados possam ler esses dados. Ao contrário da sincronização, esse snapshot não tem criptografia de ponta a ponta.",
       "enableAria": "Permitir que apps de IA usem o Bluetab",
       "serverOff": "Desligado. Nenhum snapshot novo é enviado; os apps conectados continuam vendo o último.",
+      "brainDumpTools": {
+        "list": "Lista as notas do Brain Dump e o contexto das páginas na captura mais recente. Caixas de entrada com muitas notas podem mostrar apenas as mais recentes.",
+        "get": "Busca uma nota do Brain Dump pelo ID na captura mais recente. Capturas grandes podem omitir notas mais antigas.",
+        "add": "Adiciona uma nota ao Brain Dump e mantém todas as notas existentes. Você pode vinculá-la ao título e à URL de uma página. A alteração entra na fila e é aplicada na próxima vez que a extensão Bluetab for aberta."
+      },
       "connectedClients": "Apps conectados",
       "serverUrl": "URL do servidor",
       "personalTokenDescription": "Somente para apps que não conseguem entrar com OAuth e precisam de um cabeçalho Authorization fixo. Os tokens valem por 90 dias.",
@@ -510,7 +519,7 @@
       "failTooLarge": "o snapshot é grande demais",
       "failServer": "erro no servidor, tente mais tarde",
       "uploadNow": "Enviar agora",
-      "writesNote": "As mudanças feitas por apps de IA são aplicadas quando o Bluetab está aberto no seu navegador.",
+      "writesNote": "O Bluetab aplica as mudanças feitas por apps de IA quando está aberto no navegador e você está conectado à sua conta. Isso inclui mudanças feitas enquanto o Bluetab estava fechado.",
       "readOnlyUrl": "URL somente leitura: os apps podem ler, mas não alterar nada",
       "testConnection": "Testar conexão",
       "testing": "Testando...",
@@ -526,9 +535,10 @@
       "chooseApp": "Escolha seu app",
       "otherApp": "Outro",
       "approveStep": "Aprove o Bluetab na página da Supertry que abrir.",
-      "claudeStep1": "No Claude, abra Configurações > Conectores e escolha Adicionar conector personalizado.",
-      "claudeStep2": "Dê o nome Bluetab, cole a URL do servidor, selecione Adicionar e depois Conectar.",
-      "openClaude": "Abrir conectores do Claude",
+      "claudeStep1": "Selecione Conectar.",
+      "claudeStep2": "Entre na Supertry e autorize o acesso.",
+      "openClaude": "Abrir o Bluetab no Claude",
+      "claudeFallback": "Se precisar, vá a Configurações > Conectores, selecione Adicionar conector personalizado e cole esta URL:",
       "chatgptInstall": "Abra o Bluetab no ChatGPT e instale-o se for solicitado.",
       "chatgptConnect": "Selecione Conectar, entre na Supertry e autorize o acesso.",
       "openBluetabInChatgpt": "Abrir o Bluetab no ChatGPT",
@@ -1294,6 +1304,7 @@
     "goBack": "Voltar",
     "endFocus": "Encerrar foco",
     "confirmEnd": "Tem certeza? Restam {{remaining}} nesta sessão.",
+    "confirmEndWithoutTime": "Tem certeza de que quer encerrar o foco?",
     "confirmEndButton": "Sim, encerrar",
     "motivations": {
       "0": "Mantenha o foco. Você consegue.",
@@ -1627,6 +1638,10 @@
         "featureButton": "Sugerir um recurso"
       },
       "changelog": {
+        "v2_2_0_1": "Navegue pelos arquivos em uma linha do tempo e filtre por data, proteção ou etiqueta.",
+        "v2_2_0_2": "O Brain Dump guarda todas as notas; ele não apaga mais as mais antigas depois de 200.",
+        "v2_2_0_3": "Alterações dos apps de IA feitas com o Bluetab fechado são aplicadas na próxima vez que ele abrir.",
+        "v2_2_0_4": "Restaurar um backup traz de volta o que está faltando e mantém todo o resto como está.",
         "v1_0_7_1": "Excluiu um grupo por engano? Você pode desfazer a ação em até 10 segundos.",
         "v1_0_7_2": "Agora seus grupos salvos, etiquetas, projetos e notas do Brain Dump têm backup automático uma vez por mês.",
         "v1_0_7_3": "Nomes inteligentes para grupos (Pro) dá nomes aos grupos sem nome assim que você ativa o recurso.",
@@ -2543,6 +2558,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "O Brain Dump está desativado.",
+      "previousPage": "Página anterior",
+      "nextPage": "Próxima página",
       "featureOffDescription": "Ative-o em Configurações -> Brain Dump para capturar pensamentos com um atalho de teclado.",
       "openSettings": "Abrir configurações do Brain Dump",
       "searchPlaceholder": "Pesquisar dumps...",
@@ -2742,7 +2759,12 @@
       "activeSearch": "Pesquisa: \"{{query}}\"",
       "protectedOnly": "Somente protegidos",
       "unprotectedOnly": "Somente desprotegidos",
-      "dateRangeSet": "Período definido"
+      "dateRangeSet": "Período definido",
+      "label": "Buscar nos arquivos",
+      "allOptions": "Todos",
+      "customDates": "Personalizado",
+      "tags": "Etiquetas",
+      "mostTabs": "Mais abas"
     },
     "list": {
       "loading": "Carregando arquivos...",
@@ -2750,7 +2772,8 @@
       "emptySearch": "Nenhum arquivo corresponde aos critérios de pesquisa. Tente outras palavras ou limpe a pesquisa.",
       "emptyDefault": "Arquive seus grupos de abas para acessá-los depois. É uma ótima forma de salvar sessões para mais tarde!",
       "clearSearch": "Limpar pesquisa",
-      "showing": "Exibindo {{start}}–{{end}} de {{total}} arquivos"
+      "showing": "Exibindo {{start}}–{{end}} de {{total}} arquivos",
+      "groups": "Grupos"
     },
     "item": {
       "protectedArchive": "Arquivo protegido",
@@ -2764,7 +2787,9 @@
       "lastAccessed": "Último acesso: {{date}}",
       "viewArchive": "Ver arquivo",
       "restoreArchive": "Restaurar arquivo",
-      "deleteArchive": "Excluir arquivo"
+      "deleteArchive": "Excluir arquivo",
+      "tabCount_one": "{{count}} aba",
+      "tabCount_other": "{{count}} abas"
     },
     "view": {
       "enterPassword": "Digite uma senha",
@@ -3369,7 +3394,7 @@
     "memoryNoticeTitle": "Suas abas continuam aqui",
     "memoryNoticeBody": "Suas abas estão abertas no navegador. Nada foi perdido. Salve-as novamente com Alt+S para colocá-las no mesmo grupo, com seu nome, cor e etiquetas.",
     "closesIn": "Fecha em {{count}} s",
-    "restoreSavedData": "As duas opções também restauram grupos salvos, etiquetas, projetos, entradas do Brain Dump e arquivos. Os registros correspondentes voltam à versão do backup; os demais dados salvos são mantidos."
+    "restoreSavedData": "As duas opções também restauram os dados salvos. O Bluetab recupera os itens que faltam e substitui os itens correspondentes pelas versões do backup. Os outros itens salvos ficam como estão."
   },
   "managerWelcome": {
     "title": "Boas-vindas ao Bluetab",

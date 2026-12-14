@@ -10,6 +10,10 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "english": "Open-tab Organize sends eligible tab titles, addresses without query strings or fragments, and existing browser group names from this window.",
     "turkish": "Açık sekmeleri düzenlerken uygun sekmelerin başlıkları, sorgu ve parça bilgisi çıkarılmış adresleri ve bu penceredeki mevcut tarayıcı gruplarının adları gönderilir.",
   },
+  "auth.login.consentDenied": {
+    "english": "Signing in needs your permission to send account and sync data to Supertry. Allow it in the Firefox prompt to continue.",
+    "turkish": "Giriş yapmak için hesap ve senkronizasyon verilerinin Supertry'ye gönderilmesine izin vermen gerekiyor. Devam etmek için Firefox'un gösterdiği pencerede izin ver.",
+  },
   "components.a11y.breadcrumb": {
     "english": "breadcrumb",
     "turkish": "içerik yolu",

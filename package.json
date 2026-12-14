@@ -1,6 +1,6 @@
 {
     "name": "bluetab",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "private": true,
     "description": "Bluetab: a calm, private tab manager for Chrome and Firefox",
     "license": "AGPL-3.0-only",
@@ -20,6 +20,7 @@
         "build:firefox": "BLUETAB_BROWSER=firefox vite build && node scripts/ci/check-content-scripts.cjs dist-firefox && node scripts/ci/check-bundle-budget.cjs dist-firefox --target firefox",
         "lint:firefox": "web-ext lint --source-dir dist-firefox --self-hosted=false",
         "package:amo": "npm run build:firefox && npm run lint:firefox && node scripts/package-amo.cjs",
+        "release:prepare": "node scripts/release/prepare.cjs",
         "test": "jest",
         "lint": "eslint src",
         "type-check": "tsc --noEmit",

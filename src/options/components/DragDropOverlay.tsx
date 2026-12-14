@@ -3,15 +3,13 @@ import { useState, useCallback } from 'react';
 import { FolderPlus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Storage } from '@/utils/storage';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { GroupMemoryStorageService } from '@/utils/group-memory-storage';
 import { ToastManager } from '@/components/Toast';
 import { isolateBidi } from '@/i18n/bidi';
 import { useTabSelectionContext } from '@/contexts/TabSelectionContext';
 import type { TabGroup, TabItem } from '@/types/models';
 import type { BluetSharedRef } from '@/types/bluet';
-
-const FALLBACK_FAVICON =
-    'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22gray%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22/%3E%3C/svg%3E';
 
 function safeFaviconSrc(value: string | undefined): string {
     if (!value) return FALLBACK_FAVICON;

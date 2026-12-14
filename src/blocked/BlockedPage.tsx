@@ -359,9 +359,11 @@ const BlockedPage = () => {
               className="flex-1 flex flex-col gap-2"
             >
               <p className="text-xs text-danger font-medium">
-                {t('blocked.confirmEnd', {
-                  remaining: isolateBidi(formatRemainingText(remaining), 'ltr'),
-                })}
+                {pomodoroState?.isActive && pomodoroState.mode !== 'flowtime'
+                  ? t('blocked.confirmEnd', {
+                      remaining: isolateBidi(formatRemainingText(remaining), 'ltr'),
+                    })
+                  : t('blocked.confirmEndWithoutTime')}
               </p>
               <div className="flex gap-2">
                 <button

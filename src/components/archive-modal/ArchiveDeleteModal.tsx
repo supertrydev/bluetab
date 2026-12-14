@@ -14,6 +14,7 @@ import { ArchiveService } from '../../services/archive-service';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isolateBidi } from '@/i18n/bidi';
+import { formatDate } from '@/i18n/format';
 
 interface ArchiveDeleteModalProps {
     isOpen: boolean;
@@ -29,52 +30,36 @@ export function ArchiveDeleteModal({ isOpen, onClose, archive, onDelete, returnF
     const [error, setError] = useState('');
     const [isDeleting, setIsDeleting] = useState(false);
     useEffect(() => {
-        if (!isOpen) {
-            setPassword('');
-            setError('');
-        }
-    }, [isOpen]);
+        setPassword('');
+        setError('');
+    }, [isOpen, archive]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!archive) return;
+        if (!archive || isDeleting) return;
 
-        if (archive.protection.passwordProtected) {
-            if (!password.trim()) {
-                setError(t('archive.view.enterPassword'));
-                return;
-            }
+        const protectedArchive = archive.protection.passwordProtected;
+        if (protectedArchive && !password.trim()) {
+            setError(t('archive.view.enterPassword'));
+            return;
+        }
 
-            // Verify password before deleting
-            setIsDeleting(true);
-            setError('');
-
-            try {
+        setIsDeleting(true);
+        setError('');
+        try {
+            if (protectedArchive) {
                 const result = await ArchiveService.verifyArchivePassword(archive.id, password);
                 if (!result.success) {
                     setError(t('archive.view.incorrectPassword'));
-                    setIsDeleting(false);
                     return;
                 }
-
-                await onDelete(password);
-                onClose();
-            } catch (err) {
-                setError((err as Error).message || t('components.archive.deleteFailed'));
-            } finally {
-                setIsDeleting(false);
             }
-        } else {
-            // No password needed
-            setIsDeleting(true);
-            try {
-                await onDelete();
-                onClose();
-            } catch (err) {
-                setError((err as Error).message || t('components.archive.deleteFailed'));
-            } finally {
-                setIsDeleting(false);
-            }
+            await onDelete(protectedArchive ? password : undefined);
+            onClose();
+        } catch (err) {
+            setError((err as Error).message || t('components.archive.deleteFailed'));
+        } finally {
+            setIsDeleting(false);
         }
     };
 
@@ -86,9 +71,10 @@ export function ArchiveDeleteModal({ isOpen, onClose, archive, onDelete, returnF
         : archive.originalGroup.name;
 
     return (
-        <Dialog open={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
+        <Dialog open={isOpen} onOpenChange={open => { if (!open && !isDeleting) onClose(); }}>
             <DialogContent
                 className="w-[min(32rem,calc(100vw-2rem))] space-y-0 p-0"
+                closeDisabled={isDeleting}
                 onCloseAutoFocus={returnFocus ? event => {
                     event.preventDefault();
                     returnFocus();
@@ -118,11 +104,12 @@ export function ArchiveDeleteModal({ isOpen, onClose, archive, onDelete, returnF
 
                         {isPasswordProtected ? (
                             <>
+                                <p className="text-xs text-text-muted"><bdi>{formatDate(archive.metadata.archivedDate)}</bdi></p>
                                 <ArchivePasswordNotice
                                     description={t('components.archive.encryptedDelete')}
                                     hint={archive.protection.passwordHint}
                                 />
-                                <ArchivePasswordField value={password} onChange={setPassword} error={error} />
+                                <ArchivePasswordField key={archive.id} value={password} onChange={setPassword} error={error} />
                             </>
                         ) : error && (
                             <p role="alert" dir="auto" className="text-sm text-danger">{error}</p>
@@ -130,7 +117,7 @@ export function ArchiveDeleteModal({ isOpen, onClose, archive, onDelete, returnF
                     </div>
 
                     <DialogFooter className="px-5 py-4 border-t border-border bg-transparent">
-                        <Button type="button" variant="outline" className="border-field hover:border-ring" onClick={onClose}>
+                        <Button type="button" variant="outline" className="border-field hover:border-ring" onClick={onClose} disabled={isDeleting}>
                             {t('common.cancel')}
                         </Button>
                         <Button

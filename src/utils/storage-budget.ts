@@ -25,7 +25,6 @@ export const STORAGE_BUDGETS = {
   RSS: 1 * 1024 * 1024,                   // 1MB — Phase 4 RSS articles
   BACKUPS: 512 * 1024,                    // 512KB — Phase 2 session backups
   AI: 200 * 1024,                         // 200KB — Phase 5 AI history + settings
-  BRAIN_DUMP: 200 * 1024,                 // 200KB — Brain Dump inbox (RingBuffer-bounded)
   WARN_THRESHOLD: 0.80,                   // Warn at 80% total usage
   CRITICAL_THRESHOLD: 0.90,              // Critical at 90% total usage
 } as const;

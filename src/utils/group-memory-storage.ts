@@ -26,7 +26,7 @@ interface IntegrationSettings {
  * when a tab from a previously removed group is saved again
  */
 
-interface GroupMemoryData {
+export interface GroupMemoryData {
     groups: Record<string, RememberedGroup>;  // groupId -> RememberedGroup
     urlIndex: Record<string, string>;         // normalizedUrl -> groupId (for fast lookup)
 }

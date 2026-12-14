@@ -79,6 +79,15 @@ const SHORTCUTS = [
 
 const CHANGELOG = [
   {
+    version: '2.2.0',
+    changeKeys: [
+      'options.helpPage.changelog.v2_2_0_1',
+      'options.helpPage.changelog.v2_2_0_2',
+      'options.helpPage.changelog.v2_2_0_3',
+      'options.helpPage.changelog.v2_2_0_4',
+    ],
+  },
+  {
     version: '2.1.0',
     changeKeys: ['options.helpPage.changelog.v2_1_0_1'],
   },

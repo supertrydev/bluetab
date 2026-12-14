@@ -45,6 +45,7 @@ import { AuthService } from '../services/auth-service';
 import { getAccessToken } from '../utils/auth-state';
 import { SyncEngine } from '../services/sync-engine';
 import { MCPServerService } from '../services/mcp-server-service';
+import { pickupMCPWrites } from '../services/mcp-write-queue';
 import { BluetBridgeService, findChangedGroupIds, debouncedBluetSync } from '../services/bluet-bridge-service';
 import { ALARM_NAMES } from '../config/alarms';
 import { ensureCoreAlarms as reconcileCoreAlarms, watchCoreAlarmChanges } from './core-alarms';
@@ -94,6 +95,7 @@ import { LinearAutoSyncService } from '../services/linear-auto-sync';
 import { TodoistAutoSyncService } from '../services/todoist-auto-sync';
 import { SlackAutoSyncService } from '../services/slack-auto-sync';
 import { config } from '../config/config';
+import type { StoredAuthData } from '../types/auth';
 import { hasSeenAINotice } from '../services/ai-notice';
 import { DiscordAutoSyncService } from '../services/discord-auto-sync';
 import { ensureFloatingButtonContentScript } from '../services/floating-button-content-script';
@@ -529,6 +531,7 @@ AdhdTabActivityTracker.rehydrate().catch((err) => {
 // Initialize sync engine on startup
 initializeSyncEngine();
 scheduleMcpSnapshotRefresh('service-worker-load').catch(() => {});
+void pickupMCPWrites();
 
 // Initialize Linear auto-sync service
 LinearAutoSyncService.start().catch((err) => {
@@ -620,6 +623,8 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
                 });
             }
         }
+    } else if (alarm.name === ALARM_NAMES.MCP_WRITE_RETRY) {
+        await pickupMCPWrites();
     } else if (alarm.name === ALARM_NAMES.SYNC_POLL) {
         // A poll alarm left over from an older version: sync is not set up here.
         if (!(await SyncEngine.isSetup())) {
@@ -1022,8 +1027,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     // Phase 9 — Brain Dump save path. Content-script modal sends this on
-    // Enter; BrainDumpService.add trims + validates + persists via the
-    // RingBuffer(200). Returns {success: true} or {success: false, error}.
+    // Enter; BrainDumpService.add trims, validates, and saves the capture.
+    // Returns {success: true} or {success: false, error}.
     //
     // Plan 14-07 (INTEG-11): the message MAY also carry a destinationOverride
     // = {integrationId, accountId}. After local save, if present, the SW
@@ -1932,7 +1937,15 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 });
 
 // Listen for storage changes to update context menus when groups, settings or projects change
-chrome.storage.onChanged.addListener(async (changes) => {
+chrome.storage.onChanged.addListener(async (changes, areaName) => {
+    if (areaName === 'local') {
+        const authChange = changes[config.storage.keys.authToken];
+        const before = (authChange?.oldValue as StoredAuthData | undefined)?.user?.id;
+        const after = (authChange?.newValue as StoredAuthData | undefined)?.user?.id;
+        if ((after && after !== before) || changes.mcp_server_enabled?.newValue === true) {
+            void pickupMCPWrites();
+        }
+    }
     if (Object.keys(changes).some((key) => MCP_SNAPSHOT_SOURCE_KEYS.has(key))) {
         MCPServerService.scheduleSnapshotPush();
     }

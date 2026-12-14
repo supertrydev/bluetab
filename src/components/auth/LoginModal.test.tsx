@@ -79,10 +79,16 @@ it('goes back to normal without an error when cancelled', async () => {
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it('shows a translated error when sign-in fails, and clears it on the next try', async () => {
-  signIn.mockResolvedValueOnce({ success: false, errorCode: 'SIGN_IN_FAILED', error: 'internal detail' });
+it.each([
+  ['WINDOW_ALREADY_OPEN', 'auth.login.windowAlreadyOpen'],
+  ['NETWORK_ERROR', 'auth.login.networkError'],
+  ['RATE_LIMITED', 'auth.login.rateLimited'],
+  ['SIGN_IN_FAILED', 'auth.login.failed'],
+  [undefined, 'auth.login.failed'],
+])('shows the translated message for %s and clears it on the next try', async (errorCode, key) => {
+  signIn.mockResolvedValueOnce({ success: false, errorCode, error: 'internal detail' });
   await press();
-  expect(document.querySelector('[role="alert"]')?.textContent).toBe('auth.login.failed');
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(key);
   await press();
   expect(document.querySelector('[role="alert"]')).toBeNull();
 });
@@ -91,7 +97,7 @@ it('asks for the Firefox consent before anything else and stops without it', asy
   jest.spyOn(platform, 'requestAccountDataConsent').mockResolvedValue(false);
   await press();
   expect(signIn).not.toHaveBeenCalled();
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain('permission');
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe('auth.login.consentDenied');
 });
 
 it.each([

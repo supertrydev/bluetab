@@ -25,6 +25,7 @@ import type { TabGroup, Tag, Project } from '@/types/models';
 import type { BrainDumpEntry } from '@/types/adhd';
 import type { ArchiveStorage } from '@/types/archive';
 import type { NotificationSound } from '@/types/rss';
+import type { GroupMemoryData } from '@/utils/group-memory-storage';
 
 // ---------------------------------------------------------------------------
 // Pomodoro types
@@ -155,6 +156,7 @@ export interface BackupSavedData {
   projects: Project[];
   brain_dump_inbox: BrainDumpEntry[];
   archivedGroups: ArchiveStorage | null;
+  groupMemory?: GroupMemoryData;
   /** Absent in snapshots from before feeds were backed up. */
   rss?: RSSBackup;
 }

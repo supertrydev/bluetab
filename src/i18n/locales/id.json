@@ -91,6 +91,10 @@
       "title": "Masuk ke Bluetab",
       "description": "Masuk dengan akun Supertry untuk membuka fitur premium",
       "failed": "Gagal masuk",
+      "windowAlreadyOpen": "Jendela masuk sudah terbuka. Selesaikan proses masuk di sana, atau tutup jendelanya dan coba lagi.",
+      "networkError": "Tidak dapat terhubung ke Supertry. Periksa koneksi internet Anda dan coba lagi.",
+      "rateLimited": "Terlalu banyak percobaan masuk. Tunggu satu menit dan coba lagi.",
+      "consentDenied": "Untuk masuk, kami memerlukan izin Anda untuk mengirim data akun dan sinkronisasi ke Supertry. Berikan izin saat Firefox memintanya untuk melanjutkan.",
       "email": "Email",
       "signingIn": "Sedang masuk...",
       "withSupertry": "Masuk atau daftar dengan Supertry",
@@ -465,9 +469,14 @@
       "createToken": "Buat token",
       "noClients": "Belum ada aplikasi yang terhubung. Hubungkan satu di atas.",
       "enableLabel": "Izinkan aplikasi AI menggunakan Bluetab",
-      "enableDescription": "Mengunggah snapshot pribadi grup, proyek, dan catatan Brain Dump Anda agar aplikasi yang terhubung dapat membacanya.",
+      "enableDescription": "Bluetab menyimpan snapshot grup, proyek, dan catatan Brain Dump Anda di server Supertry agar aplikasi yang terhubung dapat membacanya. Berbeda dengan sinkronisasi, snapshot ini tidak dienkripsi dari ujung ke ujung.",
       "enableAria": "Izinkan aplikasi AI menggunakan Bluetab",
       "serverOff": "Nonaktif. Tidak ada snapshot baru yang diunggah; aplikasi yang terhubung tetap melihat snapshot terakhir.",
+      "brainDumpTools": {
+        "list": "Menampilkan daftar catatan Brain Dump dan konteks halamannya dari snapshot terbaru. Kotak masuk dengan banyak catatan mungkin hanya menampilkan catatan terbaru.",
+        "get": "Mengambil catatan Brain Dump berdasarkan ID dari snapshot terbaru. Snapshot berukuran besar mungkin tidak menyertakan catatan lama.",
+        "add": "Menambahkan catatan Brain Dump dan mempertahankan semua catatan yang sudah ada. Anda dapat menautkannya ke judul dan URL halaman. Perubahan masuk antrean dan diterapkan saat ekstensi Bluetab dibuka lagi."
+      },
       "connectedClients": "Aplikasi terhubung",
       "serverUrl": "URL Server",
       "personalTokenDescription": "Hanya untuk aplikasi yang tidak dapat masuk dengan OAuth dan memerlukan header Authorization tetap. Token berlaku 90 hari.",
@@ -510,7 +519,7 @@
       "failTooLarge": "snapshot terlalu besar",
       "failServer": "kesalahan server, coba lagi nanti",
       "uploadNow": "Unggah sekarang",
-      "writesNote": "Perubahan dari aplikasi AI diterapkan saat Bluetab terbuka di browser Anda.",
+      "writesNote": "Perubahan dari aplikasi AI diterapkan saat Bluetab terbuka di browser dan Anda sudah masuk. Ini termasuk perubahan yang dibuat saat Bluetab tidak terbuka.",
       "readOnlyUrl": "URL hanya-baca: aplikasi dapat membaca tetapi tidak dapat mengubah apa pun",
       "testConnection": "Uji koneksi",
       "testing": "Menguji...",
@@ -526,9 +535,10 @@
       "chooseApp": "Pilih aplikasi Anda",
       "otherApp": "Lainnya",
       "approveStep": "Setujui Bluetab di halaman Supertry yang terbuka.",
-      "claudeStep1": "Di Claude, buka Pengaturan > Konektor lalu pilih Tambahkan konektor kustom.",
-      "claudeStep2": "Beri nama Bluetab, tempel URL server, pilih Tambahkan lalu Hubungkan.",
-      "openClaude": "Buka konektor Claude",
+      "claudeStep1": "Pilih Hubungkan.",
+      "claudeStep2": "Masuk ke Supertry, lalu setujui akses.",
+      "openClaude": "Buka Bluetab di Claude",
+      "claudeFallback": "Jika perlu, buka Pengaturan > Konektor, pilih Tambahkan konektor kustom, lalu tempel URL ini:",
       "chatgptInstall": "Buka Bluetab di ChatGPT dan instal jika diminta.",
       "chatgptConnect": "Pilih Hubungkan, masuk ke Supertry, lalu setujui akses.",
       "openBluetabInChatgpt": "Buka Bluetab di ChatGPT",
@@ -1294,6 +1304,7 @@
     "goBack": "Kembali",
     "endFocus": "Akhiri Fokus",
     "confirmEnd": "Anda yakin? Masih tersisa {{remaining}} dalam sesi ini.",
+    "confirmEndWithoutTime": "Anda yakin ingin mengakhiri fokus?",
     "confirmEndButton": "Ya, akhiri",
     "motivations": {
       "0": "Tetap fokus. Anda pasti bisa.",
@@ -1627,6 +1638,10 @@
         "featureButton": "Sarankan Fitur"
       },
       "changelog": {
+        "v2_2_0_1": "Jelajahi arsip dalam linimasa dan saring menurut tanggal, perlindungan, atau tag.",
+        "v2_2_0_2": "Brain Dump menyimpan semua catatan; catatan terlama tidak lagi dihapus setelah 200.",
+        "v2_2_0_3": "Perubahan dari aplikasi AI saat Bluetab tertutup diterapkan saat Bluetab dibuka lagi.",
+        "v2_2_0_4": "Memulihkan cadangan mengembalikan yang hilang dan membiarkan yang lain tetap seperti semula.",
         "v1_0_7_1": "Tidak sengaja menghapus grup? Anda dapat membatalkannya dalam 10 detik.",
         "v1_0_7_2": "Grup tersimpan, tag, proyek, dan catatan Brain Dump Anda kini dicadangkan secara otomatis sebulan sekali.",
         "v1_0_7_3": "Penamaan Grup Pintar (Pro) memberi nama pada grup yang belum bernama begitu fitur ini diaktifkan.",
@@ -2543,6 +2558,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "Brain Dump nonaktif.",
+      "previousPage": "Halaman sebelumnya",
+      "nextPage": "Halaman berikutnya",
       "featureOffDescription": "Aktifkan di Pengaturan -> Brain Dump untuk mencatat pikiran dengan pintasan keyboard.",
       "openSettings": "Buka pengaturan Brain Dump",
       "searchPlaceholder": "Cari dump...",
@@ -2742,7 +2759,12 @@
       "activeSearch": "Pencarian: \"{{query}}\"",
       "protectedOnly": "Hanya yang dilindungi",
       "unprotectedOnly": "Hanya yang tidak dilindungi",
-      "dateRangeSet": "Rentang tanggal ditetapkan"
+      "dateRangeSet": "Rentang tanggal ditetapkan",
+      "label": "Cari arsip",
+      "allOptions": "Semua",
+      "customDates": "Khusus",
+      "tags": "Tag",
+      "mostTabs": "Tab terbanyak"
     },
     "list": {
       "loading": "Memuat arsip...",
@@ -2750,7 +2772,8 @@
       "emptySearch": "Tidak ada arsip yang cocok dengan pencarian Anda. Coba kata kunci lain atau hapus pencarian.",
       "emptyDefault": "Arsipkan grup tab agar dapat dibuka lagi nanti. Cara praktis untuk menyimpan sesi Anda!",
       "clearSearch": "Hapus Pencarian",
-      "showing": "Menampilkan {{start}}-{{end}} dari {{total}} arsip"
+      "showing": "Menampilkan {{start}}-{{end}} dari {{total}} arsip",
+      "groups": "Grup"
     },
     "item": {
       "protectedArchive": "Arsip Dilindungi",
@@ -2764,7 +2787,9 @@
       "lastAccessed": "Terakhir diakses: {{date}}",
       "viewArchive": "Lihat Arsip",
       "restoreArchive": "Pulihkan Arsip",
-      "deleteArchive": "Hapus Arsip"
+      "deleteArchive": "Hapus Arsip",
+      "tabCount_one": "{{count}} tab",
+      "tabCount_other": "{{count}} tab"
     },
     "view": {
       "enterPassword": "Masukkan kata sandi",
@@ -3369,7 +3394,7 @@
     "memoryNoticeTitle": "Tab Anda masih ada",
     "memoryNoticeBody": "Tab Anda terbuka di browser. Tidak ada yang hilang. Simpan lagi dengan Alt+S untuk mengembalikannya ke grup yang sama, beserta nama, warna, dan tagnya.",
     "closesIn": "Menutup dalam {{count}} dtk",
-    "restoreSavedData": "Kedua opsi juga memulihkan grup tersimpan, tag, proyek, entri Brain Dump, dan arsip. Data yang cocok dikembalikan ke versi cadangan; data tersimpan lainnya tetap dipertahankan."
+    "restoreSavedData": "Kedua opsi juga memulihkan data yang tersimpan. Bluetab mengembalikan item yang hilang dari cadangan dan mengganti item yang cocok dengan versi cadangannya. Item tersimpan lainnya tetap seperti semula."
   },
   "managerWelcome": {
     "title": "Selamat datang di Bluetab",

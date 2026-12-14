@@ -1,5 +1,6 @@
 import { StatsService } from '@/services/stats-service';
 import { config } from '@/config/config'
+import { getResolvedLanguage } from '@/i18n'
 import { AIAllowanceService } from '@/services/ai-allowance-service'
 import { getAccessToken } from '@/utils/auth-state'
 import { Storage } from '../utils/storage'
@@ -424,6 +425,7 @@ export async function requestOrganizeCategories(
   let response: Response
 
   try {
+    const language = await getResolvedLanguage()
     response = await fetch(`${config.supertry.apiUrl}${config.ai.organizeEndpoint}`, {
       method: 'POST',
       headers: {
@@ -432,6 +434,7 @@ export async function requestOrganizeCategories(
       },
       body: JSON.stringify({
         ...request,
+        language,
         tabs: request.tabs.map(({ id, title, url, sourceGroupName }) => ({
           id, title: title.slice(0, 160), url, sourceGroupName: sourceGroupName?.slice(0, 120),
         })),

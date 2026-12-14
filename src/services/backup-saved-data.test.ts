@@ -1,7 +1,10 @@
 import { BackupService } from './backup-service';
+import { restoreSavedTabWithBehavior } from './saved-tab-actions';
+import { GroupMemoryStorageService } from '@/utils/group-memory-storage';
 import { Storage } from '@/utils/storage';
 import { ALARM_NAMES } from '@/config/alarms';
 import type { BackupSnapshot, BackupSavedData } from '@/types/productivity';
+import type { RSSArticle, RSSFeed } from '@/types/rss';
 
 let data: Record<string, unknown>;
 const savedData: BackupSavedData = {
@@ -21,16 +24,26 @@ const savedData: BackupSavedData = {
         metadata: { totalArchives: 1, totalSizeBytes: 100, version: '1.0.0' },
     },
 };
+const rssFolder = { id: 'folder', name: 'News', order: 0 };
+const rssFeed: RSSFeed = {
+    id: 'feed', url: 'https://a.example/feed', title: 'A', description: '', siteUrl: 'https://a.example',
+    faviconUrl: '', format: 'rss2', addedAt: 1, lastFetchedAt: 1, nextPollAt: 2, pollIntervalMinutes: 60,
+    unreadCount: 1, isPinned: false, notificationsEnabled: true, folderId: rssFolder.id, category: rssFolder.name,
+};
+const starredArticle: RSSArticle = {
+    id: 'feed:1', feedId: rssFeed.id, guid: '1', title: 'Starred', link: 'https://a.example/1',
+    description: '', thumbnailUrl: '', pubDate: 1, isRead: true, isStarred: true,
+};
 
 beforeEach(() => {
     jest.clearAllMocks();
     data = JSON.parse(JSON.stringify(savedData));
     data.brain_dump_inbox = [{ id: 'thought', text: 'Remember this', createdAt: 1 }];
-    data.rssFolders = [{ id: 'folder', name: 'News', order: 0 }];
-    data.rssFeeds = [{ id: 'feed', url: 'https://a.example/feed', title: 'A', folderId: 'folder', category: 'News', siteUrl: 'https://a.example', pollIntervalMinutes: 60, unreadCount: 1 }];
+    data.rssFolders = [rssFolder];
+    data.rssFeeds = [rssFeed];
     data.rssArticles = { feed: [
-        { id: 'feed:1', feedId: 'feed', guid: '1', title: 'Starred', link: 'https://a.example/1', pubDate: 1, isRead: true, isStarred: true },
-        { id: 'feed:2', feedId: 'feed', guid: '2', title: 'Other', link: 'https://a.example/2', pubDate: 2, isRead: false, isStarred: false },
+        starredArticle,
+        { ...starredArticle, id: 'feed:2', guid: '2', title: 'Other', link: 'https://a.example/2', pubDate: 2, isRead: false, isStarred: false },
     ] };
     jest.spyOn(Storage, 'get').mockImplementation(async key => JSON.parse(JSON.stringify(data[key] ?? null)));
     jest.spyOn(Storage, 'set').mockImplementation(async (key, value) => { data[key] = JSON.parse(JSON.stringify(value)); });
@@ -79,26 +92,156 @@ it('keeps a full saved-data copy only in the newest snapshots', async () => {
     expect(snapshots.map(snapshot => Boolean(snapshot.savedData))).toEqual([false, false, true, true, true]);
 });
 
-it.each(['group', 'window'] as const)('restores all saved data in %s mode without removing newer unrelated records', async mode => {
+it('backs up and restores every note in a 5,000-note inbox above the favicon stripping threshold', async () => {
+    const notes = Array.from({ length: 5000 }, (_, i) => ({
+        id: `note-${i}`,
+        text: `Saved note ${i}`,
+        createdAt: i + 1,
+        tabContext: { url: 'https://example.com/', title: 'Page', favicon: 'https://example.com/favicon.ico' },
+    }));
+    data.brain_dump_inbox = notes;
+
+    await BackupService.capture();
+
+    const snapshot = (data.sessionBackups as BackupSnapshot[])[0];
+    expect(snapshot.sizeBytes).toBeGreaterThan(50 * 1024);
+    expect(snapshot.savedData?.brain_dump_inbox).toEqual(notes);
+
+    data.brain_dump_inbox = [];
+    await BackupService.restore(snapshot.id, 'group');
+    expect(data.brain_dump_inbox).toEqual(notes);
+});
+
+it.each(['group', 'window'] as const)('restores saved lists and encrypted archives by ID in %s mode', async mode => {
+    const keys = ['groups', 'tags', 'projects', 'brain_dump_inbox'] as const;
+    const collections = keys.map(key => {
+        const [record] = data[key] as BackupSavedData[typeof key];
+        const backupOnly = { ...record, id: `${record.id}-backup` };
+        const currentOnly = { ...record, id: `${record.id}-current` };
+        const edited = 'name' in record ? { ...record, name: 'Edited' } : { ...record, text: 'Edited' };
+        data[key] = [record, backupOnly];
+        return { key, record, backupOnly, currentOnly, edited };
+    });
+    const archiveStorage = savedData.archivedGroups!;
+    const archive = archiveStorage.archives.secret;
+    const backupArchive = { ...archive, id: 'backup-archive' };
+    const currentArchive = { ...archive, id: 'current-archive' };
+    data.archivedGroups = { ...archiveStorage, archives: { secret: archive, [backupArchive.id]: backupArchive } };
     await BackupService.capture();
     const snapshot = (data.sessionBackups as BackupSnapshot[])[0];
-    data.groups = [{ id: 'later', name: 'New work' }, { id: 'g', name: 'Changed' }];
-    data.tags = [];
-    data.projects = [];
-    data.brain_dump_inbox = [];
-    data.archivedGroups = null;
-    data.rssFolders = [];
-    data.rssFeeds = [{ id: 'newer', url: 'https://b.example/feed', title: 'B' }];
-    data.rssArticles = {};
+    for (const { key, edited, currentOnly } of collections) data[key] = [currentOnly, edited];
+    data.archivedGroups = {
+        ...archiveStorage,
+        archives: { secret: { ...archive, originalGroup: 'edited-ciphertext' }, [currentArchive.id]: currentArchive },
+    };
+    data.settings = { restoreBehavior: 'removeFromList' };
+    data.backupSettings = { enabled: false, frequency: 'weekly' };
+
     await BackupService.restore(snapshot.id, mode);
-    expect(data.groups).toEqual([...savedData.groups, { id: 'later', name: 'New work' }]);
-    expect(data.tags).toEqual(savedData.tags);
-    expect((data.rssFeeds as { title: string; category?: string }[]).map(feed => [feed.title, feed.category])).toEqual([['B', undefined], ['A', 'News']]);
-    expect(Object.values(data.rssArticles as Record<string, { title: string }[]>).flat().map(article => article.title)).toEqual(['Starred']);
-    expect(data.projects).toEqual(savedData.projects);
-    expect(data.brain_dump_inbox).toEqual(snapshot.savedData?.brain_dump_inbox);
-    expect((data.archivedGroups as BackupSavedData['archivedGroups'])?.archives).toEqual(savedData.archivedGroups?.archives);
-    expect(data.archiveSearchIndex).toEqual([expect.objectContaining({ archiveId: 'secret', isProtected: true, tabTitles: [], tabUrls: [] })]);
+
+    for (const { key, record, backupOnly, currentOnly } of collections) {
+        expect(data[key]).toEqual([record, backupOnly, currentOnly]);
+    }
+    expect(data.archivedGroups).toMatchObject({
+        archives: { secret: archive, [backupArchive.id]: backupArchive, [currentArchive.id]: currentArchive },
+        metadata: { totalArchives: 3 },
+    });
+    expect(data.archiveSearchIndex).toEqual(expect.arrayContaining(
+        [archive, backupArchive, currentArchive].map(({ id }) =>
+            expect.objectContaining({ archiveId: id, isProtected: true, tabTitles: [], tabUrls: [] })),
+    ));
+    expect(data.settings).toEqual({ restoreBehavior: 'removeFromList' });
+    expect(data.backupSettings).toEqual({ enabled: false, frequency: 'weekly' });
+});
+
+it.each(['group', 'window'] as const)('restores feed folders, subscriptions and starred articles by ID in %s mode', async mode => {
+    const backupFolder = { id: 'backup-folder', name: 'Science', order: 1 };
+    const currentFolder = { ...backupFolder, id: 'current-folder', order: 2 };
+    const backupFeed = {
+        ...rssFeed, id: 'backup-feed', url: 'https://b.example/feed',
+        folderId: backupFolder.id, category: backupFolder.name, unreadCount: 3,
+    };
+    const currentFeed = { ...backupFeed, id: 'current-feed', folderId: currentFolder.id, unreadCount: 0 };
+    const backupArticle = { ...starredArticle, id: 'feed:3', guid: '3', title: 'From backup', link: 'https://a.example/3' };
+    const currentArticle = { ...starredArticle, id: 'feed:4', guid: '4', title: 'New star', link: 'https://a.example/4' };
+    data.rssFolders = [rssFolder, backupFolder];
+    data.rssFeeds = [rssFeed, backupFeed];
+    (data.rssArticles as Record<string, RSSArticle[]>).feed.push(backupArticle);
+    await BackupService.capture();
+    const snapshot = (data.sessionBackups as BackupSnapshot[])[0];
+
+    data.rssFolders = [{ ...rssFolder, name: 'Renamed' }, currentFolder];
+    data.rssFeeds = [{ ...rssFeed, url: 'https://changed.example/feed', title: 'Edited', isPinned: true }, currentFeed];
+    data.rssArticles = { feed: [{ ...starredArticle, title: 'Edited', isStarred: false, isRead: false }, currentArticle] };
+    data.rssSettings = { defaultPollIntervalMinutes: 30 };
+
+    await BackupService.restore(snapshot.id, mode);
+
+    expect(data.rssFolders).toHaveLength(3);
+    expect(data.rssFolders).toEqual(expect.arrayContaining([rssFolder, backupFolder, currentFolder]));
+    expect(data.rssFeeds).toHaveLength(3);
+    expect(data.rssFeeds).toEqual(expect.arrayContaining([
+        { ...rssFeed, unreadCount: 0 }, { ...backupFeed, unreadCount: 0 }, currentFeed,
+    ]));
+    const articles = (data.rssArticles as Record<string, RSSArticle[]>).feed;
+    expect(articles).toHaveLength(3);
+    expect(articles).toEqual(expect.arrayContaining([starredArticle, backupArticle, currentArticle]));
+    expect(data.rssSettings).toEqual({ defaultPollIntervalMinutes: 30 });
+});
+
+it.each(['group', 'window'] as const)('restores Group Memory in %s mode and respects permanent removals made before capture', async mode => {
+    const makeTab = (id: string, groupId: string) => ({ id, groupId, url: `https://example.com/${id}`, title: id, timestamp: 1 });
+    const clicked = makeTab('clicked', 'open');
+    const kept = makeTab('kept', 'edited');
+    const deleted = makeTab('deleted', 'edited');
+    const openGroup = { ...savedData.groups[0], id: 'open', tabs: [clicked] };
+    const editedGroup = { ...savedData.groups[0], id: 'edited', tabs: [kept, deleted] };
+    const trimmedGroup = { ...editedGroup, tabs: [kept] };
+    data.groups = [openGroup, editedGroup];
+    data.settings = { restoreBehavior: 'removeFromList', groupMemoryEnabled: true, groupMemoryAutoRemember: true };
+    data['slack_mirror:open'] = { channel: 'channel', ts: '123', accountId: 'account' };
+    await restoreSavedTabWithBehavior({ url: clicked.url, tabId: clicked.id, groupId: openGroup.id, groups: [openGroup, editedGroup] });
+    await GroupMemoryStorageService.rememberGroup(editedGroup);
+    data.groups = [trimmedGroup];
+    await GroupMemoryStorageService.reconcilePermanentGroupChanges([trimmedGroup], [editedGroup.id]);
+
+    const memory = await GroupMemoryStorageService.getMemory();
+    await BackupService.capture();
+    const snapshot = (data.sessionBackups as BackupSnapshot[])[0];
+    expect(snapshot.savedData?.groupMemory).toEqual(memory);
+
+    delete data.groupMemory;
+    await GroupMemoryStorageService.rememberGroup(editedGroup);
+    const later = makeTab('later', 'later');
+    await GroupMemoryStorageService.rememberGroup({ ...savedData.groups[0], id: 'later', tabs: [later] });
+    const laterMemory = await GroupMemoryStorageService.findGroupByUrl(later.url);
+    await BackupService.restore(snapshot.id, mode);
+
+    expect(data.groupMemory).toEqual({
+        groups: { ...memory.groups, later: laterMemory },
+        urlIndex: { ...memory.urlIndex, [later.url]: 'later' },
+    });
+    expect(await GroupMemoryStorageService.findGroupByUrl(clicked.url)).toMatchObject({
+        id: openGroup.id,
+        integrationState: { slackMirror: data['slack_mirror:open'] },
+    });
+    expect(await GroupMemoryStorageService.findGroupByUrl(deleted.url)).toBeNull();
+});
+
+it('restores saved data from snapshots created before Group Memory was backed up', async () => {
+    const snapshot: BackupSnapshot = {
+        id: 'before-group-memory', timestamp: 1, totalTabs: 0, totalGroups: 0, sizeBytes: 100,
+        windows: [], savedData,
+    };
+    data.sessionBackups = [snapshot];
+    data.groups = [];
+    await GroupMemoryStorageService.rememberGroup({ ...savedData.groups[0], id: 'later' });
+    const memory = await GroupMemoryStorageService.getMemory();
+
+    await BackupService.restore(snapshot.id, 'group');
+
+    expect(data.groups).toEqual(savedData.groups);
+    expect(data.groupMemory).toEqual(memory);
 });
 
 it('still opens a legacy snapshot and leaves saved data untouched', async () => {

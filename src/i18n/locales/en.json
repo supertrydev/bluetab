@@ -91,6 +91,10 @@
       "title": "Sign in to Bluetab",
       "description": "Sign in with your Supertry account to unlock premium features",
       "failed": "Sign-in failed",
+      "windowAlreadyOpen": "A sign-in window is already open. Finish signing in there, or close it and try again.",
+      "networkError": "Could not reach Supertry. Check your internet connection and try again.",
+      "rateLimited": "Too many sign-in attempts. Wait a minute and try again.",
+      "consentDenied": "Signing in needs your permission to send account and sync data to Supertry. Allow it in the Firefox prompt to continue.",
       "email": "Email",
       "signingIn": "Signing in...",
       "withSupertry": "Sign in or sign up with Supertry",
@@ -465,9 +469,14 @@
       "createToken": "Create token",
       "noClients": "No apps connected yet. Connect one above.",
       "enableLabel": "Let AI apps use Bluetab",
-      "enableDescription": "Uploads a private snapshot of your groups, projects and Brain Dump notes so connected apps can read them.",
+      "enableDescription": "Bluetab stores a snapshot of your groups, projects and Brain Dump notes on Supertry's servers so connected apps can read it. Unlike sync, this snapshot isn't end-to-end encrypted.",
       "enableAria": "Let AI apps use Bluetab",
       "serverOff": "Off. No new snapshots are uploaded; connected apps still see the last one.",
+      "brainDumpTools": {
+        "list": "List Brain Dump notes and their page context from the latest snapshot. Large inboxes may show only the newest notes.",
+        "get": "Get a Brain Dump note by ID from the latest snapshot. Large snapshots may omit older notes.",
+        "add": "Add a Brain Dump note and keep all existing notes. You can link it to a page title and URL. The change is queued and applied the next time the Bluetab extension is open."
+      },
       "connectedClients": "Connected apps",
       "serverUrl": "Server URL",
       "personalTokenDescription": "Only for apps that cannot sign in with OAuth and need a fixed Authorization header. Tokens last 90 days.",
@@ -510,7 +519,7 @@
       "failTooLarge": "the snapshot is too large",
       "failServer": "server error, try again later",
       "uploadNow": "Upload now",
-      "writesNote": "Changes made by AI apps are applied when Bluetab is open in your browser.",
+      "writesNote": "Bluetab applies changes from AI apps while it's open in your browser and you're signed in. This includes changes made while Bluetab was closed.",
       "readOnlyUrl": "Read-only URL: apps can read but not change anything",
       "testConnection": "Test connection",
       "testing": "Testing...",
@@ -526,9 +535,10 @@
       "chooseApp": "Choose your app",
       "otherApp": "Other",
       "approveStep": "Approve Bluetab on the Supertry page that opens.",
-      "claudeStep1": "In Claude, open Settings > Connectors and choose Add custom connector.",
-      "claudeStep2": "Name it Bluetab, paste the server URL, select Add and then Connect.",
-      "openClaude": "Open Claude connectors",
+      "claudeStep1": "Select Connect.",
+      "claudeStep2": "Sign in to Supertry and approve access.",
+      "openClaude": "Open Bluetab in Claude",
+      "claudeFallback": "If needed, go to Settings > Connectors, choose Add custom connector, and paste this URL:",
       "chatgptInstall": "Open Bluetab in ChatGPT and install it if prompted.",
       "chatgptConnect": "Select Connect, sign in to Supertry, and approve access.",
       "openBluetabInChatgpt": "Open Bluetab in ChatGPT",
@@ -1294,6 +1304,7 @@
     "goBack": "Go Back",
     "endFocus": "End Focus",
     "confirmEnd": "Are you sure? {{remaining}} left in this session.",
+    "confirmEndWithoutTime": "Are you sure you want to end focus?",
     "confirmEndButton": "Yes, end",
     "motivations": {
       "0": "Stay focused. You've got this.",
@@ -1627,6 +1638,10 @@
         "featureButton": "Suggest a Feature"
       },
       "changelog": {
+        "v2_2_0_1": "Browse archives on a timeline and filter them by date, protection or tag.",
+        "v2_2_0_2": "Brain Dump keeps every note; it no longer removes the oldest after 200.",
+        "v2_2_0_3": "Changes from AI apps made while Bluetab was closed are applied the next time it opens.",
+        "v2_2_0_4": "Restoring a backup brings back what is missing and leaves everything else as it is.",
         "v1_0_7_1": "Deleted a group by mistake? Undo it within 10 seconds.",
         "v1_0_7_2": "Your saved groups, tags, projects and Brain Dump notes are now backed up automatically once a month.",
         "v1_0_7_3": "Smart Group Naming (Pro) names unnamed groups as soon as it is on.",
@@ -2543,6 +2558,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "Brain Dump is off.",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
       "featureOffDescription": "Enable it in Settings -> Brain Dump to capture thoughts with a keyboard shortcut.",
       "openSettings": "Open Brain Dump settings",
       "searchPlaceholder": "Search dumps...",
@@ -2742,7 +2759,12 @@
       "activeSearch": "Search: \"{{query}}\"",
       "protectedOnly": "Protected only",
       "unprotectedOnly": "Unprotected only",
-      "dateRangeSet": "Date range set"
+      "dateRangeSet": "Date range set",
+      "label": "Search archives",
+      "allOptions": "All",
+      "customDates": "Custom",
+      "tags": "Tags",
+      "mostTabs": "Most Tabs"
     },
     "list": {
       "loading": "Loading archives...",
@@ -2750,7 +2772,8 @@
       "emptySearch": "No archives match your search criteria. Try different keywords or clear the search.",
       "emptyDefault": "Archive your tab groups to access them later. It's a great way to save sessions for later!",
       "clearSearch": "Clear Search",
-      "showing": "Showing {{start}}-{{end}} of {{total}} archives"
+      "showing": "Showing {{start}}-{{end}} of {{total}} archives",
+      "groups": "Groups"
     },
     "item": {
       "protectedArchive": "Protected Archive",
@@ -2764,7 +2787,9 @@
       "lastAccessed": "Last accessed: {{date}}",
       "viewArchive": "View Archive",
       "restoreArchive": "Restore Archive",
-      "deleteArchive": "Delete Archive"
+      "deleteArchive": "Delete Archive",
+      "tabCount_one": "{{count}} tab",
+      "tabCount_other": "{{count}} tabs"
     },
     "view": {
       "enterPassword": "Please enter a password",
@@ -3369,7 +3394,7 @@
     "memoryNoticeTitle": "Your tabs are still here",
     "memoryNoticeBody": "Your tabs are open in the browser. Nothing was lost. Save them again with Alt+S to put them back in the same group, with its name, color and tags.",
     "closesIn": "Closes in {{count}}s",
-    "restoreSavedData": "Both options also restore saved groups, tags, projects, Brain Dump entries and archives. Matching records return to their backed-up version; other saved data is kept."
+    "restoreSavedData": "Both options also restore saved data. Bluetab brings back missing items from the backup and replaces matching items with their backed-up versions. Other saved items stay as they are."
   },
   "managerWelcome": {
     "title": "Welcome to Bluetab",

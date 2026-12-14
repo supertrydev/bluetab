@@ -18,7 +18,7 @@
 
 import { SyncTransport, type ConnectionState } from './sync-transport'
 import { getLocalDeviceId } from './delta-applier'
-import { MCPServerService } from './mcp-server-service'
+import { pickupMCPWrites, replayLiveMCPWrite } from './mcp-write-queue'
 import { ALARM_NAMES } from '@/config/alarms'
 import type { SyncSSEEventData } from '@/types/sync'
 
@@ -129,7 +129,7 @@ export function isUIOpen(): boolean {
 /**
  * Handle SSE events from the server.
  */
-function handleSSEEvent(event: SyncSSEEventData): void {
+function handleSSEEvent(event: SyncSSEEventData, streamToken: string): void {
   console.log('[SyncRealtime] SSE event:', event.type)
 
   switch (event.type) {
@@ -167,19 +167,9 @@ function handleSSEEvent(event: SyncSSEEventData): void {
       console.error('[SyncRealtime] Server error:', event.message)
       break
 
-    case 'mcp-replay': {
-      // Phase 13 (MCP-07) — async write-queue replay. Supertry buffers
-      // writes for up to 7 days while Bluetab is offline, then pushes
-      // them through this same SSE channel as `mcp-replay` events.
-      // MCPServerService.replayWrite Zod-validates the payload (so a
-      // malformed or unauthenticated event is dropped without breaking
-      // the SSE connection) and applies record-level LWW before
-      // dispatching through the same WRITE_HANDLERS map as live calls.
-      MCPServerService.replayWrite(event).catch((err) => {
-        console.error('[SyncRealtime] mcp-replay dispatch error:', err)
-      })
+    case 'mcp-replay':
+      void replayLiveMCPWrite(event, streamToken)
       break
-    }
 
     default:
       console.warn('[SyncRealtime] Unknown event type:', event)
@@ -193,6 +183,8 @@ function handleConnectionStateChange(state: ConnectionState): void {
   const connected = state === 'connected'
 
   console.log('[SyncRealtime] Connection state:', state)
+
+  if (connected) void pickupMCPWrites()
 
   if (onConnectionChange) {
     onConnectionChange(connected)

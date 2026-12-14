@@ -21,7 +21,7 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *            Every dispatch writes one entry to mcp_invocations.
  *         3. Replay queued writes (MCP-07) — Supertry buffers writes
  *            for up to 7 days while Bluetab is offline, then pushes
- *            them through the SSE channel as `mcp-replay` events. Each
+ *            them through SSE and the pending-writes API. Each
  *            replay applies record-level LWW (`event.queuedAt` vs the
  *            local record's `modified` timestamp) before dispatching
  *            through the same WRITE_HANDLERS map as live calls.
@@ -117,6 +117,7 @@ import type { BrainDumpEntry } from '@/types/adhd';
 
 const LOG_PREFIX = '[BlueTab][MCPServerService]';
 const SNAPSHOT_PUSH_DEBOUNCE_MS = 750;
+const MAX_COMPRESSED_SNAPSHOT_BYTES = 1_000_000;
 
 let snapshotPushTimer: ReturnType<typeof setTimeout> | null = null;
 let snapshotPushInFlight: Promise<void> | null = null;
@@ -290,6 +291,30 @@ async function gzipString(input: string): Promise<Uint8Array> {
   return new Uint8Array(compressed);
 }
 
+async function gzipSnapshotForUpload(snapshot: MCPSnapshot): Promise<Uint8Array | undefined> {
+  const full = await gzipString(JSON.stringify(snapshot));
+  if (full.byteLength <= MAX_COMPRESSED_SNAPSHOT_BYTES) return full;
+
+  // Keep the wire schema intact. Reduce only the uploaded inbox, using
+  // actual gzip sizes because note text and page links compress differently.
+  const notes = [...snapshot.brain_dump].sort((a, b) => a.timestamp - b.timestamp);
+  let best: Uint8Array | undefined;
+  let low = 0;
+  let high = notes.length - 1;
+  while (low <= high) {
+    const count = Math.floor((low + high) / 2);
+    const brain_dump = notes.slice(notes.length - count);
+    const body = await gzipString(JSON.stringify({ ...snapshot, brain_dump }));
+    if (body.byteLength <= MAX_COMPRESSED_SNAPSHOT_BYTES) {
+      best = body;
+      low = count + 1;
+    } else {
+      high = count - 1;
+    }
+  }
+  return best;
+}
+
 async function pushSnapshotIfEnabledImpl(): Promise<void> {
   // Gate 1: master toggle.
   const enabled = await Storage.get<boolean>(STORAGE_KEYS.ENABLED);
@@ -317,12 +342,17 @@ async function pushSnapshotIfEnabledImpl(): Promise<void> {
     return;
   }
 
-  let body: Uint8Array;
+  let body: Uint8Array | undefined;
   try {
-    body = await gzipString(JSON.stringify(snapshot));
+    body = await gzipSnapshotForUpload(snapshot);
   } catch (err) {
     console.warn(`${LOG_PREFIX} snapshot gzip failed:`, err);
     await persistStatus({ lastAttemptAt: Date.now(), lastPushOk: false, lastError: 'gzip_failed' });
+    return;
+  }
+  if (!body) {
+    console.warn(`${LOG_PREFIX} snapshot exceeds upload limit without Brain Dump notes`);
+    await persistStatus({ lastAttemptAt: Date.now(), lastPushOk: false, lastError: 'http_413' });
     return;
   }
 
@@ -839,7 +869,12 @@ async function dispatchToolImpl(
   }
 }
 
-async function replayWriteImpl(rawEvent: unknown): Promise<void> {
+export type ReplayOutcome = {
+  outcome: 'replayed' | 'lww-skipped' | 'failed';
+  error_message?: string;
+};
+
+async function replayWriteImpl(rawEvent: unknown): Promise<ReplayOutcome | undefined> {
   let event: MCPReplayEvent;
   try {
     event = MCPReplayEventSchema.parse(rawEvent);
@@ -858,7 +893,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'error',
       error_message: 'method not found',
     });
-    return;
+    return { outcome: 'failed', error_message: 'method not found' };
   }
   // Replay path is write-only by spec — but defend anyway.
   if (entry.writeLevel !== 'write') {
@@ -870,7 +905,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'error',
       error_message: 'replay non-write tool rejected',
     });
-    return;
+    return { outcome: 'failed', error_message: 'replay non-write tool rejected' };
   }
 
   // Per-record LWW: compare against existing record's modified
@@ -888,7 +923,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'replayed',
       error_message: 'superseded by local edit',
     });
-    return;
+    return { outcome: 'lww-skipped' };
   }
 
   const handler = WRITE_HANDLERS[event.toolName];
@@ -901,7 +936,7 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       outcome: 'error',
       error_message: 'handler missing',
     });
-    return;
+    return { outcome: 'failed', error_message: 'handler missing' };
   }
 
   try {
@@ -916,16 +951,18 @@ async function replayWriteImpl(rawEvent: unknown): Promise<void> {
       arg_summary: summarizeArgs(event.args),
       outcome: 'replayed',
     });
+    return { outcome: 'replayed' };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 200);
     await logInvocation({
       timestamp: Date.now(),
       source_client_id: event.clientId,
       tool_name: event.toolName,
       arg_summary: summarizeArgs(event.args),
       outcome: 'error',
-      error_message: message.slice(0, 200),
+      error_message: message,
     });
+    return { outcome: 'failed', error_message: message };
   }
 }
 
@@ -954,7 +991,7 @@ export class MCPServerService {
     return dispatchToolImpl(toolName, args, ctx);
   }
 
-  static async replayWrite(event: unknown): Promise<void> {
+  static async replayWrite(event: unknown): Promise<ReplayOutcome | undefined> {
     return replayWriteImpl(event);
   }
 }

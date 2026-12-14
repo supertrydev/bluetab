@@ -1,24 +1,94 @@
 name: Release
 
-# Push a tag on main: vX.Y.Z (both stores) or vX.Y.Z-firefox (Firefox-only
-# source state). Builds the store packages and opens a DRAFT GitHub release.
-# Store submission stays manual: upload the same files from the draft to the
-# Chrome Web Store and Firefox Add-ons, then publish the release.
+# How a release runs (general/surum-numarasi-proseduru.md in bluetab-marketing):
+# 1. `npm run release:prepare -- X.Y.Z` on dev writes the version, commits "Bluetab X.Y.Z"
+#    and opens the dev → main release PR.
+# 2. Merging it (merge commit) changes the version on main. This workflow then runs the
+#    checks, builds the store packages, tags vX.Y.Z and drafts the GitHub release.
+# 3. The store jobs wait for approval in the "stores" environment
+#    (Actions → this run → Review deployments). After approval they submit the same
+#    files to the Chrome Web Store and Firefox Add-ons; each store publishes the version
+#    as soon as its review passes. (Repository variable CWS_PUBLISH_TYPE=STAGED_PUBLISH
+#    makes Chrome wait for Publish in the dashboard instead.)
+# 4. Publish the draft GitHub release when the stores show the new version.
+#
+# A tag vX.Y.Z-firefox pushed by hand releases a Firefox-only source state.
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  release:
+  detect:
+    name: New version?
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      firefox_only: ${{ steps.version.outputs.firefox_only }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Version and tag
+        id: version
+        run: |
+          VERSION="$(node -p "require('./manifest.json').version")"
+          PACKAGE="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PACKAGE" ]; then
+            echo "::error::manifest.json ($VERSION) and package.json ($PACKAGE) disagree"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            TAG_VERSION="${TAG#v}"
+            TAG_VERSION="${TAG_VERSION%%-*}"
+            if [ "$TAG_VERSION" != "$VERSION" ]; then
+              echo "::error::Tag $TAG does not match manifest.json ($VERSION)"
+              exit 1
+            fi
+            RELEASE=true
+          else
+            TAG="v$VERSION"
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+              echo "$TAG already exists; nothing to release."
+              RELEASE=false
+            else
+              RELEASE=true
+            fi
+          fi
+          FIREFOX_ONLY=false
+          if [ "${TAG%-firefox}" != "$TAG" ]; then FIREFOX_ONLY=true; fi
+          {
+            echo "release=$RELEASE"
+            echo "version=$VERSION"
+            echo "tag=$TAG"
+            echo "firefox_only=$FIREFOX_ONLY"
+          } >> "$GITHUB_OUTPUT"
+
+  package:
     name: Package and draft release
+    needs: detect
+    if: needs.detect.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+      TAG: ${{ needs.detect.outputs.tag }}
+      FIREFOX_ONLY: ${{ needs.detect.outputs.firefox_only }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,18 +102,6 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Tag matches manifest version
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          VERSION="${TAG%%-*}"
-          MANIFEST="$(node -p "require('./manifest.json').version")"
-          PACKAGE="$(node -p "require('./package.json').version")"
-          if [ "$VERSION" != "$MANIFEST" ] || [ "$VERSION" != "$PACKAGE" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match manifest.json ($MANIFEST) / package.json ($PACKAGE)"
-            exit 1
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
       - name: Checks
         run: |
           npm run ci:turkish
@@ -51,6 +109,7 @@ jobs:
           npm run lint
           npm run type-check
           npm test -- --runInBand
+          node --test scripts/release/release-scripts.test.mjs
 
       - name: Chrome package
         run: npm run package:cws
@@ -66,31 +125,109 @@ jobs:
 
       - name: Release notes from CHANGELOG.md
         run: |
-          if [ "${GITHUB_REF_NAME%-firefox}" != "$GITHUB_REF_NAME" ]; then
-            HEADING="## $VERSION for Firefox"
-          else
-            HEADING="## $VERSION"
-          fi
-          awk -v h="$HEADING" '
-            index($0, "## ") == 1 { if (found) exit; if ($0 == h || index($0, h " (") == 1) { found = 1; next } }
-            found { print }
-          ' CHANGELOG.md > release-notes.md
+          FLAG=""
+          if [ "$FIREFOX_ONLY" = "true" ]; then FLAG="--firefox"; fi
+          node scripts/release/changelog-section.cjs "$VERSION" $FLAG > release/release-notes.md
           {
             echo ""
             echo "**Install from the stores:** [Chrome Web Store](https://chromewebstore.google.com/detail/hddffdgifegmcilhcnamabcamdbpogdb) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/bluetab/)"
             echo ""
             echo "The zip files are the exact packages uploaded to the stores. Firefox only installs add-ons signed by Mozilla, so install Firefox builds from Firefox Add-ons."
-          } >> release-notes.md
-          cat release-notes.md
+          } >> release/release-notes.md
+          cat release/release-notes.md
+
+      - name: Tag the release commit
+        if: github.ref_type == 'branch'
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
 
       - name: Draft GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft \
-            --title "Bluetab $GITHUB_REF_NAME" \
-            --notes-file release-notes.md \
+          gh release create "$TAG" --draft --verify-tag \
+            --title "Bluetab $TAG" \
+            --notes-file release/release-notes.md \
             "release/bluetab-$VERSION-chrome.zip#Chrome Web Store package" \
             "release/bluetab-$VERSION-firefox.zip#Firefox Add-ons package (install from Firefox Add-ons)" \
             "release/bluetab-$VERSION-source.zip#Source code for Firefox reviewers" \
             "release/SHA256SUMS.txt#SHA256SUMS.txt"
+
+      - name: Keep the packages for the store jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ needs.detect.outputs.version }}
+          path: release/
+          retention-days: 30
+
+  chrome:
+    name: Chrome Web Store
+    needs: [detect, package]
+    if: needs.detect.outputs.firefox_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: stores
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Packages
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.detect.outputs.version }}
+          path: release/
+
+      - name: supertry.net is up
+        run: curl --fail --silent --show-error --max-time 20 https://supertry.net/api/health/ready
+
+      - name: Upload and submit for review
+        env:
+          CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: hddffdgifegmcilhcnamabcamdbpogdb
+          CWS_PUBLISH_TYPE: ${{ vars.CWS_PUBLISH_TYPE || 'DEFAULT_PUBLISH' }}
+        run: node scripts/release/cws-publish.mjs "release/bluetab-$VERSION-chrome.zip" "$VERSION"
+
+  firefox:
+    name: Firefox Add-ons
+    needs: [detect, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: stores
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+      FIREFOX_ONLY: ${{ needs.detect.outputs.firefox_only }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Packages
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.detect.outputs.version }}
+          path: release/
+
+      - name: supertry.net is up
+        run: curl --fail --silent --show-error --max-time 20 https://supertry.net/api/health/ready
+
+      - name: Submit the new version for review
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          FLAG=""
+          if [ "$FIREFOX_ONLY" = "true" ]; then FLAG="--firefox"; fi
+          bash scripts/release/amo-submit.sh "$VERSION" $FLAG

@@ -6,6 +6,7 @@ import { ArchivedGroup, RestoreOptions } from '../../../types/archive';
 import { TabGroup } from '../../../types/models';
 import { getLocaleTag } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { useTranslation } from 'react-i18next';
 
 interface RestoreModalProps {
@@ -118,8 +119,8 @@ export function RestoreModal({
                 groupName: t('popup.restoreModal.decryptedArchiveName'),
                 tabCount: 5, // Mock count
                 tabs: [
-                    { title: t('components.restoreModal.exampleTab1'), url: 'https://example.com/1', favicon: '/icons/default-favicon.png' },
-                    { title: t('components.restoreModal.exampleTab2'), url: 'https://example.com/2', favicon: '/icons/default-favicon.png' }
+                    { title: t('components.restoreModal.exampleTab1'), url: 'https://example.com/1' },
+                    { title: t('components.restoreModal.exampleTab2'), url: 'https://example.com/2' }
                 ],
                 duplicateWarnings: []
             });
@@ -291,11 +292,11 @@ export function RestoreModal({
                                     {previewData.tabs.map((tab, index) => (
                                         <div key={index} className="flex items-center gap-3 p-2 bg-muted rounded">
                                             <img
-                                                src={tab.favicon || '/icons/default-favicon.png'}
+                                                src={tab.favicon || FALLBACK_FAVICON}
                                                 alt=""
                                                 className="w-4 h-4 flex-shrink-0"
                                                 onError={(e) => {
-                                                    e.currentTarget.src = '/icons/default-favicon.png';
+                                                    e.currentTarget.src = FALLBACK_FAVICON;
                                                 }}
                                             />
                                             <div className="flex-1 min-w-0">

@@ -20,7 +20,7 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *         (links into Settings). In practice, sidepanel/main.tsx already
  *         hides the Dump tab when the feature is off — this branch is
  *         defensive in case the panel is mounted from another surface.
- *       - A newest-first list of BrainDumpEntry rows with per-entry
+ *       - A paginated list of BrainDumpEntry rows with per-entry
  *         3-dot menu actions and inline click-to-edit
  *       - ReminderQuickPicker mount for the convert-to-reminder flow
  *         (the dialog opens with a stub TabGroup built from the entry;
@@ -97,6 +97,7 @@ import type { IntegrationId } from '@/services/integrations/registry';
 import { useTranslation } from 'react-i18next';
 
 const BLUETAB_INBOX_DEST = 'bluetab-inbox';
+const NOTES_PER_PAGE = 50;
 
 interface DestinationOverride {
   integrationId: string;
@@ -254,6 +255,8 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
   // reminders at submit time without re-finding by id.
   const reminderSourceEntryRef = useRef<BrainDumpEntryType | null>(null);
   const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addDraft, setAddDraft] = useState('');
   const [isAdding, setIsAdding] = useState(false);
@@ -519,10 +522,21 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
     () => query.trim() ? notes.filter((entry) => entryMatchesQuery(entry, query)) : notes,
     [notes, query],
   );
+  const lastPage = Math.max(0, Math.ceil(filteredSorted.length / NOTES_PER_PAGE) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const visibleEntries = filteredSorted.slice(currentPage * NOTES_PER_PAGE, (currentPage + 1) * NOTES_PER_PAGE);
 
   useEffect(() => {
-    if (focusRequest?.entryId) setQuery('');
-  }, [focusRequest]);
+    if (!focusRequest?.entryId) return;
+    setQuery('');
+    const index = notes.findIndex((entry) => entry.id === focusRequest.entryId);
+    if (index >= 0) setPage(Math.floor(index / NOTES_PER_PAGE));
+  }, [focusRequest, notes]);
+
+  const goToPage = (nextPage: number) => {
+    setPage(nextPage);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
 
   const openAdd = () => {
     setAddDraft('');
@@ -647,7 +661,10 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
       <div className="flex-1">
         <SearchBar
           value={query}
-          onChange={setQuery}
+          onChange={(value) => {
+            setQuery(value);
+            goToPage(0);
+          }}
           placeholder={t('sidepanel.brainDumpPanel.searchPlaceholder')}
           autoFocus={false}
           ariaLabel={t('sidepanel.brainDumpPanel.searchAria')}
@@ -820,7 +837,7 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
   return (
     <div className="h-full flex flex-col">
       {controlBar}
-      <div className="flex-1 overflow-y-auto p-2 space-y-2">
+      <div ref={listRef} className="flex-1 overflow-y-auto p-2 space-y-2">
         {filteredSorted.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-6 text-center gap-2">
             <Search className="w-6 h-6 text-muted-foreground opacity-60" />
@@ -829,7 +846,7 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
             </p>
           </div>
         ) : (
-          filteredSorted.map((entry) => (
+          visibleEntries.map((entry) => (
             <BrainDumpEntry
               key={entry.id}
               entry={entry}
@@ -844,6 +861,16 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
           ))
         )}
       </div>
+      {lastPage > 0 && (
+        <div className="flex shrink-0 justify-between gap-2 border-t border-border p-2">
+          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0}>
+            {t('sidepanel.brainDumpPanel.previousPage')}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage + 1)} disabled={currentPage === lastPage}>
+            {t('sidepanel.brainDumpPanel.nextPage')}
+          </Button>
+        </div>
+      )}
 
       {reminderTarget && (
         <ReminderQuickPicker

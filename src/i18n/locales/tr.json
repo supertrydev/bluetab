@@ -91,6 +91,10 @@
       "title": "Bluetab'e giriş yap",
       "description": "Premium özelliklerin kilidini açmak için Supertry hesabınla giriş yap",
       "failed": "Giriş başarısız oldu",
+      "windowAlreadyOpen": "Bir giriş penceresi zaten açık. Girişini o pencerede tamamla veya pencereyi kapatıp tekrar dene.",
+      "networkError": "Supertry'ye ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.",
+      "rateLimited": "Çok fazla giriş denemesi yaptın. Bir dakika bekleyip tekrar dene.",
+      "consentDenied": "Giriş yapmak için hesap ve senkronizasyon verilerinin Supertry'ye gönderilmesine izin vermen gerekiyor. Devam etmek için Firefox'un gösterdiği pencerede izin ver.",
       "email": "E-posta",
       "signingIn": "Giriş yapılıyor...",
       "withSupertry": "Supertry ile giriş yap veya kayıt ol",
@@ -465,9 +469,14 @@
       "createToken": "Token oluştur",
       "noClients": "Henüz bağlı uygulama yok. Yukarıdan bir tane bağlayın.",
       "enableLabel": "Yapay zekâ uygulamaları Bluetab'i kullanabilsin",
-      "enableDescription": "Bağlı uygulamaların okuyabilmesi için gruplarınızın, projelerinizin ve Brain Dump notlarınızın özel bir anlık görüntüsünü yükler.",
+      "enableDescription": "Bluetab, bağlı uygulamaların okuyabilmesi için gruplarınızın, projelerinizin ve Brain Dump notlarınızın anlık görüntüsünü Supertry sunucularında saklar. Senkronizasyon verilerinin aksine bu anlık görüntü uçtan uca şifrelenmez.",
       "enableAria": "Yapay zekâ uygulamaları Bluetab'i kullanabilsin",
       "serverOff": "Kapalı. Yeni anlık görüntü yüklenmiyor; bağlı uygulamalar sonuncusunu görmeye devam eder.",
+      "brainDumpTools": {
+        "list": "En son anlık görüntüdeki Brain Dump notlarını ve ilgili sayfa bilgilerini listeler. Gelen kutusunda çok sayıda not varsa yalnızca en yeni notlar görünebilir.",
+        "get": "En son anlık görüntüden kimliğine göre bir Brain Dump notunu getirir. Büyük anlık görüntülerde eski notlar yer almayabilir.",
+        "add": "Mevcut tüm notları koruyarak bir Brain Dump notu ekler. Notu bir sayfanın başlığı ve URL’siyle ilişkilendirebilirsiniz. Değişiklik sıraya alınır ve Bluetab uzantısı bir sonraki açıldığında uygulanır."
+      },
       "connectedClients": "Bağlı uygulamalar",
       "serverUrl": "Sunucu URL'si",
       "personalTokenDescription": "Yalnızca OAuth ile giriş yapamayan ve sabit bir Authorization başlığı gerektiren uygulamalar için. Token'lar 90 gün geçerlidir.",
@@ -510,7 +519,7 @@
       "failTooLarge": "anlık görüntü çok büyük",
       "failServer": "sunucu hatası, daha sonra tekrar deneyin",
       "uploadNow": "Şimdi yükle",
-      "writesNote": "Yapay zekâ uygulamalarının yaptığı değişiklikler, Bluetab tarayıcınızda açıkken uygulanır.",
+      "writesNote": "Tarayıcınızda Bluetab açıksa ve oturum açtıysanız, yapay zekâ uygulamalarının yaptığı değişiklikler uygulanır. Bluetab kapalıyken yapılan değişiklikler de buna dahildir.",
       "readOnlyUrl": "Salt okunur URL: uygulamalar okuyabilir ama hiçbir şeyi değiştiremez",
       "testConnection": "Bağlantıyı test et",
       "testing": "Test ediliyor...",
@@ -526,9 +535,10 @@
       "chooseApp": "Uygulamanızı seçin",
       "otherApp": "Diğer",
       "approveStep": "Açılan Supertry sayfasında Bluetab'e izin verin.",
-      "claudeStep1": "Claude'da Ayarlar > Bağlayıcılar'ı açın ve Özel bağlayıcı ekle'yi seçin.",
-      "claudeStep2": "Adını Bluetab koyun, sunucu URL'sini yapıştırın, Ekle'yi ve ardından Bağlan'ı seçin.",
-      "openClaude": "Claude bağlayıcılarını aç",
+      "claudeStep1": "Bağlan’ı seçin.",
+      "claudeStep2": "Supertry hesabınıza giriş yapın ve erişimi onaylayın.",
+      "openClaude": "Bluetab’ı Claude’da aç",
+      "claudeFallback": "Gerekirse Ayarlar > Bağlayıcılar bölümünde Özel bağlayıcı ekle’yi seçin ve şu adresi yapıştırın:",
       "chatgptInstall": "ChatGPT’de Bluetab’ı açın. Yükleme düğmesi görünürse yükleyin.",
       "chatgptConnect": "Bağlan’ı seçin, Supertry hesabınıza giriş yapın ve erişimi onaylayın.",
       "openBluetabInChatgpt": "Bluetab’ı ChatGPT’de aç",
@@ -1294,6 +1304,7 @@
     "goBack": "Geri Dön",
     "endFocus": "Odağı Bitir",
     "confirmEnd": "Emin misin? Bu oturumda {{remaining}} kaldı.",
+    "confirmEndWithoutTime": "Odağı bitirmek istediğinden emin misin?",
     "confirmEndButton": "Evet, bitir",
     "motivations": {
       "0": "Odağını koru. Bunu yapabilirsin.",
@@ -1627,6 +1638,10 @@
         "featureButton": "Özellik Öner"
       },
       "changelog": {
+        "v2_2_0_1": "Arşivlerini zaman çizelgesinde gez; tarihe, korumaya veya etikete göre süz.",
+        "v2_2_0_2": "Brain Dump artık her notu saklıyor; 200 notu geçince eskileri silmiyor.",
+        "v2_2_0_3": "Bluetab kapalıyken yapay zekâ uygulamalarından gelen değişiklikler bir sonraki açılışta uygulanır.",
+        "v2_2_0_4": "Yedekten geri yükleme eksik olanları geri getirir, geri kalan her şeyi olduğu gibi bırakır.",
         "v1_0_7_1": "Bir grubu yanlışlıkla mı sildin? 10 saniye içinde geri alabilirsin.",
         "v1_0_7_2": "Kaydettiğin gruplar, etiketler, projeler ve Brain Dump notları artık ayda bir otomatik olarak yedekleniyor.",
         "v1_0_7_3": "Akıllı Grup Adlandırma (Pro), açar açmaz adsız gruplara ad veriyor.",
@@ -2543,6 +2558,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "Brain Dump kapalı.",
+      "previousPage": "Önceki sayfa",
+      "nextPage": "Sonraki sayfa",
       "featureOffDescription": "Düşünceleri klavye kısayoluyla yakalamak için Ayarlar -> Brain Dump altından etkinleştir.",
       "openSettings": "Brain Dump ayarlarını aç",
       "searchPlaceholder": "Dump'larda ara...",
@@ -2742,7 +2759,12 @@
       "activeSearch": "Arama: \"{{query}}\"",
       "protectedOnly": "Sadece korumalı",
       "unprotectedOnly": "Sadece korumasız",
-      "dateRangeSet": "Tarih aralığı ayarlandı"
+      "dateRangeSet": "Tarih aralığı ayarlandı",
+      "label": "Arşivde ara",
+      "allOptions": "Tümü",
+      "customDates": "Özel",
+      "tags": "Etiketler",
+      "mostTabs": "En çok sekme"
     },
     "list": {
       "loading": "Arşivler yükleniyor...",
@@ -2750,7 +2772,8 @@
       "emptySearch": "Arama ölçütlerinle eşleşen arşiv yok. Farklı anahtar kelimeler dene veya aramayı temizle.",
       "emptyDefault": "Sekme gruplarını daha sonra erişmek için arşivle. Oturumları ilerisi için saklamanın iyi bir yoludur.",
       "clearSearch": "Aramayı Temizle",
-      "showing": "{{start}}-{{end}} / {{total}} arşiv gösteriliyor"
+      "showing": "{{start}}-{{end}} / {{total}} arşiv gösteriliyor",
+      "groups": "Gruplar"
     },
     "item": {
       "protectedArchive": "Korumalı Arşiv",
@@ -2764,7 +2787,9 @@
       "lastAccessed": "Son erişim: {{date}}",
       "viewArchive": "Arşivi görüntüle",
       "restoreArchive": "Arşivi geri yükle",
-      "deleteArchive": "Arşivi sil"
+      "deleteArchive": "Arşivi sil",
+      "tabCount_one": "{{count}} sekme",
+      "tabCount_other": "{{count}} sekme"
     },
     "view": {
       "enterPassword": "Lütfen bir şifre gir",
@@ -3369,7 +3394,7 @@
     "memoryNoticeTitle": "Sekmelerin hâlâ burada",
     "memoryNoticeBody": "Sekmelerin tarayıcıda açık, hiçbir şey kaybolmadı. Alt+S ile tekrar kaydettiğinde adı, rengi ve etiketleriyle aynı gruba geri dönerler.",
     "closesIn": "{{count}} sn içinde kapanır",
-    "restoreSavedData": "İki seçenek de kayıtlı grupları, etiketleri, projeleri, Brain Dump kayıtlarını ve arşivleri de geri yükler. Yedekte olan kayıtlar yedekteki hâline döner; diğer kayıtlı verilerin korunur."
+    "restoreSavedData": "Her iki seçenek de kayıtlı verileri geri yükler. Bluetab eksik kayıtları yedekten geri getirir ve eşleşen kayıtları yedekteki hâline döndürür. Diğer kayıtlar olduğu gibi kalır."
   },
   "managerWelcome": {
     "title": "Bluetab’e hoş geldin",
