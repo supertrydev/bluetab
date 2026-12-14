@@ -472,6 +472,11 @@
       "enableDescription": "Bluetab menyimpan snapshot grup, proyek, dan catatan Brain Dump Anda di server Supertry agar aplikasi yang terhubung dapat membacanya. Berbeda dengan sinkronisasi, snapshot ini tidak dienkripsi dari ujung ke ujung.",
       "enableAria": "Izinkan aplikasi AI menggunakan Bluetab",
       "serverOff": "Nonaktif. Tidak ada snapshot baru yang diunggah; aplikasi yang terhubung tetap melihat snapshot terakhir.",
+      "brainDumpTools": {
+        "list": "Menampilkan daftar catatan Brain Dump dan konteks halamannya dari snapshot terbaru. Kotak masuk dengan banyak catatan mungkin hanya menampilkan catatan terbaru.",
+        "get": "Mengambil catatan Brain Dump berdasarkan ID dari snapshot terbaru. Snapshot berukuran besar mungkin tidak menyertakan catatan lama.",
+        "add": "Menambahkan catatan Brain Dump dan mempertahankan semua catatan yang sudah ada. Anda dapat menautkannya ke judul dan URL halaman. Perubahan masuk antrean dan diterapkan saat ekstensi Bluetab dibuka lagi."
+      },
       "connectedClients": "Aplikasi terhubung",
       "serverUrl": "URL Server",
       "personalTokenDescription": "Hanya untuk aplikasi yang tidak dapat masuk dengan OAuth dan memerlukan header Authorization tetap. Token berlaku 90 hari.",
@@ -2549,6 +2554,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "Brain Dump nonaktif.",
+      "previousPage": "Halaman sebelumnya",
+      "nextPage": "Halaman berikutnya",
       "featureOffDescription": "Aktifkan di Pengaturan -> Brain Dump untuk mencatat pikiran dengan pintasan keyboard.",
       "openSettings": "Buka pengaturan Brain Dump",
       "searchPlaceholder": "Cari dump...",

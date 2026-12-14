@@ -10,6 +10,8 @@ import { BrainDumpPanel } from './BrainDumpPanel';
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/services/integration-service', () => ({ getBrainDumpDestinations: jest.fn() }));
 
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
 it('labels a related note, scrolls to it, focuses its text, and clears the temporary highlight', () => {
     jest.useFakeTimers();
     const host = document.createElement('div');
@@ -80,5 +82,44 @@ it.each([false, true])('keeps note focus and applies current-site marking only i
         list.mockRestore();
         isEnabled.mockRestore();
         get.mockRestore();
+    }
+});
+
+it('renders one page of a 5,000-note inbox and can focus a note on the last page', async () => {
+    const notes = Array.from({ length: 5000 }, (_, i) => ({
+        id: `note-${i}`, text: `Note ${i}`, createdAt: i + 1,
+    }));
+    jest.mocked(getBrainDumpDestinations).mockResolvedValue([]);
+    const list = jest.spyOn(BrainDumpService, 'list').mockResolvedValue(notes);
+    const isEnabled = jest.spyOn(BrainDumpService, 'isEnabled').mockResolvedValue(true);
+    const get = jest.spyOn(Storage, 'get').mockResolvedValue(null);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const rows = () => [...host.querySelectorAll('[data-bluetab-brain-dump-entry]')];
+
+    try {
+        await act(async () => root.render(<BrainDumpPanel embedded />));
+        expect(rows()).toHaveLength(50);
+        expect(rows()[0].textContent).toContain('Note 4999');
+
+        const next = [...host.querySelectorAll('button')].find(
+            button => button.textContent === 'sidepanel.brainDumpPanel.nextPage',
+        )!;
+        act(() => next.click());
+        expect(rows()).toHaveLength(50);
+        expect(rows()[0].textContent).toContain('Note 4949');
+
+        await act(async () => root.render(
+            <BrainDumpPanel embedded focusRequest={{ entryId: notes[0].id, requestedAt: Date.now() }} />,
+        ));
+        expect(rows()).toHaveLength(50);
+        expect(document.activeElement?.textContent).toBe('Note 0');
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+        get.mockRestore();
+        isEnabled.mockRestore();
+        list.mockRestore();
     }
 });

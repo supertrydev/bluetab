@@ -117,6 +117,7 @@ import type { BrainDumpEntry } from '@/types/adhd';
 
 const LOG_PREFIX = '[BlueTab][MCPServerService]';
 const SNAPSHOT_PUSH_DEBOUNCE_MS = 750;
+const MAX_COMPRESSED_SNAPSHOT_BYTES = 1_000_000;
 
 let snapshotPushTimer: ReturnType<typeof setTimeout> | null = null;
 let snapshotPushInFlight: Promise<void> | null = null;
@@ -290,6 +291,30 @@ async function gzipString(input: string): Promise<Uint8Array> {
   return new Uint8Array(compressed);
 }
 
+async function gzipSnapshotForUpload(snapshot: MCPSnapshot): Promise<Uint8Array | undefined> {
+  const full = await gzipString(JSON.stringify(snapshot));
+  if (full.byteLength <= MAX_COMPRESSED_SNAPSHOT_BYTES) return full;
+
+  // Keep the wire schema intact. Reduce only the uploaded inbox, using
+  // actual gzip sizes because note text and page links compress differently.
+  const notes = [...snapshot.brain_dump].sort((a, b) => a.timestamp - b.timestamp);
+  let best: Uint8Array | undefined;
+  let low = 0;
+  let high = notes.length - 1;
+  while (low <= high) {
+    const count = Math.floor((low + high) / 2);
+    const brain_dump = notes.slice(notes.length - count);
+    const body = await gzipString(JSON.stringify({ ...snapshot, brain_dump }));
+    if (body.byteLength <= MAX_COMPRESSED_SNAPSHOT_BYTES) {
+      best = body;
+      low = count + 1;
+    } else {
+      high = count - 1;
+    }
+  }
+  return best;
+}
+
 async function pushSnapshotIfEnabledImpl(): Promise<void> {
   // Gate 1: master toggle.
   const enabled = await Storage.get<boolean>(STORAGE_KEYS.ENABLED);
@@ -317,12 +342,17 @@ async function pushSnapshotIfEnabledImpl(): Promise<void> {
     return;
   }
 
-  let body: Uint8Array;
+  let body: Uint8Array | undefined;
   try {
-    body = await gzipString(JSON.stringify(snapshot));
+    body = await gzipSnapshotForUpload(snapshot);
   } catch (err) {
     console.warn(`${LOG_PREFIX} snapshot gzip failed:`, err);
     await persistStatus({ lastAttemptAt: Date.now(), lastPushOk: false, lastError: 'gzip_failed' });
+    return;
+  }
+  if (!body) {
+    console.warn(`${LOG_PREFIX} snapshot exceeds upload limit without Brain Dump notes`);
+    await persistStatus({ lastAttemptAt: Date.now(), lastPushOk: false, lastError: 'http_413' });
     return;
   }
 

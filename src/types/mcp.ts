@@ -34,6 +34,8 @@
  */
 
 import { z } from 'zod';
+import { i18n, t } from '@/i18n';
+import { EN_RESOURCES } from '@/i18n/runtime-resources';
 
 // ============================================================================
 // Toolset categories (locked — exactly 3)
@@ -121,6 +123,10 @@ export const CreateReminderArgsSchema = z.object({
 // MCP_TOOL_REGISTRY — locked at 13 tools (6 reads + 7 writes)
 // ============================================================================
 
+function describeBrainDumpTool(tool: keyof typeof EN_RESOURCES.settings.mcp.brainDumpTools): string {
+  return i18n.isInitialized ? t(`settings.mcp.brainDumpTools.${tool}`) : EN_RESOURCES.settings.mcp.brainDumpTools[tool];
+}
+
 /**
  * The complete locked tool surface for v3.0. CONTEXT.md §Server tool surface
  * forbids expansion: no archive/restore, no flow/focus/pomodoro control,
@@ -181,7 +187,7 @@ export const MCP_TOOL_REGISTRY = {
     toolset: 'brain_dump' as ToolsetCategory,
     writeLevel: 'read' as WriteLevel,
     destructive: false,
-    description: 'List Brain Dump notes (quick thoughts captured in Bluetab) with their page context.',
+    get description() { return describeBrainDumpTool('list'); },
     annotations: { title: 'List Brain Dump', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   get_brain_dump_entry: {
@@ -191,7 +197,7 @@ export const MCP_TOOL_REGISTRY = {
     toolset: 'brain_dump' as ToolsetCategory,
     writeLevel: 'read' as WriteLevel,
     destructive: false,
-    description: 'Get one Brain Dump note by ID.',
+    get description() { return describeBrainDumpTool('get'); },
     annotations: { title: 'Get Brain Dump Entry', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   // Writes (7) — creation + modification only; no deletes
@@ -272,7 +278,7 @@ export const MCP_TOOL_REGISTRY = {
     toolset: 'brain_dump' as ToolsetCategory,
     writeLevel: 'write' as WriteLevel,
     destructive: false,
-    description: 'Add a Brain Dump note, optionally linked to a page title and URL. The change is queued and applied the next time the Bluetab extension is open.',
+    get description() { return describeBrainDumpTool('add'); },
     annotations: { title: 'Add Brain Dump', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   update_brain_dump: {

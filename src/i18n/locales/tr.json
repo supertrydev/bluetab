@@ -472,6 +472,11 @@
       "enableDescription": "Bluetab, bağlı uygulamaların okuyabilmesi için gruplarınızın, projelerinizin ve Brain Dump notlarınızın anlık görüntüsünü Supertry sunucularında saklar. Senkronizasyon verilerinin aksine bu anlık görüntü uçtan uca şifrelenmez.",
       "enableAria": "Yapay zekâ uygulamaları Bluetab'i kullanabilsin",
       "serverOff": "Kapalı. Yeni anlık görüntü yüklenmiyor; bağlı uygulamalar sonuncusunu görmeye devam eder.",
+      "brainDumpTools": {
+        "list": "En son anlık görüntüdeki Brain Dump notlarını ve ilgili sayfa bilgilerini listeler. Gelen kutusunda çok sayıda not varsa yalnızca en yeni notlar görünebilir.",
+        "get": "En son anlık görüntüden kimliğine göre bir Brain Dump notunu getirir. Büyük anlık görüntülerde eski notlar yer almayabilir.",
+        "add": "Mevcut tüm notları koruyarak bir Brain Dump notu ekler. Notu bir sayfanın başlığı ve URL’siyle ilişkilendirebilirsiniz. Değişiklik sıraya alınır ve Bluetab uzantısı bir sonraki açıldığında uygulanır."
+      },
       "connectedClients": "Bağlı uygulamalar",
       "serverUrl": "Sunucu URL'si",
       "personalTokenDescription": "Yalnızca OAuth ile giriş yapamayan ve sabit bir Authorization başlığı gerektiren uygulamalar için. Token'lar 90 gün geçerlidir.",
@@ -2549,6 +2554,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "Brain Dump kapalı.",
+      "previousPage": "Önceki sayfa",
+      "nextPage": "Sonraki sayfa",
       "featureOffDescription": "Düşünceleri klavye kısayoluyla yakalamak için Ayarlar -> Brain Dump altından etkinleştir.",
       "openSettings": "Brain Dump ayarlarını aç",
       "searchPlaceholder": "Dump'larda ara...",

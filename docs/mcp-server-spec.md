@@ -265,14 +265,14 @@ Bluetab pushes the locked snapshot payload (`MCPSnapshotSchema` from `src/types/
 
 **`client_toolsets` (optional, v3.0):** per-client toolset enable/disable matrix. Key = `client_id`, value = toolset toggle map. Bluetab pushes this alongside the data snapshot whenever the user changes toggles in Settings → MCP → Connected Clients. Supertry reads `client_toolsets` and filters `tools/list` responses accordingly. No separate config endpoint needed — the matrix travels with the existing 500ms debounce push.
 
-**Compression:** Bluetab uses the native `CompressionStream('gzip')` API in the offscreen document to compress before POST. Supertry MUST decompress on receive; expected ratio 5-10× (worst-case 1.5 MB JSON → 150-300 KB compressed).
+**Compression:** Bluetab uses the native `CompressionStream('gzip')` API before POST. Supertry MUST decompress on receive. When the compressed body exceeds 1 MB, Bluetab fits the newest Brain Dump notes into the snapshot and omits older notes from that upload. The local inbox keeps every note. The snapshot retains the version 1 schema.
 
 **Auth boundary:** this snapshot endpoint is not part of the external OAuth / personal-token MCP client surface. It is a session-authenticated extension-to-Supertry upload path.
 
 **Response:**
 - `200 OK` with `{ "stored": true, "snapshot_id": "<id>" }`
 - `400 Bad Request` if Zod validation fails on Supertry side (defense in depth — Bluetab also validates)
-- `413 Payload Too Large` if compressed body exceeds 1 MB (Bluetab logs and falls back to delta-push in v3.1+)
+- `413 Payload Too Large` if the compressed body exceeds 1 MB. Bluetab skips the upload and reports a size error if groups, projects, and the rest of the payload already exceed the limit with an empty `brain_dump` array.
 
 **Server-side URL redaction (defense in depth):** Bluetab strips sensitive query params (`token`, `session`, `key`, `password`, `auth`, `code` and common variants — see `src/utils/url-redaction.ts`) BEFORE the snapshot leaves the device. Supertry MUST run **equivalent** redaction on receive as a backstop. Bluetab provides `docs/url-redaction-test-vectors.json` with input/expected-output pairs; Supertry reimplements in its own runtime and validates against the same test vectors. Implementations may diverge in internals as long as test vectors pass.
 

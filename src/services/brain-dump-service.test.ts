@@ -2,9 +2,7 @@
  * Tests for brain-dump-service.ts
  *
  * Covers ADHD-21 (zero required fields beyond thought text), ADHD-22
- * (tabContext attach/detach + remembers-last-choice prefs), and the
- * RingBuffer(200) eviction invariant that bounds the Inbox so it never
- * exceeds STORAGE_BUDGETS.BRAIN_DUMP.
+ * (tabContext attach/detach + remembers-last-choice prefs), and Inbox retention.
  *
  * Storage IO is mocked via @/utils/storage.
  */
@@ -18,7 +16,6 @@ import { Storage } from '@/utils/storage';
 import {
   BRAIN_DUMP_INBOX_KEY,
   BRAIN_DUMP_PREFS_KEY,
-  BRAIN_DUMP_CAPACITY,
   type BrainDumpEntry,
 } from '@/types/adhd';
 
@@ -112,21 +109,33 @@ describe('BrainDumpService.add — capture (ADHD-21)', () => {
     expect(mockStorageSet).toHaveBeenCalledTimes(1);
   });
 
-  it('evicts the oldest entry once capacity (200) is exceeded', async () => {
-    // Seed the Inbox with exactly BRAIN_DUMP_CAPACITY entries.
-    const seed: BrainDumpEntry[] = Array.from({ length: BRAIN_DUMP_CAPACITY }, (_, i) => ({
+  it('keeps every existing entry when adding to an inbox with over 200 notes', async () => {
+    const seed: BrainDumpEntry[] = Array.from({ length: 250 }, (_, i) => ({
       id: `seed-${i}`,
       text: `entry ${i}`,
       createdAt: 1_000 + i,
     }));
     mockStorageGet.mockResolvedValueOnce(seed);
 
-    const result = await BrainDumpService.add({ text: 'overflow' });
+    const result = await BrainDumpService.add({ text: 'new thought', skipConfiguredRouting: true });
 
-    // Length is clamped to capacity, and the oldest ("seed-0") was evicted.
-    expect(result).toHaveLength(BRAIN_DUMP_CAPACITY);
-    expect(result[0].id).toBe('seed-1');
-    expect(result[result.length - 1].text).toBe('overflow');
+    expect(result).toHaveLength(251);
+    expect(result.slice(0, -1)).toEqual(seed);
+    expect(result[250].text).toBe('new thought');
+    expect(mockStorageSet).toHaveBeenCalledWith(BRAIN_DUMP_INBOX_KEY, result);
+  });
+
+  it('keeps both notes when captures overlap', async () => {
+    let stored: BrainDumpEntry[] = [];
+    mockStorageGet.mockImplementation(async () => stored);
+    mockStorageSet.mockImplementation(async (_key, entries: BrainDumpEntry[]) => { stored = entries; });
+
+    await Promise.all([
+      BrainDumpService.add({ text: 'first', skipConfiguredRouting: true }),
+      BrainDumpService.add({ text: 'second', skipConfiguredRouting: true }),
+    ]);
+
+    expect(stored.map((entry) => entry.text)).toEqual(['first', 'second']);
   });
 });
 

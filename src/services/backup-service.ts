@@ -135,7 +135,8 @@ export class BackupService {
       sizeBytes: 0,
     };
 
-    // Calculate size and strip favicons if oversized
+    // The threshold only strips favicons from open tabs. Saved data, including
+    // the full Brain Dump inbox, is kept at any size in these snapshots.
     let serialized = JSON.stringify(snapshot);
     snapshot.sizeBytes = serialized.length;
 

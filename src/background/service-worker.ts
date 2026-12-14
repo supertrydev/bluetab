@@ -1027,8 +1027,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     // Phase 9 — Brain Dump save path. Content-script modal sends this on
-    // Enter; BrainDumpService.add trims + validates + persists via the
-    // RingBuffer(200). Returns {success: true} or {success: false, error}.
+    // Enter; BrainDumpService.add trims, validates, and saves the capture.
+    // Returns {success: true} or {success: false, error}.
     //
     // Plan 14-07 (INTEG-11): the message MAY also carry a destinationOverride
     // = {integrationId, accountId}. After local save, if present, the SW

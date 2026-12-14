@@ -13,6 +13,8 @@
  *   - replayWrite Zod parse + per-record LWW + invocation log entry
  */
 
+import { randomBytes } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { MCPServerService, buildSnapshot } from '../mcp-server-service';
 import { Storage } from '@/utils/storage';
 import { KillSwitchService } from '../kill-switch-service';
@@ -22,6 +24,7 @@ import * as AuthState from '@/utils/auth-state';
 import { logInvocation } from '../mcp-invocation-log';
 import type { TabGroup, Project } from '@/types/models';
 import type { BrainDumpEntry } from '@/types/adhd';
+import { MCPSnapshotSchema } from '@/types/mcp';
 
 jest.mock('@/utils/storage', () => ({
   Storage: {
@@ -77,22 +80,6 @@ const mockLogInvocation = logInvocation as jest.Mock;
 // Mock fetch globally (replayed per test).
 const mockFetch = jest.fn();
 (global as Record<string, unknown>).fetch = mockFetch;
-
-// Polyfill CompressionStream for Node test environment if missing.
-if (typeof (global as Record<string, unknown>).CompressionStream === 'undefined') {
-  (global as Record<string, unknown>).CompressionStream = class {
-    readable: ReadableStream<Uint8Array>;
-    writable: WritableStream<Uint8Array>;
-    constructor() {
-      // Identity transform — passes bytes through. Sufficient for the
-      // test contract: pushSnapshotIfEnabled must call fetch with a
-      // gzip header; the actual byte content does not need real gzip.
-      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-      this.readable = readable;
-      this.writable = writable;
-    }
-  };
-}
 
 beforeEach(() => {
   jest.useRealTimers();
@@ -192,6 +179,32 @@ describe('MCPServerService.pushSnapshotIfEnabled — gating', () => {
     mockFetch.mockRejectedValue(new Error('network down'));
 
     await expect(MCPServerService.pushSnapshotIfEnabled()).resolves.toBeUndefined();
+  });
+
+  it('uploads the newest notes that fit in a one-megabyte gzip snapshot', async () => {
+    const notes: BrainDumpEntry[] = Array.from({ length: 5000 }, (_, i) => ({
+      id: `note-${i}`,
+      text: randomBytes(384).toString('base64'),
+      createdAt: i + 1,
+    }));
+    const group = { id: 'g1', name: 'Saved tabs', tabs: [], created: 1, modified: 2 };
+    // Store the oldest note last to exercise timestamp ordering.
+    storageMap({ mcp_server_enabled: true, groups: [group], brain_dump_inbox: [...notes.slice(1), notes[0]] });
+    mockFetch.mockResolvedValue({ ok: true, status: 200 });
+
+    await MCPServerService.pushSnapshotIfEnabled();
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const { body } = mockFetch.mock.calls[0][1];
+    expect(body.byteLength).toBeLessThanOrEqual(1_000_000);
+    const snapshot = MCPSnapshotSchema.parse(JSON.parse(gunzipSync(body).toString()));
+    expect(snapshot.groups).toEqual([group]);
+    expect(snapshot.brain_dump.length).toBeGreaterThan(2000);
+    expect(snapshot.brain_dump.length).toBeLessThan(notes.length);
+    expect(snapshot.brain_dump).toEqual(notes.slice(-snapshot.brain_dump.length).map(({ id, text, createdAt }) => ({
+      id, text, timestamp: createdAt,
+    })));
+    expect(mockSet.mock.calls.map(([key]) => key)).toEqual(['mcp_server_status']);
   });
 
   it('debounces scheduled snapshot pushes for storage-change triggers', async () => {

@@ -4,18 +4,13 @@ import { findSearchMatch, normalizeForSearch } from '@/utils/search-text';
  *
  * WHY:  Phase 9 ADHD-21..23 ship a zero-friction thought capture Inbox.
  *       Users press a shortcut, type a thought, hit Enter — the entry lands
- *       here. The service is the single authority that (a) enforces the
- *       "text is the only required field" contract, (b) bounds the Inbox
- *       via RingBuffer(200) so the BRAIN_DUMP storage budget is never
- *       exceeded, and (c) persists the modal's last attach/detach choice
- *       so subsequent captures default to whatever the user chose last,
- *       and owns the first-class feature gate now that Brain Dump no
- *       longer lives under ADHD Mode.
+ *       here. The service enforces the "text is the only required field"
+ *       contract, preserves existing notes, stores the last attach/detach
+ *       choice, and owns the Brain Dump feature gate.
  *
  * WHAT: Static BrainDumpService class with:
  *       - add({ text, tabContext? }) — trims, rejects empty/whitespace
- *         text, generates id + createdAt, pushes through RingBuffer(200),
- *         persists, returns the full new array
+ *         text, persists the capture, and returns the full new array
  *       - list() — returns the stored entries or []
  *       - delete(id) — filters, persists, returns the new array
  *       - getPrefs() — returns { enabled: true, tabContextDefault: true } when unset
@@ -23,9 +18,7 @@ import { findSearchMatch, normalizeForSearch } from '@/utils/search-text';
  *       - isEnabled() — returns the feature gate; default true
  *
  * HOW:  - Reads/writes chrome.storage.local via the existing Storage wrapper.
- *       - RingBuffer capacity BRAIN_DUMP_CAPACITY (200) with oldest-evicted
- *         semantics — matches STORAGE_BUDGETS.BRAIN_DUMP (200KB) at ~1KB
- *         per entry upper bound.
+ *       - Serializes Inbox writes across the extension's worker and pages.
  *       - id generated via crypto.randomUUID() when available; falls back
  *         to Date.now() + Math.random() in contexts where randomUUID is
  *         missing (older service-worker runtimes, some jsdom shims).
@@ -42,11 +35,9 @@ import { findSearchMatch, normalizeForSearch } from '@/utils/search-text';
  */
 
 import { Storage } from '@/utils/storage';
-import { RingBuffer } from '@/utils/ring-buffer';
 import {
   BRAIN_DUMP_INBOX_KEY,
   BRAIN_DUMP_PREFS_KEY,
-  BRAIN_DUMP_CAPACITY,
   type BrainDumpEntry,
   type BrainDumpPrefs,
 } from '@/types/adhd';
@@ -56,7 +47,15 @@ import { executeProviderRequest } from './integrations/cloud-operation-client';
 
 const LOG_PREFIX = '[BlueTab][BrainDumpService]';
 
-const inboxBuffer = new RingBuffer<BrainDumpEntry>(BRAIN_DUMP_CAPACITY);
+let pendingInboxWrite: Promise<unknown> = Promise.resolve();
+
+async function withInboxWriteLock<T>(write: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  if (locks) return await locks.request(BRAIN_DUMP_INBOX_KEY, write);
+  const next = pendingInboxWrite.catch(() => {}).then(write);
+  pendingInboxWrite = next;
+  return next;
+}
 
 const DEFAULT_PREFS: BrainDumpPrefs = {
   enabled: true,
@@ -214,65 +213,23 @@ export class BrainDumpService {
       throw new Error('Brain Dump entry requires thought text.');
     }
 
-    const current = (await Storage.get<BrainDumpEntry[]>(BRAIN_DUMP_INBOX_KEY)) ?? [];
+    const next = await withInboxWriteLock(async () => {
+      const current = await BrainDumpService.list();
+      const newUrl = input.tabContext?.url;
+      const existingIdx = newUrl ? current.findIndex((entry) => entry.tabContext?.url === newUrl) : -1;
+      const existing = current[existingIdx];
+      const entry: BrainDumpEntry = existing
+        ? { ...existing, text: `${existing.text}${BRAIN_DUMP_MERGE_SEPARATOR}${trimmed}`, updatedAt: Date.now() }
+        : { id: generateId(), text: trimmed, createdAt: Date.now(), ...(input.tabContext ? { tabContext: input.tabContext } : {}) };
 
-    // Dedup-on-capture path — only fires for captures that carry a URL.
-    const newUrl = input.tabContext?.url;
-    if (newUrl) {
-      const existingIdx = current.findIndex(
-        (e) => e.tabContext?.url === newUrl,
-      );
-      if (existingIdx !== -1) {
-        const existing = current[existingIdx];
-        const merged: BrainDumpEntry = {
-          ...existing,
-          text: `${existing.text}${BRAIN_DUMP_MERGE_SEPARATOR}${trimmed}`,
-          updatedAt: Date.now(),
-          // Preserve the original tabContext — first capture tends to
-          // have the freshest favicon + title. If the existing entry
-          // somehow lacked tabContext (legacy data) fall back to the
-          // incoming one.
-          ...(existing.tabContext
-            ? {}
-            : input.tabContext
-              ? { tabContext: input.tabContext }
-              : {}),
-        };
-        // Return the merged entry as the LAST element so callers that use
-        // inboxAfter[inboxAfter.length - 1] always receive the correct entry,
-        // regardless of where the original sits in the list.
-        const rest = current.filter((_, i) => i !== existingIdx);
-        const next = [...rest, merged];
-        await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
-        console.log(
-          `${LOG_PREFIX} merged duplicate-URL capture into existing entry (${next.length}/${BRAIN_DUMP_CAPACITY})`,
-        );
-        // Auto-route the merged entry as well so Notion mirrors the latest
-        // text. The Notion side appends another row rather than mutating —
-        // not ideal for dedupe, but acceptable for v1.
-        if (!input.skipConfiguredRouting) {
-          void (async () => {
-            try {
-              await routeBrainDumpIfConfigured(merged);
-            } catch {
-              /* fire-and-forget */
-            }
-          })();
-        }
-        return next;
-      }
-    }
-
-    const entry: BrainDumpEntry = {
-      id: generateId(),
-      text: trimmed,
-      createdAt: Date.now(),
-      ...(input.tabContext ? { tabContext: input.tabContext } : {}),
-    };
-
-    const next = inboxBuffer.push(current, entry);
-    await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
-    console.log(`${LOG_PREFIX} captured entry (${next.length}/${BRAIN_DUMP_CAPACITY})`);
+      // Callers use the last entry for both new and merged captures.
+      const updated = [...current];
+      if (existing) updated.splice(existingIdx, 1);
+      updated.push(entry);
+      await Storage.set(BRAIN_DUMP_INBOX_KEY, updated);
+      return updated;
+    });
+    console.log(`${LOG_PREFIX} captured entry (${next.length})`);
 
     // Best-effort Notion auto-route. Off by default; only fires when the
     // user enabled the Settings checkbox + picked a destination. Errors
@@ -280,7 +237,7 @@ export class BrainDumpService {
     if (!input.skipConfiguredRouting) {
       void (async () => {
         try {
-          await routeBrainDumpIfConfigured(entry);
+          await routeBrainDumpIfConfigured(next[next.length - 1]);
         } catch {
           /* fire-and-forget */
         }
@@ -336,10 +293,13 @@ export class BrainDumpService {
 
   /** Remove an entry by id. Returns the full new array. */
   static async delete(id: string): Promise<BrainDumpEntry[]> {
-    const current = (await Storage.get<BrainDumpEntry[]>(BRAIN_DUMP_INBOX_KEY)) ?? [];
-    const entryToDelete = current.find((e) => e.id === id);
-    const next = current.filter((e) => e.id !== id);
-    await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
+    const { entryToDelete, next } = await withInboxWriteLock(async () => {
+      const current = await BrainDumpService.list();
+      const entryToDelete = current.find((e) => e.id === id);
+      const next = current.filter((e) => e.id !== id);
+      await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
+      return { entryToDelete, next };
+    });
 
     // Also delete from Notion if brain dump destination is configured
     if (entryToDelete) {
@@ -367,16 +327,18 @@ export class BrainDumpService {
       throw new Error('Brain Dump entry requires thought text.');
     }
 
-    const current = (await Storage.get<BrainDumpEntry[]>(BRAIN_DUMP_INBOX_KEY)) ?? [];
-    let changed = false;
-    const next = current.map((e) => {
-      if (e.id !== id) return e;
-      changed = true;
-      return { ...e, text: trimmed, updatedAt: Date.now() };
+    return withInboxWriteLock(async () => {
+      const current = await BrainDumpService.list();
+      let changed = false;
+      const next = current.map((e) => {
+        if (e.id !== id) return e;
+        changed = true;
+        return { ...e, text: trimmed, updatedAt: Date.now() };
+      });
+      if (!changed) return current;
+      await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
+      return next;
     });
-    if (!changed) return current;
-    await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
-    return next;
   }
 
   /**

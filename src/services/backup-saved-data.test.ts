@@ -92,6 +92,26 @@ it('keeps a full saved-data copy only in the newest snapshots', async () => {
     expect(snapshots.map(snapshot => Boolean(snapshot.savedData))).toEqual([false, false, true, true, true]);
 });
 
+it('backs up and restores every note in a 5,000-note inbox above the favicon stripping threshold', async () => {
+    const notes = Array.from({ length: 5000 }, (_, i) => ({
+        id: `note-${i}`,
+        text: `Saved note ${i}`,
+        createdAt: i + 1,
+        tabContext: { url: 'https://example.com/', title: 'Page', favicon: 'https://example.com/favicon.ico' },
+    }));
+    data.brain_dump_inbox = notes;
+
+    await BackupService.capture();
+
+    const snapshot = (data.sessionBackups as BackupSnapshot[])[0];
+    expect(snapshot.sizeBytes).toBeGreaterThan(50 * 1024);
+    expect(snapshot.savedData?.brain_dump_inbox).toEqual(notes);
+
+    data.brain_dump_inbox = [];
+    await BackupService.restore(snapshot.id, 'group');
+    expect(data.brain_dump_inbox).toEqual(notes);
+});
+
 it.each(['group', 'window'] as const)('restores saved lists and encrypted archives by ID in %s mode', async mode => {
     const keys = ['groups', 'tags', 'projects', 'brain_dump_inbox'] as const;
     const collections = keys.map(key => {

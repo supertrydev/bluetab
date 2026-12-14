@@ -472,6 +472,11 @@
       "enableDescription": "Bluetab stores a snapshot of your groups, projects and Brain Dump notes on Supertry's servers so connected apps can read it. Unlike sync, this snapshot isn't end-to-end encrypted.",
       "enableAria": "Let AI apps use Bluetab",
       "serverOff": "Off. No new snapshots are uploaded; connected apps still see the last one.",
+      "brainDumpTools": {
+        "list": "List Brain Dump notes and their page context from the latest snapshot. Large inboxes may show only the newest notes.",
+        "get": "Get a Brain Dump note by ID from the latest snapshot. Large snapshots may omit older notes.",
+        "add": "Add a Brain Dump note and keep all existing notes. You can link it to a page title and URL. The change is queued and applied the next time the Bluetab extension is open."
+      },
       "connectedClients": "Connected apps",
       "serverUrl": "Server URL",
       "personalTokenDescription": "Only for apps that cannot sign in with OAuth and need a fixed Authorization header. Tokens last 90 days.",
@@ -2549,6 +2554,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "Brain Dump is off.",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
       "featureOffDescription": "Enable it in Settings -> Brain Dump to capture thoughts with a keyboard shortcut.",
       "openSettings": "Open Brain Dump settings",
       "searchPlaceholder": "Search dumps...",

@@ -472,6 +472,11 @@
       "enableDescription": "Bluetab guarda una instantánea de tus grupos, proyectos y notas de Brain Dump en los servidores de Supertry para que las apps conectadas puedan leerla. A diferencia de la sincronización, esta instantánea no está cifrada de extremo a extremo.",
       "enableAria": "Permitir que las apps de IA usen Bluetab",
       "serverOff": "Desactivado. No se suben instantáneas nuevas; las apps conectadas siguen viendo la última.",
+      "brainDumpTools": {
+        "list": "Enumera las notas de Brain Dump y el contexto de sus páginas en la última instantánea. En las bandejas con muchas notas, es posible que solo aparezcan las más recientes.",
+        "get": "Obtiene una nota de Brain Dump por su ID en la última instantánea. Las instantáneas grandes pueden omitir las notas más antiguas.",
+        "add": "Añade una nota de Brain Dump y conserva todas las notas existentes. Puedes vincularla al título y la URL de una página. El cambio queda en cola y se aplica la próxima vez que se abre la extensión de Bluetab."
+      },
       "connectedClients": "Apps conectadas",
       "serverUrl": "URL del servidor",
       "personalTokenDescription": "Solo para apps que no pueden iniciar sesión con OAuth y necesitan un encabezado Authorization fijo. Los tokens duran 90 días.",
@@ -2549,6 +2554,8 @@
     },
     "brainDumpPanel": {
       "featureOffTitle": "Brain Dump está desactivado.",
+      "previousPage": "Página anterior",
+      "nextPage": "Página siguiente",
       "featureOffDescription": "Actívalo en Configuración -> Brain Dump para capturar ideas con un atajo de teclado.",
       "openSettings": "Abrir configuración de Brain Dump",
       "searchPlaceholder": "Buscar en Dump...",
