@@ -100,7 +100,7 @@ describe('AuthService.loginWithBrowser', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it.each(['The user did not approve access.', 'User cancelled or denied access.'])('treats "%s" as cancelled', async (message) => {
+  it.each(['The user did not approve access.', 'Firefox: user CANCELLED or denied access.', 'The sign-in window was closed.'])('treats "%s" as cancelled', async (message) => {
     launch.mockRejectedValue(new Error(message));
     expect(await AuthService.loginWithBrowser()).toMatchObject({ success: false, errorCode: 'CANCELLED' });
   });
@@ -111,9 +111,19 @@ describe('AuthService.loginWithBrowser', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('reports a window that could not open', async () => {
-    launch.mockRejectedValue(new Error('Authorization page could not be loaded.'));
-    expect(await AuthService.loginWithBrowser()).toMatchObject({ success: false, errorCode: 'NETWORK_ERROR' });
+  it.each([
+    ['Only one web auth flow is allowed at a time.', 'WINDOW_ALREADY_OPEN'],
+    ['Browser error: ONLY ONE WEB AUTH FLOW IS ALLOWED AT A TIME (interactive).', 'WINDOW_ALREADY_OPEN'],
+    ['Browser error: AUTHORIZATION PAGE COULD NOT BE LOADED (navigation).', 'NETWORK_ERROR'],
+    ['Firefox: load_failed while opening the window.', 'NETWORK_ERROR'],
+    ['Firefox: NS_ERROR_CONNECTION_REFUSED.', 'NETWORK_ERROR'],
+    ['Navigation failed with net::ERR_CONNECTION_CLOSED.', 'NETWORK_ERROR'],
+    ['The web auth flow timed out.', 'NETWORK_ERROR'],
+    ['Invalid redirect URI.', 'SIGN_IN_FAILED'],
+  ])('reports "%s" as %s', async (message, errorCode) => {
+    launch.mockRejectedValue(new Error(message));
+    expect(await AuthService.loginWithBrowser()).toMatchObject({ success: false, errorCode });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each([[400, 'SIGN_IN_FAILED'], [429, 'RATE_LIMITED'], [500, 'SIGN_IN_FAILED']])('handles a %s answer to the exchange', async (status, errorCode) => {
@@ -123,10 +133,20 @@ describe('AuthService.loginWithBrowser', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it.each([new TypeError('Failed to fetch'), new DOMException('slow', 'TimeoutError')])('handles a failed exchange request', async (error) => {
+  it.each([
+    new TypeError('Failed to fetch'),
+    new TypeError('NetworkError when attempting to fetch resource.'),
+    new DOMException('slow', 'TimeoutError'),
+  ])('handles a failed exchange request (%s)', async (error) => {
     answerWith({ code: 'c' });
     fetchMock.mockRejectedValue(error);
     expect(await AuthService.loginWithBrowser()).toMatchObject({ success: false, errorCode: 'NETWORK_ERROR' });
+  });
+
+  it('reports invalid session JSON as a generic sign-in failure', async () => {
+    answerWith({ code: 'c' });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => { throw new SyntaxError('Invalid JSON'); } });
+    expect(await AuthService.loginWithBrowser()).toMatchObject({ success: false, errorCode: 'SIGN_IN_FAILED' });
   });
 
   it.each([{}, { token: '' }, { token: 't', user: {} }, null])('refuses an unreadable session %j', async (body) => {

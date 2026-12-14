@@ -12,7 +12,7 @@ import { requestAccountDataConsent } from '@/platform/extension-platform'
 import { useState, useEffect, useCallback } from 'react'
 import { AuthService } from '../../services/auth-service'
 import * as AuthState from '../../utils/auth-state'
-import type { AuthState as AuthStateType, User, SubscriptionStatus } from '../../types/auth'
+import type { AuthResult, AuthState as AuthStateType, User, SubscriptionStatus } from '../../types/auth'
 
 export interface UseAuthReturn {
     isLoggedIn: boolean
@@ -20,7 +20,7 @@ export interface UseAuthReturn {
     user: User | null
     subscription: SubscriptionStatus | null
     isPro: boolean
-    loginWithBrowser: () => Promise<{ success: boolean; cancelled?: boolean; error?: string }>
+    loginWithBrowser: () => Promise<{ success: boolean; errorCode?: AuthResult['errorCode'] | 'CONSENT_DENIED' }>
     logout: () => Promise<void>
     refresh: () => Promise<void>
 }
@@ -67,19 +67,15 @@ export function useAuth(): UseAuthReturn {
         }
     }, [loadAuthState])
 
-    const loginWithBrowser = useCallback(async () => {
+    const loginWithBrowser = useCallback<UseAuthReturn['loginWithBrowser']>(async () => {
         // Firefox: built-in data collection consent, requested synchronously
         // inside the click (no await before it). Always true in Chrome.
         const consented = await requestAccountDataConsent()
-        if (!consented) {
-            return {
-                success: false,
-                error: 'Signing in needs your permission to send account and sync data to Supertry. Allow it in the Firefox prompt to continue.',
-            }
-        }
-        const result = await AuthService.loginWithBrowser()
-        if (result.success) await loadAuthState()
-        return { success: result.success, cancelled: result.errorCode === 'CANCELLED' }
+        if (!consented) return { success: false, errorCode: 'CONSENT_DENIED' }
+
+        const { success, errorCode } = await AuthService.loginWithBrowser()
+        if (success) await loadAuthState()
+        return { success, errorCode }
     }, [loadAuthState])
 
     const logout = useCallback(async () => {

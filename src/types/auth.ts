@@ -35,7 +35,7 @@ export interface AuthResult {
     success: boolean
     session?: AuthSession
     error?: string
-    errorCode?: 'CANCELLED' | 'RATE_LIMITED' | 'NETWORK_ERROR' | 'SIGN_IN_FAILED'
+    errorCode?: 'CANCELLED' | 'RATE_LIMITED' | 'NETWORK_ERROR' | 'WINDOW_ALREADY_OPEN' | 'SIGN_IN_FAILED'
 }
 
 export interface AuthState {
