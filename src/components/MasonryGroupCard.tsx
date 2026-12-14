@@ -1,4 +1,5 @@
 import { matchesSearch, normalizeForSearch, findSearchMatch } from '@/utils/search-text';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { memo, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './ui/button';
@@ -401,17 +402,13 @@ export const MasonryGroupCard = memo(function MasonryGroupCard({
                     </label>
                   )}
                   <img
-                    src={
-                      tab.favicon ||
-                      'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="gray"><circle cx="12" cy="12" r="10"/></svg>'
-                    }
+                    src={tab.favicon || FALLBACK_FAVICON}
                     alt=""
                     width={20}
                     height={20}
                     className="w-5 h-5 rounded-xs flex-shrink-0"
                     onError={(e) => {
-                      e.currentTarget.src =
-                        'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="gray"><circle cx="12" cy="12" r="10"/></svg>';
+                      e.currentTarget.src = FALLBACK_FAVICON;
                     }}
                   />
                   <div className="flex-1 min-w-0">

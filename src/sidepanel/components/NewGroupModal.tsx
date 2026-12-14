@@ -13,6 +13,7 @@ import { Input } from '../../components/ui/input';
 import { type TabGroupColor, getGroupColor } from '../hooks/useBrowserGroups';
 import type { BrowserTab } from '../hooks/useBrowserTabs';
 import { cn } from '@/lib/utils';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 
 interface NewGroupModalProps {
     isOpen: boolean;
@@ -99,11 +100,11 @@ export function NewGroupModal({ isOpen, onClose, selectedTabs, onCreateGroup }: 
                                 {selectedTabs.slice(0, 5).map(tab => (
                                     <div key={tab.id} className="flex items-center gap-2 truncate">
                                         <img
-                                            src={tab.favIconUrl || '/icons/default-favicon.png'}
+                                            src={tab.favIconUrl || FALLBACK_FAVICON}
                                             alt=""
                                             className="w-3 h-3"
                                             onError={(e) => {
-                                                e.currentTarget.src = '/icons/default-favicon.png';
+                                                e.currentTarget.src = FALLBACK_FAVICON;
                                             }}
                                         />
                                         <span className="truncate text-muted-foreground">{tab.title}</span>

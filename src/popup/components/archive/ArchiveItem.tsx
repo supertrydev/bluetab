@@ -3,6 +3,7 @@ import { Lock, MoreHorizontal, RotateCcw, Eye, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '@/i18n/format';
 import { isolateBidi } from '@/i18n/bidi';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -21,9 +22,6 @@ interface ArchiveItemProps {
 }
 
 const PREVIEW_TABS = 3;
-/** Same placeholder as the group cards when a tab has no icon. */
-export const FALLBACK_FAVICON =
-    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="gray"><circle cx="12" cy="12" r="10"/></svg>';
 
 function hostOf(url: string): string {
     try {

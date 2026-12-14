@@ -1,5 +1,6 @@
 import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import { GroupMemoryNotice } from '@/components/GroupMemoryNotice';
 import { deleteGroupsWithUndo } from '@/services/group-deletion';
@@ -572,11 +573,11 @@ function App() {
                                         {group.tabs.slice(0, 3).map(tab => (
                                             <div key={tab.id} className="flex items-center gap-2 text-xs">
                                                 <img
-                                                    src={tab.favicon || '/icons/default-favicon.png'}
+                                                    src={tab.favicon || FALLBACK_FAVICON}
                                                     alt=""
                                                     className="w-4 h-4 flex-shrink-0"
                                                     onError={(e) => {
-                                                        e.currentTarget.src = '/icons/default-favicon.png';
+                                                        e.currentTarget.src = FALLBACK_FAVICON;
                                                     }}
                                                 />
                                                 <span className="truncate text-text-strong" title={isolateBidi(tab.title)}>

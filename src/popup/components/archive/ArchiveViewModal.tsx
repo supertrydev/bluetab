@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, StickyNote } from 'lucide-react';
-import { FALLBACK_FAVICON } from './ArchiveItem';
+import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { ArchivedGroup } from '../../../types/archive';
 import {
     Dialog,
