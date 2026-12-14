@@ -29,7 +29,7 @@ describe('Claude connection guide', () => {
   it('links to the Claude directory and gives the two connection steps', () => {
     const markup = renderToStaticMarkup(<McpConnectGuide url={serverUrl} />);
 
-    expect(markup).toMatch(/<a href="https:\/\/claude\.ai\/directory\/connectors\/bluetab"[^>]*>Open Bluetab in Claude/);
+    expect(markup).toMatch(/<a href="https:\/\/claude\.ai\/directory\/bluetab"[^>]*>Open Bluetab in Claude/);
     expect(markup).toMatch(/<ol[^>]*><li>Select Connect\.<\/li><li>Sign in to Supertry and approve access\.<\/li><\/ol>/);
   });
 
