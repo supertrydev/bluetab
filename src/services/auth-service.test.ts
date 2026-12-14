@@ -1,9 +1,11 @@
 import { createHash, webcrypto } from 'node:crypto';
 import { AuthService } from './auth-service';
+import { config } from '../config/config';
 import * as AuthState from '../utils/auth-state';
 
 const REDIRECT = 'https://hddffdgifegmcilhcnamabcamdbpogdb.chromiumapp.org/';
 const FREE = { isActive: false, plan: 'free' as const, productId: null, expiresAt: null, cancelAtPeriodEnd: false };
+const PRO = { ...FREE, isActive: true, plan: 'pro' as const };
 const SESSION = {
   token: 'session-token',
   expiresAt: '2030-01-01T00:00:00.000Z',
@@ -21,6 +23,17 @@ const answerWith = (params: Record<string, string>, base = REDIRECT) => launch.m
   return `${base}?${new URLSearchParams({ state, ...params }).toString()}`;
 });
 
+function timeOutNextRequest() {
+  const controller = new AbortController();
+  const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+  fetchMock.mockImplementationOnce(async (_url, { signal }: RequestInit) => {
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+    signal?.throwIfAborted();
+    return json(200, {});
+  });
+  return timeout;
+}
+
 beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
@@ -29,12 +42,15 @@ beforeEach(() => {
   launch.mockReset();
   fetchMock.mockReset().mockResolvedValue(json(200, SESSION));
   save = jest.spyOn(AuthState, 'saveAuthState').mockResolvedValue(true);
-  jest.spyOn(AuthService, 'checkSubscription').mockResolvedValue(FREE);
 });
 
 afterEach(() => jest.restoreAllMocks());
 
 describe('AuthService.loginWithBrowser', () => {
+  beforeEach(() => {
+    jest.spyOn(AuthService, 'checkSubscription').mockResolvedValue(FREE);
+  });
+
   it('opens supertry.net with PKCE, exchanges the code and saves the session', async () => {
     answerWith({ code: 'one-time-code' });
 
@@ -138,5 +154,85 @@ describe('AuthService.loginWithBrowser', () => {
     const printed = JSON.stringify([log.mock.calls, (console.error as jest.Mock).mock.calls]);
     const { code_verifier } = JSON.parse(fetchMock.mock.calls[0][1].body);
     for (const secret of ['secret-code', 'session-token', code_verifier]) expect(printed).not.toContain(secret);
+  });
+});
+
+describe('AuthService request timeouts', () => {
+  let clear: jest.SpyInstance;
+
+  beforeEach(() => {
+    clear = jest.spyOn(AuthState, 'clearAuthState').mockResolvedValue(undefined);
+    jest.spyOn(AuthState, 'getAccessToken').mockResolvedValue(SESSION.token);
+  });
+
+  it.each([
+    { name: 'the same account', user: SESSION.user, stored: PRO, expected: PRO },
+    { name: 'a different account', user: { ...SESSION.user, id: 'u2' }, stored: PRO, expected: FREE },
+    { name: 'no stored account', user: null, stored: null, expected: FREE },
+  ])('finishes sign-in after a subscription timeout with $name', async ({ user, stored, expected }) => {
+    answerWith({ code: 'c' });
+    jest.spyOn(AuthState, 'getAuthState').mockResolvedValue({
+      isLoggedIn: Boolean(user), user, subscription: stored, isPro: Boolean(stored), lastChecked: 0, offlineSince: null,
+    });
+    const update = jest.spyOn(AuthState, 'updateSubscription').mockResolvedValue(true);
+    fetchMock.mockResolvedValueOnce(json(200, SESSION));
+    const timeout = timeOutNextRequest();
+
+    expect(await AuthService.loginWithBrowser()).toMatchObject({ success: true, session: { token: SESSION.token } });
+    expect(timeout.mock.calls).toEqual([[config.auth.signInTimeoutMs], [config.auth.signInTimeoutMs]]);
+    expect(fetchMock).toHaveBeenLastCalledWith('https://supertry.net/api/creem/subscription', expect.objectContaining({
+      headers: { Authorization: `Bearer ${SESSION.token}` },
+      signal: timeout.mock.results[1].value,
+    }));
+    expect(save).toHaveBeenCalledWith(SESSION.token, SESSION.token, SESSION.user, expected, Date.parse(SESSION.expiresAt));
+    expect(clear).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('updates the stored subscription on a later check', async () => {
+    const update = jest.spyOn(AuthState, 'updateSubscription').mockResolvedValue(true);
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    timeOutNextRequest();
+    expect(await AuthService.checkSubscription()).toEqual(FREE);
+    expect(update).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+
+    jest.mocked(AbortSignal.timeout).mockRestore();
+    fetchMock.mockResolvedValueOnce(json(200, { subscription: PRO }));
+    expect(await AuthService.checkSubscription()).toEqual(PRO);
+    expect(update).toHaveBeenCalledWith(PRO);
+  });
+
+  it.each([
+    { method: 'refreshTokenIfNeeded', expected: false },
+    { method: 'forceRefreshToken', expected: { success: false, sessionInvalid: false } },
+  ] as const)('preserves the session when $method times out', async ({ method, expected }) => {
+    jest.spyOn(AuthState, 'needsTokenRefresh').mockResolvedValue(true);
+    const update = jest.spyOn(AuthState, 'updateTokenExpiry').mockResolvedValue(true);
+    const timeout = timeOutNextRequest();
+
+    expect(await AuthService[method]()).toEqual(expected);
+    expect(timeout).toHaveBeenCalledWith(config.auth.signInTimeoutMs);
+    expect(fetchMock).toHaveBeenCalledWith('https://supertry.net/api/auth/refresh', expect.objectContaining({
+      signal: timeout.mock.results[0].value,
+    }));
+    expect(clear).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('clears the local session when the best-effort server logout times out', async () => {
+    const sendMessage = jest.fn().mockResolvedValue(undefined);
+    Object.assign(chrome, { runtime: { sendMessage } });
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    const timeout = timeOutNextRequest();
+
+    await AuthService.logout();
+
+    expect(timeout).toHaveBeenCalledWith(config.auth.signInTimeoutMs);
+    expect(fetchMock).toHaveBeenCalledWith('https://supertry.net/api/auth/sign-out-token', expect.objectContaining({
+      signal: timeout.mock.results[0].value,
+    }));
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'SYNC_CLEAR_ON_LOGOUT' });
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 });

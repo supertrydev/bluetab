@@ -124,7 +124,7 @@ export class AuthService {
         }
 
         // Check subscription
-        const subscription = await this.checkSubscription(session.token)
+        const subscription = await this.checkSubscription(session.token, user.id)
 
         // Default 7 days if the server sends no readable date
         const serverExpiry = session.expiresAt ? Date.parse(session.expiresAt) : NaN
@@ -150,6 +150,7 @@ export class AuthService {
                     headers: {
                         'Authorization': `Bearer ${token}`,
                     },
+                    signal: AbortSignal.timeout(config.auth.signInTimeoutMs),
                 }).catch(() => {
                     // Ignore server errors during logout
                 })
@@ -192,7 +193,7 @@ export class AuthService {
     /**
      * Check subscription status from Supertry
      */
-    static async checkSubscription(token?: string): Promise<SubscriptionStatus> {
+    static async checkSubscription(token?: string, signingInUserId?: string): Promise<SubscriptionStatus> {
         const defaultFree: SubscriptionStatus = {
             isActive: false,
             plan: 'free',
@@ -200,6 +201,7 @@ export class AuthService {
             expiresAt: null,
             cancelAtPeriodEnd: false,
         }
+        const signal = AbortSignal.timeout(config.auth.signInTimeoutMs)
 
         try {
             const accessToken = token || await AuthState.getAccessToken()
@@ -213,6 +215,7 @@ export class AuthService {
                 headers: {
                     'Authorization': `Bearer ${accessToken}`,
                 },
+                signal,
             })
 
             if (!response.ok) {
@@ -246,6 +249,10 @@ export class AuthService {
             return status
         } catch (error) {
             console.error('[BlueTab][Auth] Subscription check failed:', error)
+            if (signal.aborted && signingInUserId !== undefined) {
+                const stored = await AuthState.getAuthState()
+                if (stored.user?.id === signingInUserId) return stored.subscription ?? defaultFree
+            }
             return defaultFree
         }
     }
@@ -267,6 +274,7 @@ export class AuthService {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                 },
+                signal: AbortSignal.timeout(config.auth.signInTimeoutMs),
             })
 
             if (!response.ok) {
@@ -317,6 +325,7 @@ export class AuthService {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                 },
+                signal: AbortSignal.timeout(config.auth.signInTimeoutMs),
             })
 
             if (!response.ok) {
