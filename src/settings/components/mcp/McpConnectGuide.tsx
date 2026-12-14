@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CodeBlock } from './McpCode';
 import {
   CHATGPT_DIRECTORY_URL,
-  CLAUDE_CONNECTORS_URL,
+  CLAUDE_DIRECTORY_URL,
   MCP_APPS,
   buildCursorInstallLink,
   buildVsCodeInstallLink,
@@ -73,11 +73,15 @@ export function McpConnectGuide({ url }: { url: string }) {
       </TabsList>
 
       <TabsContent value="claude" className="space-y-3">
-        <Steps items={[t('settings.mcp.claudeStep1'), t('settings.mcp.claudeStep2'), t('settings.mcp.approveStep')]} />
-        <a href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noopener noreferrer" className={LINK_BUTTON}>
+        <Steps items={[t('settings.mcp.claudeStep1'), t('settings.mcp.claudeStep2')]} />
+        <a href={CLAUDE_DIRECTORY_URL} target="_blank" rel="noopener noreferrer" className={LINK_BUTTON}>
           {t('settings.mcp.openClaude')}
           <ExternalLink className="h-3 w-3 rtl:-scale-x-100" aria-hidden="true" />
         </a>
+        <p className="text-xs text-muted-foreground">
+          {t('settings.mcp.claudeFallback')}{' '}
+          <bdi dir="ltr" className="break-all">{url}</bdi>
+        </p>
       </TabsContent>
 
       <TabsContent value="chatgpt" className="space-y-3">
