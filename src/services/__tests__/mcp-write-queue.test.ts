@@ -59,6 +59,7 @@ describe('MCP write queue', () => {
     storage = {
       mcp_server_enabled: true,
       bluetab_auth_token: { user: { id: 'user-1' } },
+      [LEDGER_KEY]: {},
     };
     const mockGet = chrome.storage.local.get as jest.Mock;
     const mockSet = chrome.storage.local.set as jest.Mock;
@@ -77,6 +78,47 @@ describe('MCP write queue', () => {
       init?.method === 'POST' ? [JSON.parse(String(init.body)).results] : [],
     );
   }
+
+  it('marks first-pickup writes as skipped and applies new writes after a restart', async () => {
+    delete storage[LEDGER_KEY];
+    const old = write(1);
+    const newer = write(2);
+    const skipped = { invocation_id: old.invocationId, outcome: 'lww-skipped' };
+    fetchMock.mockResolvedValueOnce(pending(old)).mockResolvedValueOnce(new Response(null, { status: 503 }));
+
+    await pickupMCPWrites();
+
+    expect(mockReplay).not.toHaveBeenCalled();
+    expect(postedResults()).toEqual([[skipped]]);
+    expect(storage[LEDGER_KEY]).toMatchObject({ [old.invocationId]: { result: skipped } });
+    fetchMock.mockResolvedValueOnce(pending(old, newer));
+
+    await jest.isolateModulesAsync(async () => {
+      const server = await import('../mcp-server-service');
+      const queue = await import('../mcp-write-queue');
+      const replay = jest.mocked(server.MCPServerService.replayWrite).mockResolvedValue({ outcome: 'replayed' });
+      await queue.pickupMCPWrites();
+      expect(replay.mock.calls).toEqual([
+        [expect.objectContaining({ invocationId: newer.invocationId })],
+      ]);
+    });
+
+    expect(postedResults()).toEqual([[skipped], [skipped, { invocation_id: newer.invocationId, outcome: 'replayed' }]]);
+  });
+
+  it('persists an empty first pickup and applies later live writes', async () => {
+    delete storage[LEDGER_KEY];
+    fetchMock.mockResolvedValueOnce(pending());
+    await pickupMCPWrites();
+    expect(storage[LEDGER_KEY]).toEqual({});
+    expect(postedResults()).toEqual([]);
+
+    const item = write(1);
+    await live(item);
+
+    expect(mockReplay.mock.calls).toEqual([[expect.objectContaining({ invocationId: item.invocationId })]]);
+    expect(postedResults()).toEqual([[{ invocation_id: item.invocationId, outcome: 'replayed' }]]);
+  });
 
   it('picks up pending writes on worker load and applies them oldest first', async () => {
     const worker = readFileSync(resolve(__dirname, '../../background/service-worker.ts'), 'utf8');
@@ -109,8 +151,10 @@ describe('MCP write queue', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('applies a write only once when live delivery races an in-flight pickup', async () => {
+  it('applies a write only once when live delivery races the first GET', async () => {
+    delete storage[LEDGER_KEY];
     const item = write(1);
+    const old = write(2);
     let finishGet!: (response: Response) => void;
     const getResponse = new Promise<Response>((resolve) => { finishGet = resolve; });
     let getStarted!: () => void;
@@ -123,22 +167,51 @@ describe('MCP write queue', () => {
     const pickup = pickupMCPWrites();
     await started;
     const delivered = live(item);
-    finishGet(pending(item));
+    finishGet(pending(item, old));
     await Promise.all([pickup, delivered]);
 
-    expect(mockReplay).toHaveBeenCalledTimes(1);
+    expect(mockReplay.mock.calls).toEqual([[expect.objectContaining({ invocationId: item.invocationId })]]);
+    expect(postedResults()).toEqual([
+      [{ invocation_id: old.invocationId, outcome: 'lww-skipped' }],
+      [{ invocation_id: item.invocationId, outcome: 'replayed' }],
+    ]);
+  });
+
+  it('applies a live write delivered while first-pickup skips are being saved', async () => {
+    delete storage[LEDGER_KEY];
+    const item = write(1);
+    fetchMock.mockResolvedValueOnce(pending(item));
+    let finishSave!: () => void;
+    const waitForSave = new Promise<void>((resolve) => { finishSave = resolve; });
+    let saveStarted!: () => void;
+    const started = new Promise<void>((resolve) => { saveStarted = resolve; });
+    (chrome.storage.local.set as jest.Mock).mockImplementationOnce(async (changes: object) => {
+      saveStarted();
+      await waitForSave;
+      Object.assign(storage, structuredClone(changes));
+    });
+
+    const pickup = pickupMCPWrites();
+    await started;
+    const delivered = live(item);
+    finishSave();
+    await Promise.all([pickup, delivered]);
+
+    expect(mockReplay.mock.calls).toEqual([[expect.objectContaining({ invocationId: item.invocationId })]]);
     expect(postedResults()).toEqual([[{ invocation_id: item.invocationId, outcome: 'replayed' }]]);
   });
 
-  it('uses the persisted live result to dedupe pickup after a worker restart', async () => {
+  it('keeps first-pickup behavior when live delivery creates the ledger before a restart', async () => {
+    delete storage[LEDGER_KEY];
     const item = write(1);
+    const old = write(2);
     await live(item);
     expect(fetchMock).toHaveBeenCalledWith(ENDPOINT, expect.objectContaining({
       method: 'POST',
       headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
       signal: expect.any(AbortSignal),
     }));
-    fetchMock.mockResolvedValueOnce(pending(item));
+    fetchMock.mockResolvedValueOnce(pending(item, old));
     mockReplay.mockClear();
 
     await jest.isolateModulesAsync(async () => {
@@ -148,7 +221,10 @@ describe('MCP write queue', () => {
       expect(server.MCPServerService.replayWrite).not.toHaveBeenCalled();
     });
 
-    expect(postedResults()).toEqual([[{ invocation_id: item.invocationId, outcome: 'replayed' }]]);
+    expect(postedResults()).toEqual([
+      [{ invocation_id: item.invocationId, outcome: 'replayed' }],
+      [{ invocation_id: old.invocationId, outcome: 'lww-skipped' }],
+    ]);
   });
 
   it('reports all outcomes and sends at most 50 results per request', async () => {

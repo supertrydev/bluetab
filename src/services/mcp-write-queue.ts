@@ -14,6 +14,7 @@ import { getAccessToken } from '@/utils/auth-state';
 import { MCPServerService, type ReplayOutcome } from './mcp-server-service';
 
 const LEDGER_KEY = 'mcp_write_replay_ledger';
+const FIRST_PICKUP_PENDING_KEY = 'mcp_write_first_pickup_pending';
 const QUEUE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const REPORT_BATCH_SIZE = 50;
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -28,6 +29,7 @@ const InvocationIdSchema = z.uuid();
 
 type ReplaySession = { userId: string; token: string };
 type ReplayResult = ReplayOutcome & { invocation_id: string };
+type FirstPickupSkips = { token: string; ids: Set<string> };
 type Ledger = Record<string, {
   userId: string;
   expiresAt: number;
@@ -35,6 +37,12 @@ type Ledger = Record<string, {
 }>;
 
 let replayTasks = Promise.resolve();
+let firstPickupSkips: FirstPickupSkips | undefined;
+const pendingLiveWrites = new Set<{ invocationId: string; token: string }>();
+
+function liveInvocationIds(token: string): Set<string> {
+  return new Set([...pendingLiveWrites].filter((write) => write.token === token).map((write) => write.invocationId));
+}
 
 function enqueue(task: () => Promise<void>): Promise<void> {
   replayTasks = replayTasks.then(task).catch((error) => {
@@ -70,20 +78,24 @@ async function requestWrites(token: string, results?: ReplayResult[]): Promise<R
   return response;
 }
 
-function saveLedger(ledger: Ledger): Promise<void> {
-  return chrome.storage.local.set({ [LEDGER_KEY]: ledger });
+function saveLedger(ledger: Ledger, firstPickupPending?: boolean): Promise<void> {
+  return chrome.storage.local.set({
+    [LEDGER_KEY]: ledger,
+    ...(firstPickupPending !== undefined && { [FIRST_PICKUP_PENDING_KEY]: firstPickupPending }),
+  });
 }
 
-async function loadLedger(): Promise<Ledger> {
-  const stored = await chrome.storage.local.get(LEDGER_KEY);
+async function loadLedger(): Promise<{ ledger: Ledger; firstPickup: boolean }> {
+  const stored = await chrome.storage.local.get([LEDGER_KEY, FIRST_PICKUP_PENDING_KEY]);
   const ledger: Ledger = stored[LEDGER_KEY] ?? {};
+  const firstPickup = stored[LEDGER_KEY] === undefined || stored[FIRST_PICKUP_PENDING_KEY] === true;
   const now = Date.now();
   const expired = Object.keys(ledger).filter((id) => !ledger[id].result && ledger[id].expiresAt <= now);
   if (expired.length > 0) {
     for (const id of expired) delete ledger[id];
     await saveLedger(ledger);
   }
-  return ledger;
+  return { ledger, firstPickup };
 }
 
 function parseReplay(rawEvent: unknown): MCPReplayEvent | null {
@@ -92,10 +104,12 @@ function parseReplay(rawEvent: unknown): MCPReplayEvent | null {
   return { ...parsed.data, invocationId: parsed.data.invocationId.toLowerCase() };
 }
 
-async function applyReplay(event: MCPReplayEvent, userId: string, ledger: Ledger): Promise<void> {
+async function applyReplay(
+  event: MCPReplayEvent, userId: string, ledger: Ledger, live?: { firstPickup: boolean; skips?: Set<string> },
+): Promise<void> {
   const id = event.invocationId;
   const expiresAt = event.queuedAt + QUEUE_LIFETIME_MS;
-  if (expiresAt <= Date.now() || ledger[id]) return;
+  if (expiresAt <= Date.now() || (ledger[id] && !live?.skips?.has(id))) return;
 
   // Claim before calling the handler. If the worker stops mid-write, the next
   // run reports the interruption because the handler may already have mutated data.
@@ -104,7 +118,9 @@ async function applyReplay(event: MCPReplayEvent, userId: string, ledger: Ledger
     expiresAt,
     result: { invocation_id: id, outcome: 'failed', error_message: 'Replay interrupted' },
   };
-  await saveLedger({ ...ledger, [id]: record });
+  // Keep the first pickup pending when a live write creates the ledger early.
+  await saveLedger({ ...ledger, [id]: record }, live?.firstPickup || undefined);
+  live?.skips?.delete(id);
   ledger[id] = record;
 
   let result: ReplayOutcome;
@@ -118,12 +134,16 @@ async function applyReplay(event: MCPReplayEvent, userId: string, ledger: Ledger
   await saveLedger(ledger);
 }
 
-async function reportResults(session: ReplaySession, ledger: Ledger): Promise<void> {
+async function reportResults(session: ReplaySession, ledger: Ledger, skippedIds?: Set<string>): Promise<void> {
   const results = Object.values(ledger).flatMap(({ userId, result }) =>
     userId === session.userId && result ? [result] : [],
   );
   for (let offset = 0; offset < results.length; offset += REPORT_BATCH_SIZE) {
-    const batch = results.slice(offset, offset + REPORT_BATCH_SIZE);
+    const liveIds = skippedIds && liveInvocationIds(session.token);
+    const batch = results.slice(offset, offset + REPORT_BATCH_SIZE).filter(({ invocation_id: id }) =>
+      !(liveIds?.has(id) && skippedIds?.has(id)),
+    );
+    if (batch.length === 0) continue;
     await requestWrites(session.token, batch);
     for (const { invocation_id } of batch) {
       if (ledger[invocation_id].expiresAt <= Date.now()) delete ledger[invocation_id];
@@ -137,21 +157,53 @@ export function pickupMCPWrites(): Promise<void> {
   return enqueue(async () => {
     const session = await getReplaySession();
     if (!session) return;
-    const ledger = await loadLedger();
+    const { ledger, firstPickup } = await loadLedger();
     try {
       const response = await requestWrites(session.token);
       const { pending_writes } = PendingWritesSchema.parse(await response.json());
       pending_writes.sort((a, b) => a.queuedAt - b.queuedAt);
-      for (const write of pending_writes) {
-        if (write.expiresAt <= Date.now()) continue;
+      const writes = pending_writes.flatMap((write) => {
         const event = parseReplay({ ...write, type: 'mcp-replay' });
-        if (!event) continue;
+        return event ? [{ event, expiresAt: write.expiresAt }] : [];
+      });
+
+      if (firstPickup) {
+        const current = await getReplaySession();
+        if (current?.userId !== session.userId || current.token !== session.token) return;
+
+        // Supertry may still list writes handled by the previous version.
+        // Live deliveries already waiting in this worker take precedence.
+        const liveIds = liveInvocationIds(session.token);
+        const updatedLedger = { ...ledger };
+        const skippedIds = new Set<string>();
+        for (const { event, expiresAt } of writes) {
+          const id = event.invocationId;
+          const replayExpiresAt = event.queuedAt + QUEUE_LIFETIME_MS;
+          if (updatedLedger[id] || liveIds.has(id) || Math.min(expiresAt, replayExpiresAt) <= Date.now()) continue;
+          updatedLedger[id] = {
+            userId: session.userId,
+            expiresAt: replayExpiresAt,
+            result: { invocation_id: id, outcome: 'lww-skipped' },
+          };
+          skippedIds.add(id);
+        }
+        firstPickupSkips = { token: session.token, ids: skippedIds };
+        await saveLedger(updatedLedger, false);
+        Object.assign(ledger, updatedLedger);
+        return;
+      }
+      for (const { event, expiresAt } of writes) {
+        if (expiresAt <= Date.now()) continue;
         const current = await getReplaySession();
         if (current?.userId !== session.userId || current.token !== session.token) break;
         await applyReplay(event, session.userId, ledger);
       }
     } finally {
-      await reportResults(session, ledger);
+      try {
+        await reportResults(session, ledger, firstPickupSkips?.ids);
+      } finally {
+        firstPickupSkips = undefined;
+      }
     }
   });
 }
@@ -160,11 +212,16 @@ export function replayLiveMCPWrite(rawEvent: unknown, streamToken: string): Prom
   const event = parseReplay(rawEvent);
   if (!event) return Promise.resolve();
 
+  const delivery = { invocationId: event.invocationId, token: streamToken };
+  // A delivery can arrive while the first pickup is saving or reporting its skips.
+  const skips = firstPickupSkips?.token === streamToken ? firstPickupSkips.ids : undefined;
+  pendingLiveWrites.add(delivery);
   return enqueue(async () => {
+    pendingLiveWrites.delete(delivery);
     const session = await getReplaySession();
     if (!session || session.token !== streamToken) return;
-    const ledger = await loadLedger();
-    await applyReplay(event, session.userId, ledger);
+    const { ledger, firstPickup } = await loadLedger();
+    await applyReplay(event, session.userId, ledger, { firstPickup, skips });
     await reportResults(session, ledger);
   });
 }

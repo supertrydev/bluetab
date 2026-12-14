@@ -12,7 +12,7 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
   },
   "auth.login.consentDenied": {
     "english": "Signing in needs your permission to send account and sync data to Supertry. Allow it in the Firefox prompt to continue.",
-    "turkish": "Giriş yapmak için hesap ve eşitleme verilerinin Supertry'ye gönderilmesine izin vermen gerekiyor. Devam etmek için Firefox'un gösterdiği pencerede izin ver.",
+    "turkish": "Giriş yapmak için hesap ve senkronizasyon verilerinin Supertry'ye gönderilmesine izin vermen gerekiyor. Devam etmek için Firefox'un gösterdiği pencerede izin ver.",
   },
   "components.a11y.breadcrumb": {
     "english": "breadcrumb",
