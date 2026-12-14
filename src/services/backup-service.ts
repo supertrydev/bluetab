@@ -33,6 +33,7 @@ import { RSSService } from '@/services/rss-service';
 import { Storage } from '@/utils/storage';
 import { ArchiveStorageService } from '@/utils/archive-storage';
 import { RingBuffer } from '@/utils/ring-buffer';
+import type { GroupMemoryData } from '@/utils/group-memory-storage';
 import type {
   BackupSnapshot,
   BackupSavedData,
@@ -61,8 +62,8 @@ export class BackupService {
   private static readonly ringBuffer = new RingBuffer<BackupSnapshot>(MAX_SNAPSHOTS);
 
   /**
-   * Capture saved groups, tags, projects, Brain Dump entries, encrypted archives,
-   * and all normal browser windows with their tabs and native tab groups. Filters out chrome:// and chrome-extension:// URLs.
+   * Capture saved data, including Group Memory and encrypted archives, and all normal
+   * windows with their tabs and native tab groups. Filters out browser-internal URLs.
    * Strips favicons if the snapshot exceeds 50KB.
    * Uses RingBuffer(10) for FIFO eviction.
    */
@@ -106,17 +107,26 @@ export class BackupService {
     }
 
     // Copy the persisted representation. In particular, never decrypt archives.
-    const [groups, tags, projects, brainDump, archives, rss] = await Promise.all([
+    const [groups, tags, projects, brainDump, archives, groupMemory, rss] = await Promise.all([
       Storage.get<BackupSavedData['groups']>('groups'),
       Storage.get<BackupSavedData['tags']>('tags'),
       Storage.get<BackupSavedData['projects']>('projects'),
       Storage.get<BackupSavedData['brain_dump_inbox']>('brain_dump_inbox'),
       Storage.get<BackupSavedData['archivedGroups']>('archivedGroups'),
+      Storage.get<GroupMemoryData>('groupMemory'),
       // Feeds must never keep the rest from being backed up.
       RSSService.exportBackup().catch((): undefined => undefined),
     ]);
     const snapshot: BackupSnapshot = {
-      savedData: { groups: groups || [], tags: tags || [], projects: projects || [], brain_dump_inbox: brainDump || [], archivedGroups: archives, rss },
+      savedData: {
+        groups: groups || [],
+        tags: tags || [],
+        projects: projects || [],
+        brain_dump_inbox: brainDump || [],
+        archivedGroups: archives,
+        groupMemory: groupMemory ?? undefined,
+        rss,
+      },
       id: crypto.randomUUID(),
       timestamp: Date.now(),
       windows: backupWindows,
@@ -186,6 +196,19 @@ export class BackupService {
           const restoredIds = new Set(records.map(record => record.id));
           return [...records, ...(current || []).filter(record => !restoredIds.has(record.id))];
         }, []);
+      }
+      const savedMemory = snapshot.savedData.groupMemory;
+      if (savedMemory) {
+        const restoredIds = new Set(Object.keys(savedMemory.groups));
+        await Storage.atomicUpdate<GroupMemoryData>('groupMemory', current => {
+          // Replace URL mappings together with each restored group's membership.
+          const retainedMappings = Object.entries(current?.urlIndex ?? {})
+            .filter(([, groupId]) => !restoredIds.has(groupId));
+          return {
+            groups: { ...current?.groups, ...savedMemory.groups },
+            urlIndex: { ...Object.fromEntries(retainedMappings), ...savedMemory.urlIndex },
+          };
+        });
       }
       if (snapshot.savedData.rss) await RSSService.importBackup(snapshot.savedData.rss);
       const savedArchives = snapshot.savedData.archivedGroups;

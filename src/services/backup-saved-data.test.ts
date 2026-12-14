@@ -1,4 +1,6 @@
 import { BackupService } from './backup-service';
+import { restoreSavedTabWithBehavior } from './saved-tab-actions';
+import { GroupMemoryStorageService } from '@/utils/group-memory-storage';
 import { Storage } from '@/utils/storage';
 import { ALARM_NAMES } from '@/config/alarms';
 import type { BackupSnapshot, BackupSavedData } from '@/types/productivity';
@@ -99,6 +101,61 @@ it.each(['group', 'window'] as const)('restores all saved data in %s mode withou
     expect(data.brain_dump_inbox).toEqual(snapshot.savedData?.brain_dump_inbox);
     expect((data.archivedGroups as BackupSavedData['archivedGroups'])?.archives).toEqual(savedData.archivedGroups?.archives);
     expect(data.archiveSearchIndex).toEqual([expect.objectContaining({ archiveId: 'secret', isProtected: true, tabTitles: [], tabUrls: [] })]);
+});
+
+it.each(['group', 'window'] as const)('restores Group Memory in %s mode and respects permanent removals made before capture', async mode => {
+    const makeTab = (id: string, groupId: string) => ({ id, groupId, url: `https://example.com/${id}`, title: id, timestamp: 1 });
+    const clicked = makeTab('clicked', 'open');
+    const kept = makeTab('kept', 'edited');
+    const deleted = makeTab('deleted', 'edited');
+    const openGroup = { ...savedData.groups[0], id: 'open', tabs: [clicked] };
+    const editedGroup = { ...savedData.groups[0], id: 'edited', tabs: [kept, deleted] };
+    const trimmedGroup = { ...editedGroup, tabs: [kept] };
+    data.groups = [openGroup, editedGroup];
+    data.settings = { restoreBehavior: 'removeFromList', groupMemoryEnabled: true, groupMemoryAutoRemember: true };
+    data['slack_mirror:open'] = { channel: 'channel', ts: '123', accountId: 'account' };
+    await restoreSavedTabWithBehavior({ url: clicked.url, tabId: clicked.id, groupId: openGroup.id, groups: [openGroup, editedGroup] });
+    await GroupMemoryStorageService.rememberGroup(editedGroup);
+    data.groups = [trimmedGroup];
+    await GroupMemoryStorageService.reconcilePermanentGroupChanges([trimmedGroup], [editedGroup.id]);
+
+    const memory = await GroupMemoryStorageService.getMemory();
+    await BackupService.capture();
+    const snapshot = (data.sessionBackups as BackupSnapshot[])[0];
+    expect(snapshot.savedData?.groupMemory).toEqual(memory);
+
+    delete data.groupMemory;
+    await GroupMemoryStorageService.rememberGroup(editedGroup);
+    const later = makeTab('later', 'later');
+    await GroupMemoryStorageService.rememberGroup({ ...savedData.groups[0], id: 'later', tabs: [later] });
+    const laterMemory = await GroupMemoryStorageService.findGroupByUrl(later.url);
+    await BackupService.restore(snapshot.id, mode);
+
+    expect(data.groupMemory).toEqual({
+        groups: { ...memory.groups, later: laterMemory },
+        urlIndex: { ...memory.urlIndex, [later.url]: 'later' },
+    });
+    expect(await GroupMemoryStorageService.findGroupByUrl(clicked.url)).toMatchObject({
+        id: openGroup.id,
+        integrationState: { slackMirror: data['slack_mirror:open'] },
+    });
+    expect(await GroupMemoryStorageService.findGroupByUrl(deleted.url)).toBeNull();
+});
+
+it('restores saved data from snapshots created before Group Memory was backed up', async () => {
+    const snapshot: BackupSnapshot = {
+        id: 'before-group-memory', timestamp: 1, totalTabs: 0, totalGroups: 0, sizeBytes: 100,
+        windows: [], savedData,
+    };
+    data.sessionBackups = [snapshot];
+    data.groups = [];
+    await GroupMemoryStorageService.rememberGroup({ ...savedData.groups[0], id: 'later' });
+    const memory = await GroupMemoryStorageService.getMemory();
+
+    await BackupService.restore(snapshot.id, 'group');
+
+    expect(data.groups).toEqual(savedData.groups);
+    expect(data.groupMemory).toEqual(memory);
 });
 
 it('still opens a legacy snapshot and leaves saved data untouched', async () => {
