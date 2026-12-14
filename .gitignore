@@ -136,4 +136,4 @@ tabai/
 .kiro/
 
 # Store packages built by npm run package:cws
-release/
+/release/
