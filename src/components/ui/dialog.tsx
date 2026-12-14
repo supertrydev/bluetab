@@ -40,12 +40,13 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 export interface DialogContentProps
   extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   showCloseButton?: boolean
+  closeDisabled?: boolean
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, showCloseButton = true, ...props }, ref) => {
+>(({ className, children, showCloseButton = true, closeDisabled, ...props }, ref) => {
   const { t } = useTranslation()
   return <DialogPortal>
     <DialogOverlay />
@@ -73,6 +74,7 @@ const DialogContent = React.forwardRef<
       {children}
       {showCloseButton ? (
         <DialogPrimitive.Close
+          disabled={closeDisabled}
           className={cn(
             "absolute end-4 top-4",
             "h-8 w-8 rounded-full",

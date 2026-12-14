@@ -2756,7 +2756,12 @@ export const EN_RESOURCES = {
       "activeSearch": "Search: \"{{query}}\"",
       "protectedOnly": "Protected only",
       "unprotectedOnly": "Unprotected only",
-      "dateRangeSet": "Date range set"
+      "dateRangeSet": "Date range set",
+      "label": "Search archives",
+      "allOptions": "All",
+      "customDates": "Custom",
+      "tags": "Tags",
+      "mostTabs": "Most Tabs"
     },
     "list": {
       "loading": "Loading archives...",
@@ -2764,7 +2769,8 @@ export const EN_RESOURCES = {
       "emptySearch": "No archives match your search criteria. Try different keywords or clear the search.",
       "emptyDefault": "Archive your tab groups to access them later. It's a great way to save sessions for later!",
       "clearSearch": "Clear Search",
-      "showing": "Showing {{start}}-{{end}} of {{total}} archives"
+      "showing": "Showing {{start}}-{{end}} of {{total}} archives",
+      "groups": "Groups"
     },
     "item": {
       "protectedArchive": "Protected Archive",
@@ -2778,7 +2784,9 @@ export const EN_RESOURCES = {
       "lastAccessed": "Last accessed: {{date}}",
       "viewArchive": "View Archive",
       "restoreArchive": "Restore Archive",
-      "deleteArchive": "Delete Archive"
+      "deleteArchive": "Delete Archive",
+      "tabCount_one": "{{count}} tab",
+      "tabCount_other": "{{count}} tabs"
     },
     "view": {
       "enterPassword": "Please enter a password",

@@ -2755,7 +2755,12 @@
       "activeSearch": "Pesquisa: \"{{query}}\"",
       "protectedOnly": "Somente protegidos",
       "unprotectedOnly": "Somente desprotegidos",
-      "dateRangeSet": "Período definido"
+      "dateRangeSet": "Período definido",
+      "label": "Buscar nos arquivos",
+      "allOptions": "Todos",
+      "customDates": "Personalizado",
+      "tags": "Etiquetas",
+      "mostTabs": "Mais abas"
     },
     "list": {
       "loading": "Carregando arquivos...",
@@ -2763,7 +2768,8 @@
       "emptySearch": "Nenhum arquivo corresponde aos critérios de pesquisa. Tente outras palavras ou limpe a pesquisa.",
       "emptyDefault": "Arquive seus grupos de abas para acessá-los depois. É uma ótima forma de salvar sessões para mais tarde!",
       "clearSearch": "Limpar pesquisa",
-      "showing": "Exibindo {{start}}–{{end}} de {{total}} arquivos"
+      "showing": "Exibindo {{start}}–{{end}} de {{total}} arquivos",
+      "groups": "Grupos"
     },
     "item": {
       "protectedArchive": "Arquivo protegido",
@@ -2777,7 +2783,9 @@
       "lastAccessed": "Último acesso: {{date}}",
       "viewArchive": "Ver arquivo",
       "restoreArchive": "Restaurar arquivo",
-      "deleteArchive": "Excluir arquivo"
+      "deleteArchive": "Excluir arquivo",
+      "tabCount_one": "{{count}} aba",
+      "tabCount_other": "{{count}} abas"
     },
     "view": {
       "enterPassword": "Digite uma senha",

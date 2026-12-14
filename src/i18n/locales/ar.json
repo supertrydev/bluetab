@@ -3039,7 +3039,12 @@
       "activeSearch": "البحث: \"{{query}}\"",
       "protectedOnly": "المحمية فقط",
       "unprotectedOnly": "غير المحمية فقط",
-      "dateRangeSet": "تم تعيين نطاق التاريخ"
+      "dateRangeSet": "تم تعيين نطاق التاريخ",
+      "label": "البحث في الأرشيف",
+      "allOptions": "الكل",
+      "customDates": "مخصص",
+      "tags": "الوسوم",
+      "mostTabs": "أكبر عدد من علامات التبويب"
     },
     "list": {
       "loading": "جارٍ تحميل الأرشيفات...",
@@ -3047,7 +3052,8 @@
       "emptySearch": "لا تطابق أي أرشيفات معايير بحثك. جرّب كلمات مفتاحية مختلفة أو امسح البحث.",
       "emptyDefault": "أرشف مجموعات علامات تبويبك للوصول إليها لاحقًا. إنها طريقة رائعة لحفظ الجلسات للمستقبل!",
       "clearSearch": "مسح البحث",
-      "showing": "عرض {{start}}-{{end}} من أصل {{total}} أرشيفًا"
+      "showing": "عرض {{start}}-{{end}} من أصل {{total}} أرشيفًا",
+      "groups": "المجموعات"
     },
     "item": {
       "protectedArchive": "أرشيف محمي",
@@ -3065,7 +3071,13 @@
       "lastAccessed": "آخر وصول: {{date}}",
       "viewArchive": "عرض الأرشيف",
       "restoreArchive": "استعادة الأرشيف",
-      "deleteArchive": "حذف الأرشيف"
+      "deleteArchive": "حذف الأرشيف",
+      "tabCount_zero": "لا توجد علامات تبويب ({{count}})",
+      "tabCount_one": "علامة تبويب واحدة ({{count}})",
+      "tabCount_two": "علامتا تبويب ({{count}})",
+      "tabCount_few": "{{count}} علامات تبويب",
+      "tabCount_many": "{{count}} علامة تبويب",
+      "tabCount_other": "{{count}} علامة تبويب"
     },
     "view": {
       "enterPassword": "يرجى إدخال كلمة مرور",

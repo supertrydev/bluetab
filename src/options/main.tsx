@@ -1055,6 +1055,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                             <GroupListView
                                 sidebarTrigger={<><SidebarTrigger className="-ms-1" /><Separator orientation="vertical" className="me-2 h-4" /></>}
                                 bulkEditToolbar={bulkEdit.ToolbarElement}
+                                archiveButton={archive.ArchiveButton}
                                 groups={groups}
                                 setGroups={setGroups}
                                 tags={tags}
@@ -1099,11 +1100,11 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
                             <TabSelectionToolbar groups={groups} setGroups={setGroups} isDraggingTabs={dragDrop.isDraggingTabs} />
 
-                            {/* Floating Action Buttons */}
-                            <div className={`manager-action-dock fixed bottom-6 flex items-center gap-3 z-50 ${dragDrop.isDraggingTabs ? 'opacity-30 pointer-events-none' : ''}`}>
-                                {projectPanel.ProjectFloatingButtons}
-                                {archive.ArchiveFloatingButton}
-                            </div>
+                            {projectPanel.ProjectFloatingButtons && (
+                                <div className={`manager-action-dock fixed bottom-6 flex items-center gap-3 z-50 ${dragDrop.isDraggingTabs ? 'opacity-30 pointer-events-none' : ''}`}>
+                                    {projectPanel.ProjectFloatingButtons}
+                                </div>
+                            )}
                         </>
                     )}
 

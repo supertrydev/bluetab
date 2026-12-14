@@ -2755,7 +2755,12 @@
       "activeSearch": "Búsqueda: \"{{query}}\"",
       "protectedOnly": "Solo protegidos",
       "unprotectedOnly": "Solo sin proteger",
-      "dateRangeSet": "Intervalo de fechas establecido"
+      "dateRangeSet": "Intervalo de fechas establecido",
+      "label": "Buscar en los archivos",
+      "allOptions": "Todos",
+      "customDates": "Personalizado",
+      "tags": "Etiquetas",
+      "mostTabs": "Más pestañas"
     },
     "list": {
       "loading": "Cargando archivos...",
@@ -2763,7 +2768,8 @@
       "emptySearch": "Ningún archivo coincide con los criterios de búsqueda. Prueba con otras palabras o borra la búsqueda.",
       "emptyDefault": "Archiva tus grupos de pestañas para acceder a ellos más tarde. Es una excelente forma de conservar sesiones.",
       "clearSearch": "Borrar búsqueda",
-      "showing": "Mostrando {{start}}-{{end}} de {{total}} archivos"
+      "showing": "Mostrando {{start}}-{{end}} de {{total}} archivos",
+      "groups": "Grupos"
     },
     "item": {
       "protectedArchive": "Archivo protegido",
@@ -2777,7 +2783,9 @@
       "lastAccessed": "Último acceso: {{date}}",
       "viewArchive": "Ver archivo",
       "restoreArchive": "Restaurar archivo",
-      "deleteArchive": "Eliminar archivo"
+      "deleteArchive": "Eliminar archivo",
+      "tabCount_one": "{{count}} pestaña",
+      "tabCount_other": "{{count}} pestañas"
     },
     "view": {
       "enterPassword": "Introduce una contraseña",

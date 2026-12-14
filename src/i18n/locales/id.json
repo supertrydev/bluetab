@@ -2755,7 +2755,12 @@
       "activeSearch": "Pencarian: \"{{query}}\"",
       "protectedOnly": "Hanya yang dilindungi",
       "unprotectedOnly": "Hanya yang tidak dilindungi",
-      "dateRangeSet": "Rentang tanggal ditetapkan"
+      "dateRangeSet": "Rentang tanggal ditetapkan",
+      "label": "Cari arsip",
+      "allOptions": "Semua",
+      "customDates": "Khusus",
+      "tags": "Tag",
+      "mostTabs": "Tab terbanyak"
     },
     "list": {
       "loading": "Memuat arsip...",
@@ -2763,7 +2768,8 @@
       "emptySearch": "Tidak ada arsip yang cocok dengan pencarian Anda. Coba kata kunci lain atau hapus pencarian.",
       "emptyDefault": "Arsipkan grup tab agar dapat dibuka lagi nanti. Cara praktis untuk menyimpan sesi Anda!",
       "clearSearch": "Hapus Pencarian",
-      "showing": "Menampilkan {{start}}-{{end}} dari {{total}} arsip"
+      "showing": "Menampilkan {{start}}-{{end}} dari {{total}} arsip",
+      "groups": "Grup"
     },
     "item": {
       "protectedArchive": "Arsip Dilindungi",
@@ -2777,7 +2783,9 @@
       "lastAccessed": "Terakhir diakses: {{date}}",
       "viewArchive": "Lihat Arsip",
       "restoreArchive": "Pulihkan Arsip",
-      "deleteArchive": "Hapus Arsip"
+      "deleteArchive": "Hapus Arsip",
+      "tabCount_one": "{{count}} tab",
+      "tabCount_other": "{{count}} tab"
     },
     "view": {
       "enterPassword": "Masukkan kata sandi",

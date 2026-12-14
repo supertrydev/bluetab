@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, StickyNote } from 'lucide-react';
 import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { ArchivedGroup } from '../../../types/archive';
+import type { TabGroup } from '@/types/models';
 import {
     Dialog,
     DialogContent,
@@ -19,9 +20,11 @@ interface ArchiveViewModalProps {
     onClose: () => void;
     archive: ArchivedGroup | null;
     returnFocus?: () => void;
+    unlockedGroup?: TabGroup;
+    onUnlock?: (archive: ArchivedGroup) => void;
 }
 
-export function ArchiveViewModal({ isOpen, onClose, archive, returnFocus }: ArchiveViewModalProps) {
+export function ArchiveViewModal({ isOpen, onClose, archive, returnFocus, unlockedGroup, onUnlock }: ArchiveViewModalProps) {
     const { t } = useTranslation();
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -35,8 +38,13 @@ export function ArchiveViewModal({ isOpen, onClose, archive, returnFocus }: Arch
         setPassword('');
         setError('');
         setIsVerifying(false);
-        setDecryptedArchive(isOpen && archive && !archive.protection.passwordProtected ? archive : null);
-    }, [isOpen, archive]);
+        let visibleArchive = null;
+        if (isOpen && archive) {
+            if (unlockedGroup) visibleArchive = { ...archive, originalGroup: unlockedGroup };
+            else if (!archive.protection.passwordProtected) visibleArchive = archive;
+        }
+        setDecryptedArchive(visibleArchive);
+    }, [isOpen, archive, unlockedGroup]);
 
     useEffect(() => {
         if (archive?.protection.passwordProtected && decryptedArchive) titleRef.current?.focus();
@@ -57,8 +65,15 @@ export function ArchiveViewModal({ isOpen, onClose, archive, returnFocus }: Arch
             const result = await ArchiveService.verifyArchivePassword(archive.id, password);
             if (request !== verification.current) return;
             if (result.success && result.decryptedArchive) {
+                if (onUnlock) {
+                    onUnlock(result.decryptedArchive);
+                    onClose();
+                    return;
+                }
                 setDecryptedArchive(result.decryptedArchive);
                 setPassword('');
+            } else if (onUnlock) {
+                setError(t('archive.view.incorrectPassword'));
             } else {
                 setError(result.error || t('archive.view.incorrectPassword'));
             }
@@ -102,7 +117,7 @@ export function ArchiveViewModal({ isOpen, onClose, archive, returnFocus }: Arch
                             description={t('archive.view.encryptedDescription')}
                             hint={archive.protection.passwordHint}
                         />
-                        <ArchivePasswordField value={password} onChange={setPassword} error={error} />
+                        <ArchivePasswordField key={archive.id} value={password} onChange={setPassword} error={error} />
 
                         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
                             <Button type="button" variant="outline" onClick={onClose} className="w-full border-field hover:border-ring sm:w-auto">

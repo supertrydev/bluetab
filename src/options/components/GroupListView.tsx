@@ -68,6 +68,7 @@ export interface GroupListViewProps {
     onShareToBluet: (group: TabGroup, trigger: HTMLButtonElement | null) => void;
     onAssignToProject: (groupId: string, projectId: string | undefined) => void;
     sidebarTrigger?: React.ReactNode;
+    archiveButton: React.ReactNode;
     bulkEditToolbar?: React.ReactNode;
     // Offline reading indicator props — passed to MasonryGroupCard for per-tab-row indicators.
     // MasonryGroupCard renders: DownloadCheck = "Saved for offline", Loader2 spinner = pending, AlertCircle = failed.
@@ -113,6 +114,7 @@ export function GroupListView({
     onShareToBluet,
     onAssignToProject,
     sidebarTrigger,
+    archiveButton,
     bulkEditToolbar,
     offlineArticles,
     offlineInFlight,
@@ -434,9 +436,9 @@ export function GroupListView({
                     </div>
                 </div>
 
-                {/* Row 2 on mobile: Search + Edit */}
-                <div className="flex items-center gap-2 w-full manager-lg:w-auto manager-lg:flex-1 manager-lg:ms-8 manager-lg:me-8">
-                    <div className="flex-1">
+                {/* Search and group actions */}
+                <div className="flex min-w-0 items-center gap-2 w-full manager-lg:w-auto manager-lg:flex-1 manager-lg:ms-8 manager-lg:me-8">
+                    <div className="min-w-0 flex-1">
                         <InputGroup>
                             <InputGroupInput
                                 type="text"
@@ -479,6 +481,7 @@ export function GroupListView({
                         {bulkMode ? <X className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
                         <span className="hidden manager-lg:inline ms-1.5">{t('common.edit')}</span>
                     </Button>
+                    {archiveButton}
                 </div>
             </header>
 

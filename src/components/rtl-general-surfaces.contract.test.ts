@@ -19,6 +19,8 @@ describe('shared product surfaces RTL contract', () => {
       'archive-modal/ArchiveDeleteModal.tsx',
       'archive-modal/ArchiveHeader.tsx',
       'archive-modal/ArchiveRestoreModal.tsx',
+      'archive-modal/ArchiveTimeline.tsx',
+      'archive-modal/ArchiveTimelineParts.tsx',
       'bluet/BluetConnectionSection.tsx',
       'integrations/LinearMirrorControl.tsx',
       'sync/SyncSettings.tsx',
