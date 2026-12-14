@@ -3,7 +3,7 @@
 All notable changes to Bluetab. Versions are the same in the Chrome Web Store
 and Firefox Add-ons.
 
-## Unreleased
+## 2.2.0
 
 ### Archive
 
