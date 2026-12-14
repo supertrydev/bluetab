@@ -1639,6 +1639,10 @@ export const EN_RESOURCES = {
         "featureButton": "Suggest a Feature"
       },
       "changelog": {
+        "v2_2_0_1": "Browse archives on a timeline and filter them by date, protection or tag.",
+        "v2_2_0_2": "Brain Dump keeps every note; it no longer removes the oldest after 200.",
+        "v2_2_0_3": "Changes from AI apps made while Bluetab was closed are applied the next time it opens.",
+        "v2_2_0_4": "Restoring a backup brings back what is missing and leaves everything else as it is.",
         "v1_0_7_1": "Deleted a group by mistake? Undo it within 10 seconds.",
         "v1_0_7_2": "Your saved groups, tags, projects and Brain Dump notes are now backed up automatically once a month.",
         "v1_0_7_3": "Smart Group Naming (Pro) names unnamed groups as soon as it is on.",

@@ -1638,6 +1638,10 @@
         "featureButton": "Sugerir um recurso"
       },
       "changelog": {
+        "v2_2_0_1": "Navegue pelos arquivos em uma linha do tempo e filtre por data, proteção ou etiqueta.",
+        "v2_2_0_2": "O Brain Dump guarda todas as notas; ele não apaga mais as mais antigas depois de 200.",
+        "v2_2_0_3": "Alterações dos apps de IA feitas com o Bluetab fechado são aplicadas na próxima vez que ele abrir.",
+        "v2_2_0_4": "Restaurar um backup traz de volta o que está faltando e mantém todo o resto como está.",
         "v1_0_7_1": "Excluiu um grupo por engano? Você pode desfazer a ação em até 10 segundos.",
         "v1_0_7_2": "Agora seus grupos salvos, etiquetas, projetos e notas do Brain Dump têm backup automático uma vez por mês.",
         "v1_0_7_3": "Nomes inteligentes para grupos (Pro) dá nomes aos grupos sem nome assim que você ativa o recurso.",

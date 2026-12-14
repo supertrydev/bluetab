@@ -1638,6 +1638,10 @@
         "featureButton": "Sugerir una función"
       },
       "changelog": {
+        "v2_2_0_1": "Explora los archivos en una línea de tiempo y fíltralos por fecha, protección o etiqueta.",
+        "v2_2_0_2": "Brain Dump guarda todas las notas; ya no borra las más antiguas al pasar de 200.",
+        "v2_2_0_3": "Los cambios de las apps de IA hechos con Bluetab cerrado se aplican la próxima vez que se abre.",
+        "v2_2_0_4": "Restaurar una copia de seguridad recupera lo que falta y deja todo lo demás como está.",
         "v1_0_7_1": "¿Has eliminado un grupo por error? Puedes deshacerlo en un plazo de 10 segundos.",
         "v1_0_7_2": "Ahora se crea automáticamente una copia de seguridad de tus grupos guardados, etiquetas, proyectos y notas de Brain Dump una vez al mes.",
         "v1_0_7_3": "Nombres inteligentes para grupos (Pro) asigna nombres a los grupos sin nombre en cuanto se activa.",

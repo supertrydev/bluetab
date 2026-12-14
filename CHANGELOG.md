@@ -3,6 +3,42 @@
 All notable changes to Bluetab. Versions are the same in the Chrome Web Store
 and Firefox Add-ons.
 
+## Unreleased
+
+### Archive
+
+- Archives appear on a timeline by month, with the selected archive's tabs
+  beside the list. Filter by date range (including a custom range), password
+  protection and tag, and sort by date, name, tab count, size or access count.
+  Tags keep their colours.
+- The archive button sits next to Edit above your groups instead of floating in
+  the corner.
+- Restoring an archive saves the group first and removes the archive only after
+  that, so a failed save never loses it.
+
+### Notes, backups and AI apps
+
+- Brain Dump keeps every note. Before, the oldest notes were removed after 200.
+- Changes that AI apps make through MCP while Bluetab is closed are applied the
+  next time it opens.
+- Settings → AI apps opens Bluetab in the Claude directory and explains what AI
+  apps can read and change.
+- Automatic session backups include Group Memory. Restoring a backup merges it
+  by ID: matching items return to their backed-up state, missing items come
+  back and everything else stays.
+- AI Organize names groups in your interface language.
+
+### Fixes
+
+- Ending Hard Focus without a running Pomodoro asks for confirmation without
+  showing "0s left".
+- Tabs without an icon show a grey circle.
+- Teams keeps addresses that differ only by a trailing slash or by http and
+  https apart.
+- Sign-in stops waiting after a time limit and says what went wrong: a sign-in
+  window is already open, the network failed, there were too many attempts, or
+  permission was denied.
+
 ## 2.1.0
 
 - Sign in or sign up with Supertry in your browser: Google, GitHub and email all

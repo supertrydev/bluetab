@@ -1638,6 +1638,10 @@
         "featureButton": "Sarankan Fitur"
       },
       "changelog": {
+        "v2_2_0_1": "Jelajahi arsip dalam linimasa dan saring menurut tanggal, perlindungan, atau tag.",
+        "v2_2_0_2": "Brain Dump menyimpan semua catatan; catatan terlama tidak lagi dihapus setelah 200.",
+        "v2_2_0_3": "Perubahan dari aplikasi AI saat Bluetab tertutup diterapkan saat Bluetab dibuka lagi.",
+        "v2_2_0_4": "Memulihkan cadangan mengembalikan yang hilang dan membiarkan yang lain tetap seperti semula.",
         "v1_0_7_1": "Tidak sengaja menghapus grup? Anda dapat membatalkannya dalam 10 detik.",
         "v1_0_7_2": "Grup tersimpan, tag, proyek, dan catatan Brain Dump Anda kini dicadangkan secara otomatis sebulan sekali.",
         "v1_0_7_3": "Penamaan Grup Pintar (Pro) memberi nama pada grup yang belum bernama begitu fitur ini diaktifkan.",

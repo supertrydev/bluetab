@@ -1638,6 +1638,10 @@
         "featureButton": "Özellik Öner"
       },
       "changelog": {
+        "v2_2_0_1": "Arşivlerini zaman çizelgesinde gez; tarihe, korumaya veya etikete göre süz.",
+        "v2_2_0_2": "Brain Dump artık her notu saklıyor; 200 notu geçince eskileri silmiyor.",
+        "v2_2_0_3": "Bluetab kapalıyken yapay zekâ uygulamalarından gelen değişiklikler bir sonraki açılışta uygulanır.",
+        "v2_2_0_4": "Yedekten geri yükleme eksik olanları geri getirir, geri kalan her şeyi olduğu gibi bırakır.",
         "v1_0_7_1": "Bir grubu yanlışlıkla mı sildin? 10 saniye içinde geri alabilirsin.",
         "v1_0_7_2": "Kaydettiğin gruplar, etiketler, projeler ve Brain Dump notları artık ayda bir otomatik olarak yedekleniyor.",
         "v1_0_7_3": "Akıllı Grup Adlandırma (Pro), açar açmaz adsız gruplara ad veriyor.",
