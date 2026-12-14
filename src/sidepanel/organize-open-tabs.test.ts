@@ -47,7 +47,8 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-it('sends only eligible tabs, with bounded titles, stripped URLs, and current-window seeds', async () => {
+it('sends only eligible tabs, with bounded titles, stripped URLs, current-window seeds, and the UI language', async () => {
+    (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({ settings: { language: 'pt-BR' } });
     const tabs = [
         tab(1, { title: 'a'.repeat(180), url: 'https://user:secret@example.test/path?q=token#fragment' }),
         tab(2, { url: 'http://example.test:8080/other?key=secret' }),
@@ -77,6 +78,7 @@ it('sends only eligible tabs, with bounded titles, stripped URLs, and current-wi
             { id: 2, title: 'Tab 2', url: 'http://example.test:8080/other' },
         ],
         seedCategories: ['Research'],
+        language: 'pt-BR',
     });
     expect(chrome.tabs.query).toHaveBeenCalledWith({ windowId });
     expect(chrome.tabGroups.query).toHaveBeenCalledWith({ windowId });
