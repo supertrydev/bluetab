@@ -3370,7 +3370,7 @@
     "memoryNoticeTitle": "Sekmelerin hâlâ burada",
     "memoryNoticeBody": "Sekmelerin tarayıcıda açık, hiçbir şey kaybolmadı. Alt+S ile tekrar kaydettiğinde adı, rengi ve etiketleriyle aynı gruba geri dönerler.",
     "closesIn": "{{count}} sn içinde kapanır",
-    "restoreSavedData": "İki seçenek de kayıtlı grupları, etiketleri, projeleri, Brain Dump kayıtlarını ve arşivleri de geri yükler. Yedekte olan kayıtlar yedekteki hâline döner; diğer kayıtlı verilerin korunur."
+    "restoreSavedData": "Her iki seçenek de kayıtlı verileri geri yükler. Bluetab eksik kayıtları yedekten geri getirir ve eşleşen kayıtları yedekteki hâline döndürür. Diğer kayıtlar olduğu gibi kalır."
   },
   "managerWelcome": {
     "title": "Bluetab’e hoş geldin",

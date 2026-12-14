@@ -3370,7 +3370,7 @@
     "memoryNoticeTitle": "Tab Anda masih ada",
     "memoryNoticeBody": "Tab Anda terbuka di browser. Tidak ada yang hilang. Simpan lagi dengan Alt+S untuk mengembalikannya ke grup yang sama, beserta nama, warna, dan tagnya.",
     "closesIn": "Menutup dalam {{count}} dtk",
-    "restoreSavedData": "Kedua opsi juga memulihkan grup tersimpan, tag, proyek, entri Brain Dump, dan arsip. Data yang cocok dikembalikan ke versi cadangan; data tersimpan lainnya tetap dipertahankan."
+    "restoreSavedData": "Kedua opsi juga memulihkan data yang tersimpan. Bluetab mengembalikan item yang hilang dari cadangan dan mengganti item yang cocok dengan versi cadangannya. Item tersimpan lainnya tetap seperti semula."
   },
   "managerWelcome": {
     "title": "Selamat datang di Bluetab",

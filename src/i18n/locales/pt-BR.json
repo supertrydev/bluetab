@@ -3370,7 +3370,7 @@
     "memoryNoticeTitle": "Suas abas continuam aqui",
     "memoryNoticeBody": "Suas abas estão abertas no navegador. Nada foi perdido. Salve-as novamente com Alt+S para colocá-las no mesmo grupo, com seu nome, cor e etiquetas.",
     "closesIn": "Fecha em {{count}} s",
-    "restoreSavedData": "As duas opções também restauram grupos salvos, etiquetas, projetos, entradas do Brain Dump e arquivos. Os registros correspondentes voltam à versão do backup; os demais dados salvos são mantidos."
+    "restoreSavedData": "As duas opções também restauram os dados salvos. O Bluetab recupera os itens que faltam e substitui os itens correspondentes pelas versões do backup. Os outros itens salvos ficam como estão."
   },
   "managerWelcome": {
     "title": "Boas-vindas ao Bluetab",

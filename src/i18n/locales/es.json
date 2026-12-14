@@ -3370,7 +3370,7 @@
     "memoryNoticeTitle": "Tus pestañas siguen aquí",
     "memoryNoticeBody": "Tus pestañas están abiertas en el navegador. No se ha perdido nada. Guárdalas de nuevo con Alt+S para devolverlas al mismo grupo, con su nombre, color y etiquetas.",
     "closesIn": "Se cierra en {{count}} s",
-    "restoreSavedData": "Ambas opciones también restauran los grupos guardados, las etiquetas, los proyectos, las entradas de Brain Dump y los archivos. Los registros coincidentes vuelven a la versión de la copia; los demás datos guardados se conservan."
+    "restoreSavedData": "Ambas opciones también restauran los datos guardados. Bluetab recupera los elementos que faltan y reemplaza los que coinciden por sus versiones de la copia de seguridad. Los demás elementos guardados se conservan tal como están."
   },
   "managerWelcome": {
     "title": "Te damos la bienvenida a Bluetab",

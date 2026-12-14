@@ -210,7 +210,7 @@ export class BackupService {
           };
         });
       }
-      if (snapshot.savedData.rss) await RSSService.importBackup(snapshot.savedData.rss);
+      if (snapshot.savedData.rss) await RSSService.restoreBackup(snapshot.savedData.rss);
       const savedArchives = snapshot.savedData.archivedGroups;
       if (savedArchives) {
         await Storage.atomicUpdate<NonNullable<BackupSavedData['archivedGroups']>>('archivedGroups', current => {

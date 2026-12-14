@@ -1009,6 +1009,40 @@ export class RSSService {
     };
   }
 
+  /** Restore a session snapshot using the original folder, feed and article IDs. */
+  static async restoreBackup(backup: RSSBackup): Promise<void> {
+    if (backup.folders.length === 0 && backup.feeds.length === 0 && backup.starred.length === 0) return;
+
+    const mergeById = <T extends { id: string }>(current: T[], saved: T[]): T[] => {
+      const records = new Map(current.map((record) => [record.id, record]));
+      for (const record of saved) records.set(record.id, record);
+      return [...records.values()];
+    };
+
+    await RSSService.getFolders();
+    await withLock(async () => {
+      const [folders, feeds, articles] = await Promise.all([readFolders(), readFeeds(), readArticles()]);
+      const starredByFeed = new Map<string, RSSArticle[]>();
+      for (const article of backup.starred) {
+        const list = starredByFeed.get(article.feedId) ?? [];
+        list.push(article);
+        starredByFeed.set(article.feedId, list);
+      }
+      for (const [feedId, starred] of starredByFeed) {
+        articles[feedId] = mergeById(articles[feedId] ?? [], starred);
+      }
+
+      // Only starred articles are backed up, so count unread articles from the merged list.
+      const restoredFeeds = backup.feeds.map((feed) => ({
+        ...feed,
+        unreadCount: unreadOf(articles[feed.id]),
+      }));
+      await Storage.set(RSS_STORAGE_KEYS.FOLDERS, mergeById(folders, backup.folders));
+      await Storage.set(RSS_STORAGE_KEYS.ARTICLES, articles);
+      await Storage.set(RSS_STORAGE_KEYS.FEEDS, mergeById(feeds, restoredFeeds));
+    });
+  }
+
   /**
    * Add what a backup holds to what is here. Folders are matched by name and
    * feeds by address; nothing that exists is replaced.

@@ -3370,7 +3370,7 @@
     "memoryNoticeTitle": "Your tabs are still here",
     "memoryNoticeBody": "Your tabs are open in the browser. Nothing was lost. Save them again with Alt+S to put them back in the same group, with its name, color and tags.",
     "closesIn": "Closes in {{count}}s",
-    "restoreSavedData": "Both options also restore saved groups, tags, projects, Brain Dump entries and archives. Matching records return to their backed-up version; other saved data is kept."
+    "restoreSavedData": "Both options also restore saved data. Bluetab brings back missing items from the backup and replaces matching items with their backed-up versions. Other saved items stay as they are."
   },
   "managerWelcome": {
     "title": "Welcome to Bluetab",
