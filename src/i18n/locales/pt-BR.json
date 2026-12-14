@@ -1294,6 +1294,7 @@
     "goBack": "Voltar",
     "endFocus": "Encerrar foco",
     "confirmEnd": "Tem certeza? Restam {{remaining}} nesta sessão.",
+    "confirmEndWithoutTime": "Tem certeza de que quer encerrar o foco?",
     "confirmEndButton": "Sim, encerrar",
     "motivations": {
       "0": "Mantenha o foco. Você consegue.",

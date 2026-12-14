@@ -1406,6 +1406,7 @@
     "goBack": "رجوع",
     "endFocus": "إنهاء التركيز",
     "confirmEnd": "هل أنت متأكد؟ تبقى {{remaining}} في هذه الجلسة.",
+    "confirmEndWithoutTime": "هل أنت متأكد من أنك تريد إنهاء التركيز؟",
     "confirmEndButton": "نعم، إنهاء",
     "motivations": {
       "0": "حافظ على تركيزك. يمكنك فعلها.",

@@ -1294,6 +1294,7 @@
     "goBack": "Geri Dön",
     "endFocus": "Odağı Bitir",
     "confirmEnd": "Emin misin? Bu oturumda {{remaining}} kaldı.",
+    "confirmEndWithoutTime": "Odağı bitirmek istediğinden emin misin?",
     "confirmEndButton": "Evet, bitir",
     "motivations": {
       "0": "Odağını koru. Bunu yapabilirsin.",

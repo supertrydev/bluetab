@@ -1294,6 +1294,7 @@
     "goBack": "Kembali",
     "endFocus": "Akhiri Fokus",
     "confirmEnd": "Anda yakin? Masih tersisa {{remaining}} dalam sesi ini.",
+    "confirmEndWithoutTime": "Anda yakin ingin mengakhiri fokus?",
     "confirmEndButton": "Ya, akhiri",
     "motivations": {
       "0": "Tetap fokus. Anda pasti bisa.",

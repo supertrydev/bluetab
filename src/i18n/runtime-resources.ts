@@ -1295,6 +1295,7 @@ export const EN_RESOURCES = {
     "goBack": "Go Back",
     "endFocus": "End Focus",
     "confirmEnd": "Are you sure? {{remaining}} left in this session.",
+    "confirmEndWithoutTime": "Are you sure you want to end focus?",
     "confirmEndButton": "Yes, end",
     "motivations": {
       "0": "Stay focused. You've got this.",

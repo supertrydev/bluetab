@@ -1294,6 +1294,7 @@
     "goBack": "Volver",
     "endFocus": "Terminar concentración",
     "confirmEnd": "¿Seguro? Quedan {{remaining}} de esta sesión.",
+    "confirmEndWithoutTime": "¿Quieres terminar la sesión de concentración?",
     "confirmEndButton": "Sí, terminar",
     "motivations": {
       "0": "Mantén la concentración. Puedes hacerlo.",
