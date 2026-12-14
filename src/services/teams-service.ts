@@ -211,34 +211,49 @@ async function syncParticipantBrowserGroup(
             ?? { groupId: null, tabMap: new Map<string, number>() }
         participantTabGroups.set(userId, entry)
 
-        const wantedUrls = new Map(tabs.map((tab) => [normalizeParticipantUrl(tab.url), tab.url]))
+        const wantedUrls = new Set(tabs.map((tab) => tab.url))
+        const redirectedTabs = new Map<string, { url: string; tabId: number }>()
         for (const [url, tabId] of [...entry.tabMap]) {
+            const isWanted = wantedUrls.has(url)
             // Missing groups can still have live (ungrouped or loading) tabs.
-            const tab = entry.groupId === null
+            const tab = entry.groupId === null || !isWanted
                 ? await chrome.tabs.get(tabId).catch(() => undefined)
                 : undefined
-            let wantedUrl = wantedUrls.get(normalizeParticipantUrl(url))
-            if (!wantedUrl && tab) {
-                const currentUrl = normalizeParticipantUrl(tab.pendingUrl || tab.url || '')
-                // A redirect must not replace another shared tab's existing mapping.
-                const alreadyTracked = [...entry.tabMap.keys()]
-                    .some((trackedUrl) => normalizeParticipantUrl(trackedUrl) === currentUrl)
-                if (!alreadyTracked) wantedUrl = wantedUrls.get(currentUrl)
+            if (isWanted) {
+                if (entry.groupId === null && !tab) entry.tabMap.delete(url)
+                continue
             }
-            if (!wantedUrl) {
+
+            const currentUrl = tab?.pendingUrl || tab?.url
+            if (!currentUrl || currentUrl === url) continue
+            const normalizedUrl = normalizeParticipantUrl(currentUrl)
+            const matches = wantedUrls.has(currentUrl)
+                ? [currentUrl]
+                : [...wantedUrls].filter((wantedUrl) => normalizeParticipantUrl(wantedUrl) === normalizedUrl)
+            if (matches.length !== 1) continue
+
+            const [wantedUrl] = matches
+            // Prefer a tab whose original address already matches after normalization.
+            if (!redirectedTabs.has(wantedUrl) || normalizeParticipantUrl(url) === normalizedUrl) {
+                redirectedTabs.set(wantedUrl, { url, tabId })
+            }
+        }
+
+        for (const [wantedUrl, { url, tabId }] of redirectedTabs) {
+            if (entry.tabMap.has(wantedUrl)) continue
+            entry.tabMap.delete(url)
+            entry.tabMap.set(wantedUrl, tabId)
+        }
+
+        for (const [url, tabId] of [...entry.tabMap]) {
+            if (!wantedUrls.has(url)) {
                 await chrome.tabs.remove(tabId).catch(() => {})
                 entry.tabMap.delete(url)
-            } else if (entry.groupId === null && !tab) {
-                // Only a missing tab ID requires reopening; navigation does not.
-                entry.tabMap.delete(url)
-            } else if (wantedUrl !== url) {
-                entry.tabMap.delete(url)
-                entry.tabMap.set(wantedUrl, tabId)
             }
         }
 
         const newTabIds: number[] = []
-        for (const url of wantedUrls.values()) {
+        for (const url of wantedUrls) {
             if (entry.tabMap.has(url)) continue
             const created = await createUncountedTab({ url, active: false })
             if (created.id) {

@@ -1172,6 +1172,19 @@ describe('participant browser tab sync', () => {
     })
 
     it.each([
+        ['trailing slash', 'https://example.com/docs', 'https://example.com/docs/'],
+        ['scheme', 'http://example.com/docs', 'https://example.com/docs'],
+    ])('keeps addresses that differ by %s in separate tabs', async (_difference, firstUrl, secondUrl) => {
+        await sync([firstUrl, secondUrl])
+        await sync([secondUrl, firstUrl])
+        expect([...liveTabs.values()].map((tab) => tab.url)).toEqual([firstUrl, secondUrl])
+        expect(chrome.tabs.create).toHaveBeenCalledTimes(2)
+
+        await sync(secondUrl)
+        expect([...liveTabs.keys()]).toEqual([101])
+    })
+
+    it.each([
         ['loading tab', 'https://example.com/docs', { url: '', pendingUrl: 'https://example.com/docs' }],
         ['http to https redirect', 'http://example.com/docs', { url: 'https://example.com/docs' }],
         ['trailing slash redirect', 'https://example.com/docs', { url: 'https://example.com/docs/' }],
@@ -1197,12 +1210,20 @@ describe('participant browser tab sync', () => {
         expect([...liveTabs.keys()]).toEqual([101])
     })
 
-    it('reuses an equivalent URL after the remote address changes', async () => {
+    it.each([1, 2])('reuses a redirected tab when the group minimum is %i', async (minimumTabs) => {
+        ;(minimumBrowserGroupTabs as jest.Mock).mockReturnValue(minimumTabs)
         await sync('http://example.com/docs')
+        liveTabs.set(100, { id: 100, url: 'https://example.com/docs/' })
         await sync('https://example.com/docs/')
         await sync('https://example.com/docs/')
         expect(chrome.tabs.create).toHaveBeenCalledTimes(1)
         expect(chrome.tabs.remove).not.toHaveBeenCalled()
+    })
+
+    it('opens a changed address when the original tab has not redirected', async () => {
+        await sync('https://example.com/docs')
+        await sync('https://example.com/docs/')
+        expect([...liveTabs.values()]).toEqual([{ id: 101, url: 'https://example.com/docs/' }])
     })
 
     it('matches a changed remote address against pendingUrl before url', async () => {
@@ -1218,6 +1239,7 @@ describe('participant browser tab sync', () => {
         const onGroupRemoved = (chrome.tabGroups.onRemoved.addListener as jest.Mock).mock.calls[0][0]
         onGroupRemoved({ id: 7 })
         liveTabs.set(100, { id: 100, url: 'https://example.com/b' })
+        liveTabs.set(101, { id: 101, url: 'https://example.com/b' })
         await sync('https://example.com/b')
         expect(chrome.tabs.create).toHaveBeenCalledTimes(2)
         expect(chrome.tabs.remove).toHaveBeenCalledWith(100)
