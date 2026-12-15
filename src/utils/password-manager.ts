@@ -1,6 +1,6 @@
 import { CryptoService } from './crypto-service';
 import { TabGroup } from '../types/models';
-import { PasswordProtection } from '../types/archive';
+import { MIN_ARCHIVE_PASSWORD_LENGTH, PasswordProtection } from '../types/archive';
 
 export interface PasswordValidationResult {
   isValid: boolean;
@@ -23,8 +23,6 @@ export interface PasswordVerificationResult {
 }
 
 export class PasswordManager {
-  private static readonly MIN_PASSWORD_LENGTH = 8;
-  private static readonly RECOMMENDED_LENGTH = 12;
   private static readonly KEY_DERIVATION_ITERATIONS = CryptoService.DEFAULT_ITERATIONS;
 
   /**
@@ -35,13 +33,13 @@ export class PasswordManager {
     const suggestions: string[] = [];
     let score = 0;
 
-    const meetsMinLength = password.length >= this.MIN_PASSWORD_LENGTH;
+    const meetsMinLength = password.length >= MIN_ARCHIVE_PASSWORD_LENGTH;
     if (!meetsMinLength) {
       issues.push('Password is too short');
-      suggestions.push(`Use at least ${this.MIN_PASSWORD_LENGTH} characters`);
+      suggestions.push(`Use at least ${MIN_ARCHIVE_PASSWORD_LENGTH} characters`);
     }
 
-    if (password.length >= this.RECOMMENDED_LENGTH) {
+    if (meetsMinLength) {
       score += 1;
     }
 

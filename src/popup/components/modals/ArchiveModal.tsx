@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Check, Info, AlertTriangle, AlertCircle, Loader2, Archive } from 'lucide-react';
 import { ModalWrapper } from './ModalWrapper';
 import { TabGroup } from '../../../types/models';
+import { MIN_ARCHIVE_PASSWORD_LENGTH } from '../../../types/archive';
 import { getLocaleTag } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
 import { useTranslation } from 'react-i18next';
@@ -58,9 +59,9 @@ export function ArchiveModal({
     const getPasswordStrength = (nextPassword: string): { score: number; labelKey: string; color: string } => {
         if (!nextPassword) return { score: 0, labelKey: 'none', color: 'gray' };
 
-        let score = 0;
-        if (nextPassword.length >= 8) score++;
-        if (nextPassword.length >= 12) score++;
+        if (nextPassword.length < MIN_ARCHIVE_PASSWORD_LENGTH) return { score: 1, labelKey: 'weak', color: 'red' };
+
+        let score = 2;
         if (/[a-z]/.test(nextPassword)) score++;
         if (/[A-Z]/.test(nextPassword)) score++;
         if (/[0-9]/.test(nextPassword)) score++;
@@ -81,7 +82,7 @@ export function ArchiveModal({
         if (passwordProtected) {
             if (!password) {
                 newErrors.password = t('popup.archiveModal.errors.passwordRequired');
-            } else if (password.length < 8) {
+            } else if (password.length < MIN_ARCHIVE_PASSWORD_LENGTH) {
                 newErrors.password = t('popup.archiveModal.errors.passwordMin');
             }
 
@@ -254,7 +255,6 @@ export function ArchiveModal({
                                 ? 'bg-primary border-primary'
                                 : 'border-border bg-bg-1'
                                 }`}
-                            onClick={() => setPasswordProtected(!passwordProtected)}
                         >
                             {passwordProtected && (
                                 <Check className="w-3 h-3 text-white" />

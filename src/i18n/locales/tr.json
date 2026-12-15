@@ -1404,7 +1404,7 @@
       "passwordWarning": "Şifreni unutursan arşivlenen veri kurtarılamaz.",
       "passwordLabel": "Şifre",
       "passwordPlaceholder": "Güçlü bir şifre gir",
-      "passwordHelp": "Büyük harf, küçük harf, rakam ve sembollerle 8+ karakter kullan",
+      "passwordHelp": "Büyük harf, küçük harf, rakam ve sembollerle 12+ karakter kullan",
       "confirmPasswordLabel": "Şifreyi Doğrula",
       "confirmPasswordPlaceholder": "Şifreni tekrar gir",
       "passwordHintLabel": "Şifre İpuçları",
@@ -1421,7 +1421,7 @@
       "errors": {
         "selectGroup": "Lütfen arşivlemek için en az bir grup seç",
         "passwordRequired": "Şifre gerekli",
-        "passwordMin": "Şifre en az 8 karakter olmalı",
+        "passwordMin": "Şifre en az 12 karakter olmalı",
         "passwordMismatch": "Şifreler eşleşmiyor",
         "submit": "Arşiv oluşturulamadı"
       }

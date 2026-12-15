@@ -1405,7 +1405,7 @@ export const EN_RESOURCES = {
       "passwordWarning": "If you forget your password, the archived data cannot be recovered.",
       "passwordLabel": "Password",
       "passwordPlaceholder": "Enter a strong password",
-      "passwordHelp": "Use 8+ characters with uppercase, lowercase, numbers, and symbols",
+      "passwordHelp": "Use 12+ characters with uppercase, lowercase, numbers, and symbols",
       "confirmPasswordLabel": "Confirm Password",
       "confirmPasswordPlaceholder": "Confirm your password",
       "passwordHintLabel": "Password Hint",
@@ -1422,7 +1422,7 @@ export const EN_RESOURCES = {
       "errors": {
         "selectGroup": "Please select at least one group to archive",
         "passwordRequired": "Password is required",
-        "passwordMin": "Password must be at least 8 characters",
+        "passwordMin": "Password must be at least 12 characters",
         "passwordMismatch": "Passwords do not match",
         "submit": "Failed to create archive"
       }

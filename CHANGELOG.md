@@ -34,6 +34,13 @@ and Firefox Add-ons.
 - Without Cloud Sync, every edit was kept in a waiting list that kept growing
   and was rewritten on each save. It now holds one entry per item.
 
+### Archive
+
+- New archive passwords need at least 12 characters. Archives made with a
+  shorter password still open with it.
+- The Password Protection circle in Create Archive now responds to a click.
+  Only its label did.
+
 ### MCP
 
 - Changes an AI app made before you first turned on MCP on a device are now

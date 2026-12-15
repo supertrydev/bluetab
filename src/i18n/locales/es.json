@@ -1404,7 +1404,7 @@
       "passwordWarning": "Si olvidas la contraseña, no podrás recuperar los datos archivados.",
       "passwordLabel": "Contraseña",
       "passwordPlaceholder": "Introduce una contraseña segura",
-      "passwordHelp": "Usa 8 caracteres o más con mayúsculas, minúsculas, números y símbolos",
+      "passwordHelp": "Usa 12 caracteres o más con mayúsculas, minúsculas, números y símbolos",
       "confirmPasswordLabel": "Confirmar contraseña",
       "confirmPasswordPlaceholder": "Confirma tu contraseña",
       "passwordHintLabel": "Pista de contraseña",
@@ -1421,7 +1421,7 @@
       "errors": {
         "selectGroup": "Selecciona al menos un grupo para archivar",
         "passwordRequired": "La contraseña es obligatoria",
-        "passwordMin": "La contraseña debe tener al menos 8 caracteres",
+        "passwordMin": "La contraseña debe tener al menos 12 caracteres",
         "passwordMismatch": "Las contraseñas no coinciden",
         "submit": "No se pudo crear el archivo"
       }

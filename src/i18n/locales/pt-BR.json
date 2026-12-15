@@ -1404,7 +1404,7 @@
       "passwordWarning": "Se você esquecer a senha, os dados arquivados não poderão ser recuperados.",
       "passwordLabel": "Senha",
       "passwordPlaceholder": "Digite uma senha forte",
-      "passwordHelp": "Use pelo menos 8 caracteres com letras maiúsculas, minúsculas, números e símbolos",
+      "passwordHelp": "Use pelo menos 12 caracteres com letras maiúsculas, minúsculas, números e símbolos",
       "confirmPasswordLabel": "Confirmar senha",
       "confirmPasswordPlaceholder": "Confirme sua senha",
       "passwordHintLabel": "Dica da senha",
@@ -1421,7 +1421,7 @@
       "errors": {
         "selectGroup": "Selecione pelo menos um grupo para arquivar",
         "passwordRequired": "A senha é obrigatória",
-        "passwordMin": "A senha deve ter pelo menos 8 caracteres",
+        "passwordMin": "A senha deve ter pelo menos 12 caracteres",
         "passwordMismatch": "As senhas não coincidem",
         "submit": "Não foi possível criar o arquivo"
       }

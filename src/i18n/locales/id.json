@@ -1404,7 +1404,7 @@
       "passwordWarning": "Jika lupa kata sandi, data arsip tidak dapat dipulihkan.",
       "passwordLabel": "Kata Sandi",
       "passwordPlaceholder": "Masukkan kata sandi yang kuat",
-      "passwordHelp": "Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol",
+      "passwordHelp": "Gunakan minimal 12 karakter dengan huruf besar, huruf kecil, angka, dan simbol",
       "confirmPasswordLabel": "Konfirmasi Kata Sandi",
       "confirmPasswordPlaceholder": "Konfirmasi kata sandi Anda",
       "passwordHintLabel": "Petunjuk Kata Sandi",
@@ -1421,7 +1421,7 @@
       "errors": {
         "selectGroup": "Pilih setidaknya satu grup untuk diarsipkan",
         "passwordRequired": "Kata sandi wajib diisi",
-        "passwordMin": "Kata sandi harus terdiri dari minimal 8 karakter",
+        "passwordMin": "Kata sandi harus terdiri dari minimal 12 karakter",
         "passwordMismatch": "Kata sandi tidak cocok",
         "submit": "Gagal membuat arsip"
       }
