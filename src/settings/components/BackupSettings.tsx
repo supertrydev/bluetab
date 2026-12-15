@@ -501,6 +501,8 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
                     <BackupExclusions />
                 </div>
 
+                <p className="mb-4 text-sm text-muted-foreground">{t('settings.backup.encryptedArchives')}</p>
+
                 <div className="flex flex-wrap gap-3">
                     <Button
                         onClick={exportData}

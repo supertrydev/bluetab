@@ -431,6 +431,7 @@
       "importGroupButton_other": "Importar {{count}} grupos",
       "import": "Importar",
       "exportBackup": "Exportar backup",
+      "encryptedArchives": "Os backups locais incluem os arquivos protegidos por senha, que continuam criptografados e só podem ser abertos com a senha do arquivo.",
       "exportHtml": "Exportar HTML",
       "importBackup": "Importar backup",
       "clearAllData": "Limpar todos os dados",
@@ -451,10 +452,6 @@
         "title": "O que fica fora do backup",
         "description": "Estes itens ficam de fora dos backups locais.",
         "sessionDescription": "Os backups de sessão ficam neste navegador e são apagados ao remover a extensão. Baixe o arquivo de backup para guardar uma cópia em outro lugar. O arquivo baixado inclui as janelas, abas e grupos de abas que estavam abertos no momento do backup.",
-        "archives": {
-          "title": "Arquivos protegidos por senha",
-          "description": "Eles ficam neste navegador. Restaure-os como grupos antes de mudar de dispositivo."
-        },
         "activity": {
           "title": "Estatísticas, Wrapped e histórico do Pomodoro",
           "description": "Suas estatísticas de navegação, resumos do Wrapped e sessões anteriores do Pomodoro ficam neste navegador."
@@ -3315,8 +3312,8 @@
         "reminders_one": "{{count}} lembrete",
         "reminders_other": "{{count}} lembretes"
       },
-      "archivesSkipped_one": "Não foi possível restaurar {{count}} arquivo. Verifique o espaço disponível no Arquivo.",
-      "archivesSkipped_other": "Não foi possível restaurar {{count}} arquivos. Verifique o espaço disponível no Arquivo.",
+      "archivesSkipped_one": "Não foi possível restaurar {{count}} arquivo.",
+      "archivesSkipped_other": "Não foi possível restaurar {{count}} arquivos.",
       "invalidSession": "Não foi possível ler as abas abertas deste arquivo. Os dados salvos ainda podem ser importados.",
       "skippedSessionTabs": "As abas da sessão com endereços que o Bluetab não consegue abrir foram ignoradas ({{count}})."
     },

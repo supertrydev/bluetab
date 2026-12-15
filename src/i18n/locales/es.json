@@ -431,6 +431,7 @@
       "importGroupButton_other": "Importar {{count}} grupos",
       "import": "Importar",
       "exportBackup": "Exportar copia de seguridad",
+      "encryptedArchives": "Las copias de seguridad locales incluyen los archivos protegidos con contraseña, que siguen cifrados y solo se pueden abrir con su contraseña.",
       "exportHtml": "Exportar HTML",
       "importBackup": "Importar copia de seguridad",
       "clearAllData": "Borrar todos los datos",
@@ -451,10 +452,6 @@
         "title": "Qué se excluye de las copias",
         "description": "Estos elementos quedan fuera de las copias de seguridad locales.",
         "sessionDescription": "Las copias de sesión se guardan en este navegador y se borran al quitar la extensión. Descarga un archivo de copia para conservarlo en otro lugar. El archivo descargado incluye las ventanas, las pestañas y los grupos de pestañas de esa copia.",
-        "archives": {
-          "title": "Archivos protegidos con contraseña",
-          "description": "Se quedan en este navegador. Restáuralos como grupos antes de cambiar de dispositivo."
-        },
         "activity": {
           "title": "Estadísticas, Wrapped e historial de Pomodoro",
           "description": "Tus estadísticas de navegación, resúmenes de Wrapped y sesiones anteriores de Pomodoro se quedan en este navegador."
@@ -3315,8 +3312,8 @@
         "reminders_one": "{{count}} recordatorio",
         "reminders_other": "{{count}} recordatorios"
       },
-      "archivesSkipped_one": "No se pudo restaurar {{count}} archivo. Comprueba el espacio disponible en el archivo.",
-      "archivesSkipped_other": "No se pudieron restaurar {{count}} archivos. Comprueba el espacio disponible en el archivo.",
+      "archivesSkipped_one": "No se pudo restaurar {{count}} archivo.",
+      "archivesSkipped_other": "No se pudieron restaurar {{count}} archivos.",
       "invalidSession": "No se pudieron leer las pestañas abiertas de este archivo. Los datos guardados sí se pueden importar.",
       "skippedSessionTabs": "Se omitieron las pestañas de sesión con direcciones que Bluetab no puede abrir ({{count}})."
     },

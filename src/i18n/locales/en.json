@@ -431,6 +431,7 @@
       "importGroupButton_other": "Import {{count}} Groups",
       "import": "Import",
       "exportBackup": "Export Backup",
+      "encryptedArchives": "Local backups include password-protected archives, which stay encrypted and require their password to open.",
       "exportHtml": "Export HTML",
       "importBackup": "Import Backup",
       "clearAllData": "Clear All Data",
@@ -451,10 +452,6 @@
         "title": "Not included in backups",
         "description": "These items are left out of local backups.",
         "sessionDescription": "Session backups are stored in this browser and are deleted with the extension. Download a backup file to keep a copy elsewhere. The downloaded file includes the open windows, tabs, and tab groups from that backup.",
-        "archives": {
-          "title": "Password-protected archives",
-          "description": "They stay in this browser. Restore them as groups before moving to another device."
-        },
         "activity": {
           "title": "Statistics, Wrapped, and Pomodoro history",
           "description": "Your browsing statistics, Wrapped summaries, and past Pomodoro sessions stay in this browser."
@@ -3315,8 +3312,8 @@
         "reminders_one": "{{count}} reminder",
         "reminders_other": "{{count}} reminders"
       },
-      "archivesSkipped_one": "Could not restore {{count}} archive. Check the available archive storage.",
-      "archivesSkipped_other": "Could not restore {{count}} archives. Check the available archive storage.",
+      "archivesSkipped_one": "Could not restore {{count}} archive.",
+      "archivesSkipped_other": "Could not restore {{count}} archives.",
       "invalidSession": "The open tabs in this file could not be read. Saved data can still be imported.",
       "skippedSessionTabs": "Session tabs with addresses Bluetab cannot open were skipped ({{count}})."
     },

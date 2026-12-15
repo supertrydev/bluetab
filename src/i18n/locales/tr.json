@@ -431,6 +431,7 @@
       "importGroupButton_other": "{{count}} Grubu İçe Aktar",
       "import": "İçe Aktar",
       "exportBackup": "Yedeği Dışa Aktar",
+      "encryptedArchives": "Yerel yedekler parolalı arşivleri şifreli olarak saklar ve bu arşivler yalnızca kendi parolalarıyla açılabilir.",
       "exportHtml": "HTML Dışa Aktar",
       "importBackup": "Yedek İçe Aktar",
       "clearAllData": "Tüm Verileri Temizle",
@@ -451,10 +452,6 @@
         "title": "Yedeğe dahil olmayanlar",
         "description": "Bu öğeler yerel yedeklerin dışında kalır.",
         "sessionDescription": "Oturum yedekleri bu tarayıcıda saklanır ve uzantıyı kaldırdığında silinir. Başka bir yerde saklamak için yedek dosyasını indir. İndirdiğin dosyada, o yedekteki açık pencereler, sekmeler ve sekme grupları bulunur.",
-        "archives": {
-          "title": "Parolalı arşivler",
-          "description": "Bu tarayıcıda kalır. Başka bir cihaza geçmeden önce grup olarak geri yükle."
-        },
         "activity": {
           "title": "İstatistikler, Wrapped ve Pomodoro geçmişi",
           "description": "Gezinme istatistiklerin, Wrapped özetlerin ve geçmiş Pomodoro oturumların bu tarayıcıda kalır."
@@ -3315,8 +3312,8 @@
         "reminders_one": "{{count}} hatırlatıcı",
         "reminders_other": "{{count}} hatırlatıcı"
       },
-      "archivesSkipped_one": "{{count}} arşiv geri yüklenemedi. Arşivdeki boş alanı kontrol et.",
-      "archivesSkipped_other": "{{count}} arşiv geri yüklenemedi. Arşivdeki boş alanı kontrol et.",
+      "archivesSkipped_one": "{{count}} arşiv geri yüklenemedi.",
+      "archivesSkipped_other": "{{count}} arşiv geri yüklenemedi.",
       "invalidSession": "Bu dosyadaki açık sekmeler okunamadı. Kayıtlı veriler yine de içe aktarılabilir.",
       "skippedSessionTabs": "Bulunan adresler Bluetab'de açılamadığı için bazı oturum sekmeleri atlandı ({{count}})."
     },

@@ -45,7 +45,7 @@ import { AuthService } from '../services/auth-service';
 import { getAccessToken } from '../utils/auth-state';
 import { SyncEngine } from '../services/sync-engine';
 import { MCPServerService } from '../services/mcp-server-service';
-import { pickupMCPWrites } from '../services/mcp-write-queue';
+import { markFirstMCPPickup, pickupMCPWrites } from '../services/mcp-write-queue';
 import { BluetBridgeService, findChangedGroupIds, debouncedBluetSync } from '../services/bluet-bridge-service';
 import { ALARM_NAMES } from '../config/alarms';
 import { ensureCoreAlarms as reconcileCoreAlarms, watchCoreAlarmChanges } from './core-alarms';
@@ -531,6 +531,7 @@ AdhdTabActivityTracker.rehydrate().catch((err) => {
 // Initialize sync engine on startup
 initializeSyncEngine();
 scheduleMcpSnapshotRefresh('service-worker-load').catch(() => {});
+void markFirstMCPPickup();
 void pickupMCPWrites();
 
 // Initialize Linear auto-sync service

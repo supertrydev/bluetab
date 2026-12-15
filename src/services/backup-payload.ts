@@ -1,5 +1,5 @@
 import type { RSSBackup } from '@/types/rss';
-import type { ArchiveStorage, ArchivedGroup } from '@/types/archive';
+import type { ArchiveStorage } from '@/types/archive';
 import type { BackupSavedData, BackupSection, BackupSession } from '@/types/productivity';
 import { RSSService } from '@/services/rss-service';
 import { Storage } from '@/utils/storage';
@@ -51,15 +51,10 @@ const listSections = new Set<keyof BackupSavedData>([
   'groups', 'tags', 'projects', 'brain_dump_inbox', 'reminders', 'bluet_shared_refs',
 ]);
 
-const archiveIsProtected = (archive: ArchivedGroup) =>
-  archive.protection?.passwordProtected || typeof archive.originalGroup === 'string';
-
 function forWriting(data: BackupSavedData): BackupSavedData {
   const { archivedGroups, ...saved } = data;
   const archives = saved.archives ?? archivedGroups?.archives;
-  if (archives) {
-    saved.archives = Object.fromEntries(Object.entries(archives).filter(([, archive]) => !archiveIsProtected(archive)));
-  }
+  if (archives) saved.archives = archives;
   if (saved.groupMemory) {
     saved.groupMemory = {
       ...saved.groupMemory,

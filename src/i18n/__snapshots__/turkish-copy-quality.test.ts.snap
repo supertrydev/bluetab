@@ -119,12 +119,12 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "turkish": "Arşivlerde ara...",
   },
   "components.backupStatus.archivesSkipped_one": {
-    "english": "Could not restore {{count}} archive. Check the available archive storage.",
-    "turkish": "{{count}} arşiv geri yüklenemedi. Arşivdeki boş alanı kontrol et.",
+    "english": "Could not restore {{count}} archive.",
+    "turkish": "{{count}} arşiv geri yüklenemedi.",
   },
   "components.backupStatus.archivesSkipped_other": {
-    "english": "Could not restore {{count}} archives. Check the available archive storage.",
-    "turkish": "{{count}} arşiv geri yüklenemedi. Arşivdeki boş alanı kontrol et.",
+    "english": "Could not restore {{count}} archives.",
+    "turkish": "{{count}} arşiv geri yüklenemedi.",
   },
   "components.backupStatus.bookmarkPermissionRequired": {
     "english": "Bookmark permission is required to import browser bookmarks.",

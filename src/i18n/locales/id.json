@@ -431,6 +431,7 @@
       "importGroupButton_other": "Impor {{count}} Grup",
       "import": "Impor",
       "exportBackup": "Ekspor Cadangan",
+      "encryptedArchives": "Cadangan lokal menyertakan arsip yang dilindungi kata sandi, yang tetap terenkripsi dan hanya bisa dibuka dengan kata sandinya.",
       "exportHtml": "Ekspor HTML",
       "importBackup": "Impor Cadangan",
       "clearAllData": "Hapus Semua Data",
@@ -451,10 +452,6 @@
         "title": "Yang tidak disertakan",
         "description": "Item ini tidak disertakan dalam cadangan lokal.",
         "sessionDescription": "Cadangan sesi tersimpan di browser ini dan ikut terhapus saat ekstensi dihapus. Unduh file cadangan untuk menyimpannya di tempat lain. File unduhan mencakup jendela, tab, dan grup tab yang terbuka saat pencadangan.",
-        "archives": {
-          "title": "Arsip yang dilindungi kata sandi",
-          "description": "Arsip ini tetap di browser ini. Pulihkan sebagai grup sebelum pindah perangkat."
-        },
         "activity": {
           "title": "Statistik, Wrapped, dan riwayat Pomodoro",
           "description": "Statistik penjelajahan, ringkasan Wrapped, dan sesi Pomodoro sebelumnya tetap di browser ini."
@@ -3315,8 +3312,8 @@
         "reminders_one": "{{count}} pengingat",
         "reminders_other": "{{count}} pengingat"
       },
-      "archivesSkipped_one": "{{count}} arsip tidak dapat dipulihkan. Periksa ruang penyimpanan arsip yang tersedia.",
-      "archivesSkipped_other": "{{count}} arsip tidak dapat dipulihkan. Periksa ruang penyimpanan arsip yang tersedia.",
+      "archivesSkipped_one": "{{count}} arsip tidak dapat dipulihkan.",
+      "archivesSkipped_other": "{{count}} arsip tidak dapat dipulihkan.",
       "invalidSession": "Tab yang terbuka dalam file ini tidak dapat dibaca. Data tersimpan tetap dapat diimpor.",
       "skippedSessionTabs": "Tab sesi dengan alamat yang tidak dapat dibuka Bluetab dilewati ({{count}})."
     },

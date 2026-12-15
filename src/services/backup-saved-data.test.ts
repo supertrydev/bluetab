@@ -10,6 +10,7 @@ import type { BackupSnapshot, BackupSavedData } from '@/types/productivity';
 import type { RSSArticle, RSSFeed } from '@/types/rss';
 
 let data: Record<string, unknown>;
+const ciphertext = Buffer.alloc(60 * 1024).toString('base64');
 const savedData = {
     groups: [{ id: 'g', name: 'Saved work', tabs: [], created: 1, modified: 1 }],
     tags: [{ id: 'tag', name: 'Work', color: 'blue', created: 1 }],
@@ -18,11 +19,15 @@ const savedData = {
     archivedGroups: {
         archives: {
             secret: {
-                id: 'secret', originalGroup: 'stored-ciphertext-do-not-decrypt',
-                protection: { passwordProtected: true, encryptionIv: 'iv', encryptionSalt: 'salt', passwordHash: 'hash', passwordSalt: 'password-salt' },
+                id: 'secret', originalGroup: ciphertext,
+                protection: {
+                    passwordProtected: true, encryptionIv: Buffer.alloc(12).toString('base64'),
+                    encryptionSalt: Buffer.alloc(16).toString('base64'), passwordSalt: Buffer.alloc(16).toString('base64'),
+                    passwordHash: Buffer.alloc(32).toString('base64'),
+                },
                 metadata: { archivedDate: 1, accessCount: 0, restoredCount: 0 },
                 version: '1.0.0',
-                checksum: createHash('sha256').update('stored-ciphertext-do-not-decrypt').digest('hex'),
+                checksum: createHash('sha256').update(ciphertext).digest('hex'),
             },
         },
         metadata: { totalArchives: 1, totalSizeBytes: 100, version: '1.0.0' },
@@ -117,13 +122,14 @@ it.each([false, true])('keeps a correct alarm on wake (last snapshot exists: %s)
     expect(chrome.alarms.create).not.toHaveBeenCalled();
 });
 
-it('captures saved data without open windows and leaves out protected archives', async () => {
+it('includes encrypted archives in the stored snapshot size even without open windows', async () => {
     const captured = await BackupService.capture();
     expect(captured.savedData).toMatchObject({
         groups: savedData.groups, tags: savedData.tags, brain_dump_inbox: data.brain_dump_inbox,
-        archives: {}, rss: { folders: [{ name: 'News' }], feeds: [{ title: 'A' }], starred: [{ title: 'Starred' }] },
+        rss: { folders: [{ name: 'News' }], feeds: [{ title: 'A' }], starred: [{ title: 'Starred' }] },
     });
-    expect(JSON.stringify(captured)).not.toContain('stored-ciphertext');
+    expect(captured.savedData?.archives).toEqual(savedData.archivedGroups.archives);
+    expect(captured.sizeBytes).toBeGreaterThan(ciphertext.length);
     expect(captured.missingSections).toEqual([]);
 });
 
@@ -151,6 +157,18 @@ it('keeps a full saved-data copy only in the newest snapshots', async () => {
     const snapshots = data.sessionBackups as BackupSnapshot[];
     expect(snapshots).toHaveLength(5);
     expect(snapshots.map(snapshot => Boolean(snapshot.savedData))).toEqual([false, false, true, true, true]);
+    expect(snapshots.slice(-3).map(snapshot => snapshot.savedData?.archives)).toEqual(
+        Array(3).fill(savedData.archivedGroups.archives),
+    );
+});
+
+it('keeps previous snapshots if saving the larger backup hits a storage limit', async () => {
+    for (let i = 0; i < 3; i++) await BackupService.capture();
+    const history = data.sessionBackups;
+    jest.mocked(Storage.set).mockRejectedValueOnce(new Error('Storage quota exceeded'));
+
+    await expect(BackupService.capture()).rejects.toThrow('Storage quota exceeded');
+    expect(data.sessionBackups).toEqual(history);
 });
 
 it('backs up and restores every note in a 5,000-note inbox above the favicon stripping threshold', async () => {

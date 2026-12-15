@@ -11,6 +11,9 @@ and Firefox Add-ons.
   exported file gains Brain Dump notes, reminders and all settings; the session
   backup gains reminders, Flow rules, pins and settings. Both screens list what
   is left out.
+- Both local backups include password-protected archives. They stay encrypted
+  and open with their original password after restore. Restoring keeps a local
+  archive if its password changed after the backed-up version.
 - Restoring never removes anything. Missing items come back; tabs, note text and
   blocked sites you added after the backup stay. Importing the same file twice
   changes nothing. You can choose to return matching items to their backed-up
@@ -30,6 +33,11 @@ and Firefox Add-ons.
 - Something you deleted on one device no longer comes back on another.
 - Without Cloud Sync, every edit was kept in a waiting list that kept growing
   and was rewritten on each save. It now holds one entry per item.
+
+### MCP
+
+- Changes an AI app made before you first turned on MCP on a device are now
+  applied. They were marked as skipped and lost.
 
 ## 2.2.0
 

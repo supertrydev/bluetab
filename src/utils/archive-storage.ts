@@ -128,7 +128,7 @@ export class ArchiveStorageService {
     try {
       return await withArchiveWrite(async () => {
         // Validate archive before storing
-        const validation = await ArchiveValidator.validateArchivedGroup(archive);
+        const validation = await ArchiveValidator.validateArchivedGroup(archive, { restore: options.restore });
         if (!validation.isValid) {
           const errorDetails = validation.errors.map(e => e.message).join('; ');
           const archiveError = ArchiveErrorHandler.handleError(
@@ -142,46 +142,52 @@ export class ArchiveStorageService {
           };
         }
 
-        // Sanitize archive data
-        const sanitizedArchive = ArchiveValidator.sanitizeArchiveData(archive);
+        const preserveEncrypted = options.restore && archive.protection.passwordProtected;
+        const archiveToStore = preserveEncrypted ? archive : ArchiveValidator.sanitizeArchiveData(archive);
 
-        let result: ArchiveOperationResult = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [] };
+        let result: ArchiveOperationResult = { success: true, archiveId: archiveToStore.id, affectedGroups: [] };
         await Storage.atomicUpdate<ArchiveStorage>(this.ARCHIVES_KEY, async current => {
           const storage = current ?? this.createEmptyArchiveStorage();
-          const existing = Object.prototype.hasOwnProperty.call(storage.archives, sanitizedArchive.id)
-            ? storage.archives[sanitizedArchive.id] : undefined;
+          const existing = Object.prototype.hasOwnProperty.call(storage.archives, archiveToStore.id)
+            ? storage.archives[archiveToStore.id] : undefined;
           if (existing && !overwrite) {
             if (!options.restore) result = { success: false, error: 'Archive already exists' };
             return storage;
           }
           if (options.restore) {
-            const comparable = ({ checksum: _checksum, originalGroup, ...rest }: ArchivedGroup) => {
-              if (typeof originalGroup === 'string') return { ...rest, originalGroup };
-              const { modified: _modified, ...group } = originalGroup;
+            if (existing?.protection.passwordProtected &&
+              (existing.metadata.lastPasswordChange ?? 0) > (archive.metadata.lastPasswordChange ?? 0)) {
+              result = { success: false, error: 'Archive password changed after the backup' };
+              return storage;
+            }
+            const comparable = (item: ArchivedGroup) => {
+              if (typeof item.originalGroup === 'string') return item;
+              const { modified: _modified, ...group } = item.originalGroup;
+              const { checksum: _checksum, ...rest } = item;
               return { ...rest, originalGroup: group };
             };
-            if (existing && jsonEqual(comparable(existing), comparable(sanitizedArchive))) return storage;
-            if (typeof sanitizedArchive.originalGroup !== 'string') {
-              sanitizedArchive.originalGroup.modified = Date.now();
-              sanitizedArchive.checksum = undefined;
+            if (existing && jsonEqual(comparable(existing), comparable(archiveToStore))) return storage;
+            if (typeof archiveToStore.originalGroup !== 'string') {
+              archiveToStore.originalGroup.modified = Date.now();
+              archiveToStore.checksum = undefined;
             }
           }
-          if (!sanitizedArchive.checksum) {
-            sanitizedArchive.checksum = await CryptoService.generateChecksum(
-              ArchiveValidator.generateChecksumData(sanitizedArchive),
+          if (!preserveEncrypted && !archiveToStore.checksum) {
+            archiveToStore.checksum = await CryptoService.generateChecksum(
+              ArchiveValidator.generateChecksumData(archiveToStore),
             );
           }
-          result = await this.checkStorageQuota(storage, sanitizedArchive, existing);
+          result = await this.checkStorageQuota(storage, archiveToStore, existing);
           if (!result.success) return storage;
 
-          const archives = { ...storage.archives, [sanitizedArchive.id]: sanitizedArchive };
+          const archives = { ...storage.archives, [archiveToStore.id]: archiveToStore };
           const next = { archives, metadata: { ...storage.metadata, totalArchives: Object.keys(archives).length } };
           next.metadata.totalSizeBytes = await this.calculateTotalSize(next);
-          result = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [sanitizedArchive.id] };
+          result = { success: true, archiveId: archiveToStore.id, affectedGroups: [archiveToStore.id] };
           return next;
         }, this.createEmptyArchiveStorage(), { skipUnchanged: true, throwOnError: true });
 
-        if (result.affectedGroups?.length) await this.updateSearchIndex(sanitizedArchive);
+        if (result.affectedGroups?.length) await this.updateSearchIndex(archiveToStore);
         return result;
       });
     } catch (error) {

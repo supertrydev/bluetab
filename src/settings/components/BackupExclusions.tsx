@@ -4,7 +4,7 @@ import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ExcludedDataDialog } from '@/components/ExcludedDataDialog';
 
-const ITEMS = ['archives', 'activity', 'chats', 'accounts', 'articles'] as const;
+const ITEMS = ['activity', 'chats', 'accounts', 'articles'] as const;
 
 export function BackupExclusions({ session = false }: { session?: boolean }) {
   const { t } = useTranslation();

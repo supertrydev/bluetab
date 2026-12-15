@@ -1,18 +1,21 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { initI18n } from '@/i18n';
 import { CryptoService } from '@/utils/crypto-service';
+import { PasswordManager } from '@/utils/password-manager';
 import { ThemeManager } from '@/utils/theme';
 import { textSizeService } from '@/utils/TextSizeService';
 import { canAccessFeature } from '@/utils/feature-gate';
 import { ALARM_NAMES } from '@/config/alarms';
 import { ReminderService } from './reminder-service';
-import type { BackupSavedData, BackupSnapshot, Reminder } from '@/types/productivity';
+import type { BackupSnapshot, Reminder } from '@/types/productivity';
 import type { ArchivedGroup, ArchiveStorage } from '@/types/archive';
 import { analyzeImportFile } from './import-format-service';
 import { BACKUP_FORMAT_VERSION, collectBackupPayload, serializeBackupFile } from './backup-payload';
 import { BackupService } from './backup-service';
+import { ArchiveService } from './archive-service';
 import { BrainDumpService } from './brain-dump-service';
 import { formatBlueTabBackupImportSuccess, importBlueTabBackup } from './bluetab-backup-import-service';
+import { projectStorageValue } from './sync-projection';
 
 jest.mock('@/utils/theme', () => ({ ThemeManager: { applyTheme: jest.fn() } }));
 jest.mock('@/utils/TextSizeService', () => ({ textSizeService: { applyTextSize: jest.fn() } }));
@@ -31,13 +34,24 @@ const archive: ArchivedGroup = {
   id: 'archive-id', originalGroup: group, metadata: { archivedDate: 5, accessCount: 0, restoredCount: 0 },
   protection: { passwordProtected: false }, version: '1.0.0',
 };
-const protectedArchive: ArchivedGroup = {
-  ...archive, id: 'secret-id', originalGroup: 'original-encrypted-bytes',
-  protection: {
-    passwordProtected: true, passwordHash: 'hash', passwordSalt: 'salt', encryptionSalt: 'salt', encryptionIv: 'iv',
-  },
-  checksum: createHash('sha256').update('original-encrypted-bytes').digest('hex'),
-};
+const oldPassword = 'Original-archive-42!';
+const newPassword = 'New-archive-password-43!';
+let protectedArchive: ArchivedGroup;
+let updatedArchive: ArchivedGroup;
+
+async function encryptArchive(password: string): Promise<ArchivedGroup> {
+  const encrypted = await PasswordManager.setupPasswordProtection(group, password, 'From the book project');
+  if (!encrypted.encryptedData || !encrypted.protection) throw new Error(encrypted.error);
+  return {
+    ...archive, id: 'secret-id', originalGroup: encrypted.encryptedData, protection: encrypted.protection,
+    metadata: { ...archive.metadata, archiveReason: ' Book project ' },
+  };
+}
+
+beforeAll(async () => {
+  protectedArchive = await encryptArchive(oldPassword);
+  updatedArchive = await encryptArchive(newPassword);
+});
 const backup = {
   groups: [group], tags: [tag], projects: [project], archives: { [archive.id]: archive },
   brain_dump_inbox: [{ id: 'note-id', text: 'Saved note', createdAt: 1 }],
@@ -260,15 +274,67 @@ it('preserves edited projects, tags, rules, archives, memory, shared links and r
   expect(chrome.alarms.create).toHaveBeenCalledWith(reminder.alarmName, { when: reminder.fireAt });
 });
 
-it('excludes protected archives from new files and still accepts encrypted records from old files', async () => {
-  const file = { ...backup, archives: { [protectedArchive.id]: protectedArchive } } satisfies BackupSavedData;
-  expect(JSON.parse(serializeBackupFile(file)).archives).toEqual({});
-  const result = await importBlueTabBackup({ ...file, version: '2.4.0' });
-  expect(result.archiveCount).toBe(1);
-  expect(data.archivedGroups).toMatchObject({ archives: { [protectedArchive.id]: protectedArchive } });
+function protectedBackup(record = protectedArchive) {
+  const content = serializeBackupFile({ groups: [], archives: { [record.id]: record } });
+  const preview = analyzeImportFile({ fileName: 'bluetab-backup.json', content, existingGroups: [], duplicateHandling: 'allow' });
+  expect(preview.format).toBe('bluetab-backup');
+  return preview.backupData as { archives: Record<string, ArchivedGroup> };
+}
+
+it('round trips a protected archive unchanged and opens it with the original password', async () => {
+  const decrypt = jest.spyOn(CryptoService, 'decryptWithPassword');
+  const file = protectedBackup();
+  expect(file.archives[protectedArchive.id]).toEqual(protectedArchive);
+  const result = await importBlueTabBackup(file);
+  expect(result).toMatchObject({ archiveCount: 1, archivesSkipped: 0 });
+  expect(JSON.stringify((data.archivedGroups as ArchiveStorage).archives[protectedArchive.id])).toBe(JSON.stringify(protectedArchive));
   expect(data.archiveSearchIndex).toEqual([
     expect.objectContaining({ archiveId: protectedArchive.id, isProtected: true, tabUrls: [] }),
   ]);
+  expect(projectStorageValue('archivedGroups', data.archivedGroups)).toEqual([]);
+  expect(decrypt).not.toHaveBeenCalled();
+  await expect(ArchiveService.verifyArchivePassword(protectedArchive.id, oldPassword)).resolves.toMatchObject({
+    success: true, decryptedArchive: { originalGroup: group },
+  });
+});
+
+it('keeps a matching encrypted archive by default and replaces it on request', async () => {
+  await importBlueTabBackup(protectedBackup(updatedArchive));
+  const file = protectedBackup();
+  const current = data.archivedGroups;
+  expect(await importBlueTabBackup(file)).toMatchObject({ archiveCount: 0 });
+  expect(data.archivedGroups).toEqual(current);
+  expect(await importBlueTabBackup(file, 'none', { replaceMatching: true })).toMatchObject({ archiveCount: 1 });
+  expect((data.archivedGroups as ArchiveStorage).archives[protectedArchive.id]).toEqual(protectedArchive);
+});
+
+it('skips replacement when the local archive password changed after the backup', async () => {
+  await importBlueTabBackup(protectedBackup({
+    ...updatedArchive, metadata: { ...updatedArchive.metadata, lastPasswordChange: NOW - 1 },
+  }));
+  const current = data.archivedGroups;
+  const result = await importBlueTabBackup(protectedBackup(), 'none', { replaceMatching: true });
+  expect(result).toMatchObject({ archiveCount: 0, archivesSkipped: 1 });
+  expect(data.archivedGroups).toEqual(current);
+  await expect(ArchiveService.verifyArchivePassword(protectedArchive.id, newPassword)).resolves.toMatchObject({ success: true });
+});
+
+it.each([
+  ['missing password salt', { passwordSalt: undefined }],
+  ['missing encryption salt', { encryptionSalt: undefined }],
+  ['missing IV', { encryptionIv: undefined }],
+  ['wrong IV type', { encryptionIv: 12 }],
+  ['wrong hint type', { passwordHint: 42 }],
+  ['wrong iteration type', { keyDerivationParams: { iterations: '600000', algorithm: 'PBKDF2' } }],
+  ['excessive iterations', { keyDerivationParams: { iterations: 1_000_000_000, algorithm: 'PBKDF2' } }],
+])('skips a protected archive with %s', async (_name, protection) => {
+  const file = protectedBackup();
+  Object.assign(file.archives[protectedArchive.id].protection, protection);
+  const warning = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const result = await importBlueTabBackup(file);
+  expect(result).toMatchObject({ archiveCount: 0, archivesSkipped: 1 });
+  expect(data.archivedGroups).toBeUndefined();
+  expect(warning).toHaveBeenCalled();
 });
 
 it('reports an archive that would exceed quota and continues with a smaller archive', async () => {

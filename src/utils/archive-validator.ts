@@ -40,11 +40,12 @@ export class ArchiveValidator {
   private static readonly MAX_TAB_COUNT = 500;
   private static readonly MAX_GROUP_NAME_LENGTH = 500;
   private static readonly MAX_TAB_TITLE_LENGTH = 300;
+  private static readonly MAX_RESTORED_ITERATIONS = 1_000_000;
 
   /**
    * Validate a complete archived group
    */
-  static async validateArchivedGroup(archive: ArchivedGroup): Promise<ValidationResult> {
+  static async validateArchivedGroup(archive: ArchivedGroup, { restore = false } = {}): Promise<ValidationResult> {
     const errors: ValidationError[] = [];
     const warnings: ValidationWarning[] = [];
 
@@ -57,6 +58,9 @@ export class ArchiveValidator {
 
       // Protection validation
       await this.validateProtection(archive.protection, errors, warnings);
+      if (restore && (archive.protection.passwordProtected || typeof archive.originalGroup === 'string')) {
+        this.validateProtectedRestore(archive, errors);
+      }
 
       // Version validation
       this.validateVersion(archive.version, errors, warnings);
@@ -508,6 +512,37 @@ export class ArchiveValidator {
         message: `Archive version ${version} differs from current version ${this.CURRENT_VERSION}`,
         field: 'version',
         recommendation: 'Consider migrating to current version'
+      });
+    }
+  }
+
+  private static validateProtectedRestore(archive: ArchivedGroup, errors: ValidationError[]): void {
+    const { originalGroup, protection, metadata, checksum } = archive;
+    const { passwordHash, passwordSalt, encryptionSalt, encryptionIv, passwordHint, keyDerivationParams } = protection;
+    const { archiveReason, archivedDate, accessCount, restoredCount,
+      lastAccessed = 0, lastRestored = 0, lastPasswordChange = 0 } = metadata;
+    const iterations = keyDerivationParams?.iterations ?? 0;
+    const byteLength = (value: unknown) => {
+      if (typeof value !== 'string' || value.length > this.MAX_ARCHIVE_SIZE) return 0;
+      try {
+        return atob(value).length;
+      } catch {
+        return 0;
+      }
+    };
+    if (protection.passwordProtected !== true || byteLength(originalGroup) <= 16
+      || byteLength(passwordHash) !== 32 || byteLength(passwordSalt) !== 16
+      || byteLength(encryptionSalt) !== 16 || byteLength(encryptionIv) !== 12
+      || (keyDerivationParams !== undefined && (keyDerivationParams?.algorithm !== 'PBKDF2'
+        || !Number.isSafeInteger(iterations) || iterations < 1 || iterations > this.MAX_RESTORED_ITERATIONS))
+      || [passwordHint, archiveReason, checksum].some(value => value !== undefined && typeof value !== 'string')
+      || !Number.isFinite(archivedDate)
+      || [accessCount, restoredCount, lastAccessed, lastRestored, lastPasswordChange]
+        .some(value => !Number.isSafeInteger(value) || value < 0)) {
+      errors.push({
+        code: 'INVALID_PROTECTED_BACKUP',
+        message: 'Protected archive contains invalid encrypted data or metadata',
+        severity: 'error'
       });
     }
   }
