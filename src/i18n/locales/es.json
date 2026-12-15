@@ -1683,6 +1683,10 @@
         "featureButton": "Sugerir una función"
       },
       "changelog": {
+        "v2_3_0_1": "Las copias de seguridad ahora incluyen notas, recordatorios, archivos protegidos y ajustes, y al restaurarlas se conserva todo lo que añadiste después.",
+        "v2_3_0_2": "La sincronización en la nube (Pro) ahora incluye feeds, artículos destacados y archivos sin contraseña.",
+        "v2_3_0_3": "Chrome y Brave aplican las actualizaciones sin reiniciar y vuelven a mostrar las notificaciones de Bluetab.",
+        "v2_3_0_4": "Lo que eliminas en un dispositivo ya no vuelve a aparecer en los demás, y Límite de pestañas visibles siempre se aplica al momento.",
         "v2_2_0_1": "Explora los archivos en una línea de tiempo y fíltralos por fecha, protección o etiqueta.",
         "v2_2_0_2": "Brain Dump guarda todas las notas; ya no borra las más antiguas al pasar de 200.",
         "v2_2_0_3": "Los cambios de las apps de IA hechos con Bluetab cerrado se aplican la próxima vez que se abre.",

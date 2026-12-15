@@ -1683,6 +1683,10 @@
         "featureButton": "Sugerir um recurso"
       },
       "changelog": {
+        "v2_3_0_1": "Os backups agora incluem notas, lembretes, arquivos protegidos e configurações, e a restauração mantém tudo o que você adicionou depois.",
+        "v2_3_0_2": "A sincronização na nuvem (Pro) agora inclui feeds, artigos com estrela e arquivos sem senha.",
+        "v2_3_0_3": "O Chrome e o Brave aplicam atualizações sem reiniciar e voltam a mostrar as notificações do Bluetab.",
+        "v2_3_0_4": "O que você exclui em um dispositivo não volta mais nos outros, e o Limite de Abas Visíveis sempre é aplicado na hora.",
         "v2_2_0_1": "Navegue pelos arquivos em uma linha do tempo e filtre por data, proteção ou etiqueta.",
         "v2_2_0_2": "O Brain Dump guarda todas as notas; ele não apaga mais as mais antigas depois de 200.",
         "v2_2_0_3": "Alterações dos apps de IA feitas com o Bluetab fechado são aplicadas na próxima vez que ele abrir.",

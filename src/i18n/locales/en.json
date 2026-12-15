@@ -1683,6 +1683,10 @@
         "featureButton": "Suggest a Feature"
       },
       "changelog": {
+        "v2_3_0_1": "Backups now include notes, reminders, protected archives and settings, and restoring one keeps everything you added since.",
+        "v2_3_0_2": "Cloud Sync (Pro) now covers feeds, starred articles and archives without a password.",
+        "v2_3_0_3": "Chrome and Brave apply updates without a restart and show Bluetab's notifications again.",
+        "v2_3_0_4": "Items you delete on one device stay deleted on the others, and Visible Tab Limit always takes effect at once.",
         "v2_2_0_1": "Browse archives on a timeline and filter them by date, protection or tag.",
         "v2_2_0_2": "Brain Dump keeps every note; it no longer removes the oldest after 200.",
         "v2_2_0_3": "Changes from AI apps made while Bluetab was closed are applied the next time it opens.",

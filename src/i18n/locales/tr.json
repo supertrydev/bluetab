@@ -1683,6 +1683,10 @@
         "featureButton": "Özellik Öner"
       },
       "changelog": {
+        "v2_3_0_1": "Yedekler artık notlarını, hatırlatıcılarını, parolalı arşivlerini ve ayarlarını da içerir; geri yüklediğinde sonradan eklediklerin silinmez.",
+        "v2_3_0_2": "Bulut Senkronizasyonu (Pro) artık feed'leri, yıldızlı makaleleri ve parolasız arşivleri de kapsar.",
+        "v2_3_0_3": "Chrome ve Brave'de güncellemeler tarayıcıyı yeniden başlatmadan uygulanır ve Bluetab bildirimleri yeniden görünür.",
+        "v2_3_0_4": "Bir cihazda sildiğin öğeler diğerlerinde geri gelmez; Visible Tab Limit'i değiştirdiğinde yeni sınır hemen uygulanır.",
         "v2_2_0_1": "Arşivlerini zaman çizelgesinde gez; tarihe, korumaya veya etikete göre süz.",
         "v2_2_0_2": "Brain Dump artık her notu saklıyor; 200 notu geçince eskileri silmiyor.",
         "v2_2_0_3": "Bluetab kapalıyken yapay zekâ uygulamalarından gelen değişiklikler bir sonraki açılışta uygulanır.",
