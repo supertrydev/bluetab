@@ -7,7 +7,7 @@ jest.mock('./sync-realtime', () => ({ SyncRealtime: {
   initializeRealtime: jest.fn(), ensurePollingAlarm: jest.fn(), shutdownRealtime: jest.fn(),
 } }));
 jest.mock('./auth-service', () => ({ AuthService: {} }));
-jest.mock('@/utils/auth-state', () => ({ getAccessToken: async () => 'token' }));
+jest.mock('@/utils/auth-state', () => ({ getAccessToken: async () => 'token', getAuthState: async () => ({ isLoggedIn: true }) }));
 jest.mock('./integration-service', () => ({ pushAutoSyncDeltas: jest.fn() }));
 jest.mock('./rss-host-permissions', () => ({ assertFeedHostAccess: async () => {} }));
 
@@ -16,6 +16,8 @@ class FakeServer {
   snapshots = new Map<string, NonNullable<SyncSnapshotResponse['snapshots']>[number]>();
   requests: Array<{ path: string; body: string; keys: string | null }> = [];
   rejectPush = false;
+  /** Devices of the signed-in account. */
+  devices: string[] = [];
   rejectSnapshotAfter = Infinity;
   feedXml = '<rss><channel><title>Feed</title><item><guid>private-guid</guid><title>Article</title></item></channel></rss>';
 
@@ -65,6 +67,13 @@ class FakeServer {
         const keys = url.searchParams.get('keys')?.split(',');
         const snapshots = [...this.snapshots.values()].filter(s => !keys || keys.includes(s.storageKey));
         return Response.json({ success: true, snapshots });
+      }
+      case '/api/sync/auto-setup': {
+        if (init?.method === 'POST') this.devices.push(JSON.parse(body).deviceId);
+        return Response.json({
+          success: true, keySalt: 'salt', currentSeq: this.deltas.length, isNewUser: true, isNewDevice: true,
+          devices: this.devices.map(deviceId => ({ deviceId })),
+        });
       }
       default:
         throw new Error('Unexpected sync endpoint');
@@ -127,7 +136,7 @@ function device(deviceId: string, lastSeq = 0) {
         encryptDelta: encrypt, encryptSnapshot: encrypt, decryptSnapshot: decrypt, decryptDelta: decrypt,
         hasCachedKey: () => unlocked, clearCachedKey: () => { unlocked = false; },
         deriveSyncKey: async () => { unlocked = true; return true; },
-        initializeEncryption: jest.fn(), autoRestoreKeyFromSession: async () => unlocked,
+        initializeEncryption: jest.fn(), autoRestoreKeyFromSession: async () => unlocked, clearAllSyncSession: jest.fn(),
       };
     });
     engine = require('./sync-engine');
@@ -673,4 +682,41 @@ it('replays deltas for an older archive snapshot during mixed-sequence backlog r
   expect(b.values.get('tags')).toHaveLength(55);
   expect((await b.archive.getArchives()).archives).toEqual({});
   expect(b.values.get('syncLastSeq')).toBe(server.deltas.length);
+});
+
+it('drops the sync record of the account signed in before and syncs again after a new setup', async () => {
+  const b = device('device-of-old-account');
+  b.values.set('syncDeviceInfo', { deviceId: 'device-of-old-account', keySalt: 'old', keySource: 'user-password' });
+  b.values.set('syncOutboundQueue', { entries: [{ id: 'for-old-account' }] });
+  b.values.set('groups', [{ id: 'local', name: 'Local', tabs: [] }]);
+  b.lock();
+  await b.engine.initialize();
+  expect(await b.engine.getState()).toMatchObject({ status: 'restore-required' });
+
+  expect(await b.engine.getDevices()).toMatchObject({ success: true, devices: [] });
+  expect(b.values.has('syncDeviceInfo')).toBe(false);
+  expect(b.values.has('syncOutboundQueue')).toBe(false);
+  expect(b.values.get('groups')).toHaveLength(1);
+  expect(await b.engine.getState()).toMatchObject({ status: 'disconnected' });
+
+  expect(await b.engine.autoSetup('Laptop', 'new password')).toMatchObject({ success: true });
+  expect(server.devices).toEqual([expect.not.stringContaining('device-of-old-account')]);
+  server.deltas = [];
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
+  try {
+    await b.storage.set('groups', [{ id: 'local', name: 'Renamed', tabs: [] }]);
+    await jest.advanceTimersByTimeAsync(10_000);
+  } finally {
+    jest.useRealTimers();
+  }
+  expect(server.deltas.map(delta => delta.entityId)).toContain('local');
+});
+
+it('keeps the sync record while the account still lists this device', async () => {
+  const a = device('a');
+  const record = { deviceId: 'a', keySalt: 'salt', keySource: 'user-password' };
+  a.values.set('syncDeviceInfo', record);
+  server.devices = ['a', 'b'];
+  await a.engine.getDevices();
+  expect(a.values.get('syncDeviceInfo')).toEqual(record);
 });

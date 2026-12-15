@@ -31,7 +31,8 @@
     "selected": "Dipilih",
     "copy": "Salin",
     "loading": "Memuat...",
-    "tabsCount": "{{count}} tab",
+    "tabsCount_one": "{{count}} tab",
+    "tabsCount_other": "{{count}} tab",
     "previewSound": "Pratinjau suara",
     "minuteShort": "mnt",
     "sounds": {
@@ -1363,7 +1364,8 @@
     "searchPlaceholder": "Cari grup, tab, atau web...",
     "groupLabel": "Grup",
     "tabLabel": "Tab",
-    "tabsCount": "{{count}} tab"
+    "tabsCount_one": "{{count}} tab",
+    "tabsCount_other": "{{count}} tab"
   },
   "popup": {
     "saveAllTabs": "Simpan Semua Tab",
@@ -1376,7 +1378,8 @@
     "collapseGroup": "Ciutkan grup",
     "expandGroupAria": "Perluas grup {{name}} dengan {{count}} tab",
     "collapseGroupAria": "Ciutkan grup {{name}} dengan {{count}} tab",
-    "tabsCount": "{{count}} tab",
+    "tabsCount_one": "{{count}} tab",
+    "tabsCount_other": "{{count}} tab",
     "moreTags": "+{{count}} lainnya",
     "moreTabs": "+{{count}} tab lainnya",
     "deleteGroupTitle": "Hapus Grup",
@@ -2824,7 +2827,8 @@
       "restoredCount_other": "Dipulihkan {{count}} kali",
       "archiveDate": "Tanggal Arsip",
       "tabCount": "Jumlah Tab",
-      "tabsCount": "{{count}} tab",
+      "tabsCount_one": "{{count}} tab",
+      "tabsCount_other": "{{count}} tab",
       "moreTabs": "+{{count}} tab lainnya",
       "lastAccessed": "Terakhir diakses: {{date}}",
       "viewArchive": "Lihat Arsip",

@@ -31,7 +31,8 @@
     "selected": "Seçili",
     "copy": "Kopyala",
     "loading": "Yükleniyor...",
-    "tabsCount": "{{count}} sekme",
+    "tabsCount_one": "{{count}} sekme",
+    "tabsCount_other": "{{count}} sekme",
     "previewSound": "Sesi önizle",
     "minuteShort": "dk",
     "sounds": {
@@ -1363,7 +1364,8 @@
     "searchPlaceholder": "Grupları, sekmeleri veya web'i ara...",
     "groupLabel": "Grup",
     "tabLabel": "Sekme",
-    "tabsCount": "{{count}} sekme"
+    "tabsCount_one": "{{count}} sekme",
+    "tabsCount_other": "{{count}} sekme"
   },
   "popup": {
     "saveAllTabs": "Tüm Sekmeleri Kaydet",
@@ -1376,7 +1378,8 @@
     "collapseGroup": "Grubu daralt",
     "expandGroupAria": "{{name}} grubunu {{count}} sekmeyle genişlet",
     "collapseGroupAria": "{{name}} grubunu {{count}} sekmeyle daralt",
-    "tabsCount": "{{count}} sekme",
+    "tabsCount_one": "{{count}} sekme",
+    "tabsCount_other": "{{count}} sekme",
     "moreTags": "+{{count}} tane daha",
     "moreTabs": "+{{count}} sekme daha",
     "deleteGroupTitle": "Grubu Sil",
@@ -2824,7 +2827,8 @@
       "restoredCount_other": "{{count}} kez geri yüklendi",
       "archiveDate": "Arşiv Tarihi",
       "tabCount": "Sekme Sayısı",
-      "tabsCount": "{{count}} sekme",
+      "tabsCount_one": "{{count}} sekme",
+      "tabsCount_other": "{{count}} sekme",
       "moreTabs": "+{{count}} sekme daha",
       "lastAccessed": "Son erişim: {{date}}",
       "viewArchive": "Arşivi görüntüle",

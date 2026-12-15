@@ -1145,6 +1145,7 @@ export async function getDevices(_authRetried = false): Promise<{
     return { success: false, error: 'Auth suspended. Please re-login.' }
   }
   try {
+    const localDevice = await Storage.get<LocalDeviceInfo>(STORAGE_KEYS.DEVICE_INFO)
     const token = await AuthState.getAccessToken()
     if (!token) {
       return { success: false, error: 'Not authenticated.' }
@@ -1166,6 +1167,13 @@ export async function getDevices(_authRetried = false): Promise<{
         return { success: false, error: 'Session expired. Please re-login.' }
       }
       return { success: false, error: data.error || 'Failed to get devices.' }
+    }
+
+    // The record belongs to the account that was signed in before, or was removed elsewhere.
+    // No sync password can revive it, so offer a normal setup instead.
+    if (localDevice && data.devices && currentStatus !== 'connecting' &&
+        !data.devices.some(device => device.deviceId === localDevice.deviceId)) {
+      await clearLocalSyncRegistration()
     }
 
     return {
@@ -1236,7 +1244,9 @@ async function clearLocalSyncRegistration(): Promise<void> {
   await Storage.remove(STORAGE_KEYS.OUTBOUND_QUEUE)
   await Storage.remove(STORAGE_KEYS.DEFERRED_PLAINTEXT_DELTAS)
   await Storage.remove('syncPaused')
-  await updateState({ status: 'disconnected' })
+  // Listen again, as for a browser without sync. Otherwise changes made after connecting
+  // it again are missed until the worker restarts.
+  await initialize(options)
 }
 
 /**
@@ -2382,11 +2392,15 @@ export async function downloadSnapshots(
 /**
  * Initialize online/offline listeners.
  */
+let connectivityListening = false
+
 function initializeConnectivityListeners(): void {
+  if (connectivityListening) return
   const target = (typeof globalThis !== 'undefined' && typeof (globalThis as EventTarget).addEventListener === 'function')
     ? (globalThis as EventTarget)
     : (typeof window !== 'undefined' ? window : null)
   if (!target) return
+  connectivityListening = true
 
   target.addEventListener('online', () => {
     handleOnline().catch((error) => {

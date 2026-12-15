@@ -32,7 +32,8 @@ export const EN_RESOURCES = {
     "selected": "Selected",
     "copy": "Copy",
     "loading": "Loading...",
-    "tabsCount": "{{count}} tabs",
+    "tabsCount_one": "{{count}} tab",
+    "tabsCount_other": "{{count}} tabs",
     "previewSound": "Preview sound",
     "minuteShort": "min",
     "sounds": {
@@ -1364,7 +1365,8 @@ export const EN_RESOURCES = {
     "searchPlaceholder": "Search groups, tabs, or the web...",
     "groupLabel": "Group",
     "tabLabel": "Tab",
-    "tabsCount": "{{count}} tabs"
+    "tabsCount_one": "{{count}} tab",
+    "tabsCount_other": "{{count}} tabs"
   },
   "popup": {
     "saveAllTabs": "Save All Tabs",
@@ -1377,7 +1379,8 @@ export const EN_RESOURCES = {
     "collapseGroup": "Collapse group",
     "expandGroupAria": "Expand group {{name}} with {{count}} tabs",
     "collapseGroupAria": "Collapse group {{name}} with {{count}} tabs",
-    "tabsCount": "{{count}} tabs",
+    "tabsCount_one": "{{count}} tab",
+    "tabsCount_other": "{{count}} tabs",
     "moreTags": "+{{count}} more",
     "moreTabs": "+{{count}} more tabs",
     "deleteGroupTitle": "Delete Group",
@@ -2825,7 +2828,8 @@ export const EN_RESOURCES = {
       "restoredCount_other": "Restored {{count}} times",
       "archiveDate": "Archive Date",
       "tabCount": "Tab Count",
-      "tabsCount": "{{count}} tabs",
+      "tabsCount_one": "{{count}} tab",
+      "tabsCount_other": "{{count}} tabs",
       "moreTabs": "+{{count}} more tabs",
       "lastAccessed": "Last accessed: {{date}}",
       "viewArchive": "View Archive",

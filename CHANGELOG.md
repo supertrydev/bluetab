@@ -36,6 +36,10 @@ and Firefox Add-ons.
 - Feed subscriptions, feed folders, starred articles and archives without a
   password now sync across devices with end-to-end encryption.
 - Something you deleted on one device no longer comes back on another.
+- Signing in with another account no longer asks for the previous account's sync
+  password. The old device record is dropped and normal setup is offered.
+- Changes made right after reconnecting a device are synced. They were missed
+  until Bluetab's background worker restarted.
 - Without Cloud Sync, every edit was kept in a waiting list that kept growing
   and was rewritten on each save. It now holds one entry per item.
 

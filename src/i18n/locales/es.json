@@ -31,7 +31,8 @@
     "selected": "Seleccionado",
     "copy": "Copiar",
     "loading": "Cargando...",
-    "tabsCount": "{{count}} pestañas",
+    "tabsCount_one": "{{count}} pestaña",
+    "tabsCount_other": "{{count}} pestañas",
     "previewSound": "Previsualizar sonido",
     "minuteShort": "min",
     "sounds": {
@@ -1363,7 +1364,8 @@
     "searchPlaceholder": "Buscar grupos, pestañas o en la web...",
     "groupLabel": "Grupo",
     "tabLabel": "Pestaña",
-    "tabsCount": "{{count}} pestañas"
+    "tabsCount_one": "{{count}} pestaña",
+    "tabsCount_other": "{{count}} pestañas"
   },
   "popup": {
     "saveAllTabs": "Guardar todas las pestañas",
@@ -1376,7 +1378,8 @@
     "collapseGroup": "Contraer grupo",
     "expandGroupAria": "Expandir el grupo {{name}} con {{count}} pestañas",
     "collapseGroupAria": "Contraer el grupo {{name}} con {{count}} pestañas",
-    "tabsCount": "{{count}} pestañas",
+    "tabsCount_one": "{{count}} pestaña",
+    "tabsCount_other": "{{count}} pestañas",
     "moreTags": "+{{count}} más",
     "moreTabs": "+{{count}} pestañas más",
     "deleteGroupTitle": "Eliminar grupo",
@@ -2824,7 +2827,8 @@
       "restoredCount_other": "Restaurado {{count}} veces",
       "archiveDate": "Fecha de archivo",
       "tabCount": "Número de pestañas",
-      "tabsCount": "{{count}} pestañas",
+      "tabsCount_one": "{{count}} pestaña",
+      "tabsCount_other": "{{count}} pestañas",
       "moreTabs": "+{{count}} pestañas más",
       "lastAccessed": "Último acceso: {{date}}",
       "viewArchive": "Ver archivo",

@@ -31,7 +31,8 @@
     "selected": "Selecionado",
     "copy": "Copiar",
     "loading": "Carregando...",
-    "tabsCount": "{{count}} abas",
+    "tabsCount_one": "{{count}} aba",
+    "tabsCount_other": "{{count}} abas",
     "previewSound": "Ouvir som",
     "minuteShort": "min",
     "sounds": {
@@ -1363,7 +1364,8 @@
     "searchPlaceholder": "Pesquisar grupos, abas ou na web...",
     "groupLabel": "Grupo",
     "tabLabel": "Aba",
-    "tabsCount": "{{count}} abas"
+    "tabsCount_one": "{{count}} aba",
+    "tabsCount_other": "{{count}} abas"
   },
   "popup": {
     "saveAllTabs": "Salvar todas as abas",
@@ -1376,7 +1378,8 @@
     "collapseGroup": "Recolher grupo",
     "expandGroupAria": "Expandir o grupo {{name}} com {{count}} abas",
     "collapseGroupAria": "Recolher o grupo {{name}} com {{count}} abas",
-    "tabsCount": "{{count}} abas",
+    "tabsCount_one": "{{count}} aba",
+    "tabsCount_other": "{{count}} abas",
     "moreTags": "mais {{count}}",
     "moreTabs": "mais {{count}} abas",
     "deleteGroupTitle": "Excluir grupo",
@@ -2824,7 +2827,8 @@
       "restoredCount_other": "Restaurado {{count}} vezes",
       "archiveDate": "Data do arquivamento",
       "tabCount": "Número de abas",
-      "tabsCount": "{{count}} abas",
+      "tabsCount_one": "{{count}} aba",
+      "tabsCount_other": "{{count}} abas",
       "moreTabs": "mais {{count}} abas",
       "lastAccessed": "Último acesso: {{date}}",
       "viewArchive": "Ver arquivo",
