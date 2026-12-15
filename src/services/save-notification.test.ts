@@ -1,6 +1,6 @@
 import { showSaveNotification } from './save-notification';
 import { initI18n } from '@/i18n';
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 
 beforeEach(async () => {
@@ -31,4 +31,11 @@ it('wires the Alt+S save-all result and other save-all entry points to the updat
   expect(source).toMatch(/case 'save-all-tabs':\s*await saveAllTabs\(\)/);
   expect(source).toContain("await showSaveNotification(parts.join(' · '), result.freedMemory)");
   expect(source).toContain('await markManagerWelcomePending(details.reason)');
+});
+
+it('gives every notification a full icon address', () => {
+  // Chrome resolves a relative path against the calling script, finds no image and rejects the notification.
+  const root = resolve(__dirname, '..');
+  const files = (readdirSync(root, { recursive: true }) as string[]).filter(file => /(?<!\.test)\.tsx?$/.test(file));
+  expect(files.filter(file => /iconUrl:\s*['"`]/.test(readFileSync(resolve(root, file), 'utf8')))).toEqual([]);
 });

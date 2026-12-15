@@ -41,6 +41,12 @@ and Firefox Add-ons.
 - The Password Protection circle in Create Archive now responds to a click.
   Only its label did.
 
+### Notifications
+
+- Chrome and Brave now show the notifications for a new Bluetab version, saved
+  tabs and saved Brain Dump notes. They were rejected because the icon could
+  not be found. Firefox was not affected.
+
 ### MCP
 
 - Changes an AI app made before you first turned on MCP on a device are now

@@ -135,7 +135,7 @@ async function createBasicNotification(message: string, title?: string): Promise
     await initI18n();
     await chrome.notifications.create({
         type: 'basic',
-        iconUrl: 'src/assets/icon48.png',
+        iconUrl: chrome.runtime.getURL('src/assets/icon48.png'),
         title: title ?? translate('notifications.appTitle'),
         message,
     });
