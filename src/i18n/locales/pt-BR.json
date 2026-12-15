@@ -2936,6 +2936,10 @@
     }
   },
   "components": {
+    "extensionUpdate": {
+      "ready": "Bluetab {{version}} está pronto",
+      "updateNow": "Atualizar agora"
+    },
     "floatingButton": {
       "saveThisTab": "Salvar esta aba (mantenha pressionado para salvar todas as abas)",
       "matchingDump": "Salvar esta aba (Dump correspondente encontrado para este site)",

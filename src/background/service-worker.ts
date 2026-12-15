@@ -113,6 +113,8 @@ import type { ADHDSettings as ADHDSettingsType } from '../types/adhd';
 import { DEFAULT_REMINDER_SETTINGS } from '../types/productivity';
 import { buildFeedNotification } from '../services/rss-notifications';
 import { registerUpdateNotifications } from './update-notifications';
+import { registerExtensionUpdates } from './extension-updates';
+import { trackUpdateWork } from '@/utils/update-work';
 import type { RSSSettings } from '../types/rss';
 import { RSS_STORAGE_KEYS } from '../types/rss';
 
@@ -424,7 +426,7 @@ async function saveBrainDumpEntryWithRouting(options: {
             // best-effort
         }
 
-        void (async () => {
+        void trackUpdateWork(async () => {
             try {
                 const verb = `push_brain_dump_to_${dest.integrationId.replace('-', '_')}`;
                 const savedId = inboxAfter[inboxAfter.length - 1]?.id;
@@ -458,7 +460,7 @@ async function saveBrainDumpEntryWithRouting(options: {
             } catch (err) {
                 console.debug('[BlueTab][BrainDump] integration dispatch failed', err);
             }
-        })();
+        });
         return;
     }
 
@@ -497,6 +499,7 @@ async function enforceHardFocusOnUrlChange(tabId: number, nextUrl?: string): Pro
 
 // Setup recurring alarms idempotently. This avoids resetting delayInMinutes
 // every time MV3 wakes the service worker.
+if (!IS_FIREFOX) registerExtensionUpdates();
 ensureCoreAlarms();
 
 // Uninstall survey: Chrome opens this page after the extension is removed.
@@ -529,7 +532,7 @@ AdhdTabActivityTracker.rehydrate().catch((err) => {
 });
 
 // Initialize sync engine on startup
-initializeSyncEngine();
+void trackUpdateWork(initializeSyncEngine);
 scheduleMcpSnapshotRefresh('service-worker-load').catch(() => {});
 void markFirstMCPPickup();
 void pickupMCPWrites();
@@ -575,7 +578,12 @@ async function initializeSyncEngine(): Promise<void> {
 }
 
 // Handle alarms
-chrome.alarms.onAlarm.addListener(async (alarm) => {
+chrome.alarms.onAlarm.addListener(alarm => {
+    if (!IS_FIREFOX && alarm.name === ALARM_NAMES.EXTENSION_UPDATE) return;
+    return trackUpdateWork(() => handleAlarm(alarm));
+});
+
+async function handleAlarm(alarm: chrome.alarms.Alarm): Promise<void> {
     if (alarm.name === ALARM_NAMES.GROUP_AUTO_ARCHIVE_SCAN) {
         try {
             const result = await runAutoArchive();
@@ -742,7 +750,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
             KillSwitchService.fetchConfig(token).catch(() => {});
         }
     }
-});
+}
 
 // Update badge and manage Focus Mode whenever pomodoroState or focusSettings change
 chrome.storage.local.onChanged.addListener((changes) => {
@@ -1006,8 +1014,8 @@ const OPTIONS_PAGE = 'src/options/index.html';
 configureToolbar({
     manager: async () => { await openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false }); },
     saveWindow: (tab) => saveAllTabs(tab.windowId),
-    brainDump: (tab) => handleBrainDumpCommand(tab),
-    saveTab: saveThisTab,
+    brainDump: (tab) => trackUpdateWork(() => handleBrainDumpCommand(tab)),
+    saveTab: (tab) => trackUpdateWork(() => saveThisTab(tab)),
 }, () => Storage.getSettings());
 
 // Firefox has no offscreen document. Settings pages and other extension
@@ -1053,7 +1061,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Local save is authoritative — integration push is fire-and-forget and
     // never blocks the response.
     if (message?.action === 'brain-dump:save') {
-        saveBrainDumpEntryWithRouting({
+        trackUpdateWork(() => saveBrainDumpEntryWithRouting({
             text: String(message.text ?? ''),
             tabContext: message.tabContext,
             destinationOverride: message.destinationOverride as BrainDumpDestinationOverride,
@@ -1061,7 +1069,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             calendarDurationMinutes: typeof message.calendarDurationMinutes === 'number'
                 ? message.calendarDurationMinutes
                 : undefined,
-        })
+        }))
             .then(() => sendResponse({ success: true }))
             .catch((err: unknown) =>
                 sendResponse({ success: false, error: err instanceof Error ? err.message : String(err) }),
@@ -1070,7 +1078,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message?.action === 'brain-dump:summarize-page') {
-        void (async () => {
+        void trackUpdateWork(async () => {
             try {
                 if (!await canUseAiPageSummary()) {
                     await initI18n();
@@ -1120,7 +1128,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     code: error instanceof AIPageSummaryError ? error.code : 'backend_error',
                 });
             }
-        })();
+        });
         return true;
     }
 
@@ -1265,27 +1273,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     // Floating button save actions
     if (message.type === 'FLOATING_BUTTON_SAVE_THIS_TAB' && sender.tab) {
-        saveThisTab(sender.tab);
+        void trackUpdateWork(() => saveThisTab(sender.tab!));
         return false;
     }
 
     if (message.type === 'FLOATING_BUTTON_SAVE_TABS_LEFT' && sender.tab) {
-        saveTabsToLeft(sender.tab);
+        void trackUpdateWork(() => saveTabsToLeft(sender.tab!));
         return false;
     }
 
     if (message.type === 'FLOATING_BUTTON_SAVE_TABS_RIGHT' && sender.tab) {
-        saveTabsToRight(sender.tab);
+        void trackUpdateWork(() => saveTabsToRight(sender.tab!));
         return false;
     }
 
     if (message.type === 'FLOATING_BUTTON_SAVE_ALL_OTHER' && sender.tab) {
-        saveAllOtherTabs(sender.tab);
+        void trackUpdateWork(() => saveAllOtherTabs(sender.tab!));
         return false;
     }
 
     if (message.type === 'FLOATING_BUTTON_SAVE_ALL_TABS') {
-        saveAllTabs();
+        void saveAllTabs();
         return false;
     }
 
@@ -1606,7 +1614,7 @@ async function saveSelectedTextToBrainDump(
     }
 }
 
-chrome.commands.onCommand.addListener(async (command) => {
+chrome.commands.onCommand.addListener(command => trackUpdateWork(async () => {
     switch (command) {
         case 'save-all-tabs':
             await saveAllTabs();
@@ -1628,9 +1636,9 @@ chrome.commands.onCommand.addListener(async (command) => {
             await handleBrainDumpCommand();
             break;
     }
-});
+}));
 
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+chrome.contextMenus.onClicked.addListener((info, tab) => trackUpdateWork(async () => {
     // Plan 14-07 — INTEG-10 / INTEG-12: integration-shaped menu IDs.
     // ID grammar:
     //   integration:save:<integrationId>:<accountId>[:link]
@@ -1811,7 +1819,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     } catch (error) {
         console.error('Context menu error:', error);
     }
-});
+}));
 
 chrome.runtime.onStartup.addListener(async () => {
     ensureCoreAlarms();
@@ -1892,6 +1900,14 @@ async function resetStaleIntegrationReauthFlags(): Promise<void> {
 }
 
 chrome.runtime.onInstalled.addListener(async (details) => {
+    if (!IS_FIREFOX && details.reason === 'update') {
+        void trackUpdateWork(async () => {
+            const restored = await Promise.allSettled([PomodoroService.restoreAlarms(), ReminderService.restoreAlarms()]);
+            for (const result of restored) {
+                if (result.status === 'rejected') console.warn('[Bluetab] Could not restore update alarms:', result.reason);
+            }
+        });
+    }
     await markManagerWelcomePending(details.reason);
     ensureCoreAlarms();
     if (details.reason === 'update') {
@@ -2826,7 +2842,11 @@ async function processTabsWithSettings(tabs: chrome.tabs.Tab[], _groupName: stri
     return { processedTabs: dedupedTabs, tabsToClose: filteredTabs };
 }
 
-async function saveAllTabs(windowId?: number): Promise<void> {
+function saveAllTabs(windowId?: number): Promise<void> {
+    return trackUpdateWork(() => saveAllTabsInWindow(windowId));
+}
+
+async function saveAllTabsInWindow(windowId?: number): Promise<void> {
     await initI18n();
     const result = await saveCurrentWindowTabs({ now: Date.now(), windowId });
     if (!result || result.processedCount === 0) return;

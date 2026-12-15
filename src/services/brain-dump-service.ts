@@ -43,6 +43,7 @@ import {
   type BrainDumpPrefs,
 } from '@/types/adhd';
 import { getValidToken } from './integration-token-storage';
+import { trackUpdateWork } from '@/utils/update-work';
 import { getBrainDumpDestination, routeBrainDumpIfConfigured } from './integration-service';
 import { executeProviderRequest } from './integrations/cloud-operation-client';
 
@@ -226,13 +227,13 @@ export class BrainDumpService {
     // user enabled the Settings checkbox + picked a destination. Errors
     // are swallowed so a Notion outage never blocks the local capture.
     if (!input.skipConfiguredRouting) {
-      void (async () => {
+      void trackUpdateWork(async () => {
         try {
           await routeBrainDumpIfConfigured(next[next.length - 1]);
         } catch {
           /* fire-and-forget */
         }
-      })();
+      });
     }
 
     return next;

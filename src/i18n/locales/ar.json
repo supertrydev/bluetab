@@ -3232,6 +3232,10 @@
     }
   },
   "components": {
+    "extensionUpdate": {
+      "ready": "Bluetab {{version}} جاهز",
+      "updateNow": "حدّث الآن"
+    },
     "floatingButton": {
       "saveThisTab": "حفظ علامة التبويب هذه (اضغط مطولًا لحفظ جميع علامات التبويب)",
       "matchingDump": "حفظ علامة التبويب هذه (عُثر على إدخال مطابق في Brain Dump لهذا الموقع)",

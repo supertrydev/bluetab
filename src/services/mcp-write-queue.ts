@@ -11,6 +11,7 @@ import { config } from '@/config/config';
 import type { StoredAuthData } from '@/types/auth';
 import { MCPReplayEventSchema, type MCPReplayEvent } from '@/types/sync';
 import { getAccessToken } from '@/utils/auth-state';
+import { trackUpdateWork } from '@/utils/update-work';
 import { MCPServerService, type ReplayOutcome } from './mcp-server-service';
 
 const LEDGER_KEY = 'mcp_write_replay_ledger';
@@ -49,7 +50,7 @@ function enqueue(task: () => Promise<void>): Promise<void> {
     console.warn('[MCPWriteQueue] Replay or reporting failed:', error);
     chrome.alarms.create(ALARM_NAMES.MCP_WRITE_RETRY, { delayInMinutes: 5 });
   });
-  return replayTasks;
+  return trackUpdateWork(() => replayTasks);
 }
 
 async function getReplaySession(): Promise<ReplaySession | null> {

@@ -60,6 +60,27 @@ afterEach(() => {
 });
 
 describe('PomodoroService', () => {
+  describe('restoreAlarms after an extension update', () => {
+    it.each([
+      ['Pomodoro', makeState({ isActive: true, endTime: 1200000 }), 1200000, true],
+      ['Flowtime', makeState({ isActive: true, mode: 'flowtime', startTime: 900000 }), undefined, true],
+      ['expired Flowtime break', makeState({ isActive: true, mode: 'flowtime-break', endTime: 999000 }), 1000000, true],
+      ['paused Pomodoro', makeState({ isActive: true, isPaused: true, pausedRemaining: 200000 }), undefined, false],
+    ])('restores %s without rewriting its state', async (_name, state, end, tick) => {
+      mockedStorage.get.mockResolvedValue(state);
+      (chrome.alarms.get as jest.Mock).mockResolvedValue(undefined);
+      jest.spyOn(PomodoroService, 'updateBadge').mockResolvedValue();
+
+      await PomodoroService.restoreAlarms();
+
+      expect(chrome.alarms.create).toHaveBeenCalledTimes(Number(end !== undefined) + Number(tick));
+      if (end !== undefined) expect(chrome.alarms.create).toHaveBeenCalledWith(ALARM_NAMES.POMODORO_END, { when: end });
+      if (tick) expect(chrome.alarms.create).toHaveBeenCalledWith(ALARM_NAMES.POMODORO_TICK, expect.objectContaining({ periodInMinutes: 0.5 }));
+      expect(PomodoroService.updateBadge).toHaveBeenCalled();
+      expect(mockedStorage.set).not.toHaveBeenCalled();
+    });
+  });
+
   describe('start', () => {
     it('creates POMODORO_END alarm with correct when timestamp', async () => {
       mockedStorage.get.mockImplementation(async (key: string) => {

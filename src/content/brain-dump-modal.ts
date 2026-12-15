@@ -43,6 +43,8 @@
 
 import { BRAIN_DUMP_STRINGS, type BrainDumpStrings } from '@/i18n/brain-dump-strings';
 
+declare const __BLUETAB_BROWSER__: string | undefined;
+
 (async () => {
   const MOUNT_FLAG = '__bluetabBrainDumpModalOpen';
   const win = window as typeof window & { [MOUNT_FLAG]?: boolean };
@@ -508,10 +510,27 @@ import { BRAIN_DUMP_STRINGS, type BrainDumpStrings } from '@/i18n/brain-dump-str
   backdrop.appendChild(card);
   document.body.appendChild(backdrop);
 
+  let stopWatchingUpdates: (() => void) | undefined;
+  // This standalone script is built with esbuild, which folds the target literal here.
+  if (typeof __BLUETAB_BROWSER__ === 'undefined' || __BLUETAB_BROWSER__ !== 'firefox') {
+    const reportOpen: Parameters<typeof chrome.runtime.onMessage.addListener>[0] = (message, _sender, respond) => {
+      if (message?.type === 'BRAIN_DUMP_UPDATE_BUSY') respond(true);
+    };
+    chrome.runtime.onMessage.addListener(reportOpen);
+    const lifecycle = window.setInterval(() => {
+      if (!chrome.runtime?.id) close();
+    }, 750);
+    stopWatchingUpdates = () => {
+      clearInterval(lifecycle);
+      if (chrome.runtime?.id) chrome.runtime.onMessage.removeListener(reportOpen);
+    };
+  }
+
   // --- Behavior -----------------------------------------------------------
 
   function close(): void {
     win[MOUNT_FLAG] = false;
+    stopWatchingUpdates?.();
     document.removeEventListener('keydown', onKeyDownCapture, true);
     if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
   }
@@ -669,6 +688,10 @@ import { BRAIN_DUMP_STRINGS, type BrainDumpStrings } from '@/i18n/brain-dump-str
 
   // Escape at capture phase — guards against host pages that swallow key events.
   function onKeyDownCapture(ev: KeyboardEvent): void {
+    if (!chrome.runtime?.id) {
+      close();
+      return;
+    }
     if (ev.key === 'Escape') {
       ev.preventDefault();
       ev.stopPropagation();

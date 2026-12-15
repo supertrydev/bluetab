@@ -462,6 +462,19 @@ export class PomodoroService {
     return (await Storage.get<PomodoroState>('pomodoroState')) || getDefaultState();
   }
 
+  static async restoreAlarms(): Promise<void> {
+    const state = await this.getState();
+    if (state.isActive && !state.isPaused) {
+      if (state.mode !== 'flowtime' && !await chrome.alarms.get(ALARM_NAMES.POMODORO_END)) {
+        await chrome.alarms.create(ALARM_NAMES.POMODORO_END, { when: Math.max(Date.now(), state.endTime) });
+      }
+      if (!await chrome.alarms.get(ALARM_NAMES.POMODORO_TICK)) {
+        await chrome.alarms.create(ALARM_NAMES.POMODORO_TICK, { delayInMinutes: 0.08, periodInMinutes: 0.5 });
+      }
+    }
+    await this.updateBadge();
+  }
+
   /**
    * Get session history, optionally filtered to the last N days.
    */

@@ -2936,6 +2936,10 @@
     }
   },
   "components": {
+    "extensionUpdate": {
+      "ready": "Bluetab {{version}} hazır",
+      "updateNow": "Şimdi güncelle"
+    },
     "floatingButton": {
       "saveThisTab": "Bu sekmeyi kaydet (tüm sekmeler için basılı tutun)",
       "matchingDump": "Bu sekmeyi kaydet (bu site için eşleşen Dump bulundu)",

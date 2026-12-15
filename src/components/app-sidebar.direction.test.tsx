@@ -23,7 +23,8 @@ import {
   SidebarTrigger,
 } from './ui/sidebar';
 import type { Project } from '@/types/models';
-import { initI18n } from '@/i18n';
+import { initI18n, t } from '@/i18n';
+import { UPDATE_FROM_MANAGER, WAITING_UPDATE_KEY } from '@/config/config';
 
 let mockIsMobile = false;
 
@@ -236,6 +237,31 @@ describe('AppSidebar direction', () => {
     );
 
     expect(container.querySelector('[data-testid="tooltip-content"]')?.getAttribute('data-side-prop')).toBe('left');
+  });
+
+  it('shows a waiting update in an already open, collapsed RTL manager', async () => {
+    (chrome.storage.session.get as jest.Mock).mockResolvedValue({});
+    const listen = jest.mocked(chrome.storage.onChanged.addListener);
+    const beforeRender = listen.mock.calls.length;
+    await act(async () => {
+      root.render(
+        <DirectionProvider dir="rtl">
+          <SidebarProvider open={false}><AppSidebar updateHash="#settings" /></SidebarProvider>
+        </DirectionProvider>,
+      );
+    });
+    const footer = container.querySelector('[data-sidebar="footer"]');
+    expect(footer?.querySelector('[role="status"]')).toBeNull();
+    await act(async () => {
+      for (const [listener] of listen.mock.calls.slice(beforeRender)) {
+        listener({ [WAITING_UPDATE_KEY]: { newValue: '2.3.1' } }, 'session');
+      }
+    });
+    expect(footer?.querySelector('[role="status"]')?.textContent).toContain('\u20662.3.1\u2069');
+    const button = footer?.querySelector<HTMLButtonElement>(`button[aria-label="${t('components.extensionUpdate.updateNow')}"]`);
+    expect(button).not.toBeNull();
+    await act(async () => button?.click());
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: UPDATE_FROM_MANAGER, hash: '#settings' });
   });
 
   it('isolates dynamic project and account text and opens desktop menus inward', async () => {

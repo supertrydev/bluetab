@@ -5,6 +5,11 @@ and Firefox Add-ons.
 
 ## Unreleased
 
+### Updates
+
+- Chrome and Brave can apply Bluetab updates while you’re away. The manager also
+  shows an Update now button that brings you back to the same section.
+
 ### Backups
 
 - Export Backup and the automatic session backup now save the same data. The

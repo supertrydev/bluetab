@@ -730,6 +730,14 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "english": "Delete Tag",
     "turkish": "Etiketi Sil",
   },
+  "components.extensionUpdate.ready": {
+    "english": "Bluetab {{version}} is ready",
+    "turkish": "Bluetab {{version}} hazır",
+  },
+  "components.extensionUpdate.updateNow": {
+    "english": "Update now",
+    "turkish": "Şimdi güncelle",
+  },
   "components.feeds.documentTitle": {
     "english": "Bluetab Feeds",
     "turkish": "Bluetab Akışları",

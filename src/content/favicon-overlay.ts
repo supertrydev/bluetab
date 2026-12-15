@@ -230,6 +230,10 @@ function applyFavicon(dataUrl: string, mimeType: string): void {
 function startMutationObserver(persistentUrl: string, mimeType: string): void {
   try {
     const observer = new MutationObserver((mutations) => {
+      if (!chrome.runtime?.id) {
+        observer.disconnect();
+        return;
+      }
       for (const m of mutations) {
         for (const node of Array.from(m.addedNodes)) {
           if (node instanceof HTMLLinkElement) {

@@ -2937,6 +2937,10 @@ export const EN_RESOURCES = {
     }
   },
   "components": {
+    "extensionUpdate": {
+      "ready": "Bluetab {{version}} is ready",
+      "updateNow": "Update now"
+    },
     "floatingButton": {
       "saveThisTab": "Save this tab (hold for all tabs)",
       "matchingDump": "Save this tab (matching Dump found for this site)",

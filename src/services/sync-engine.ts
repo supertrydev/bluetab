@@ -20,6 +20,7 @@
  */
 
 import { Storage } from '@/utils/storage'
+import { trackUpdateWork } from '@/utils/update-work'
 import { SyncTransport } from './sync-transport'
 import { SyncRealtime } from './sync-realtime'
 import { AuthService } from './auth-service'
@@ -163,6 +164,9 @@ let isInitialized = false
 let currentStatus: SyncStatus = 'disconnected'
 let lastErrorMessage: string | null = null
 let pendingDeltas: GeneratedDelta[] = []
+export function hasPendingSyncDeltas(): boolean {
+  return pendingDeltas.length > 0
+}
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let unsubscribeDeltas: (() => void) | null = null
 
@@ -171,7 +175,7 @@ let syncOperation: Promise<unknown> = Promise.resolve()
 function withSyncOperation<T>(run: () => Promise<T>): Promise<T> {
   const next = syncOperation.catch(() => {}).then(run)
   syncOperation = next
-  return next
+  return trackUpdateWork(() => next)
 }
 
 /** When true, sync operations are paused until the user re-authenticates */
@@ -1811,8 +1815,10 @@ async function handleGeneratedDeltas(deltas: GeneratedDelta[]): Promise<void> {
     }).catch(() => console.warn('[SyncEngine] Could not apply pending RSS stars'))
   }
   if (!isReady()) {
-    await stashGeneratedDeltasForLater(deltas)
-    await markRestoreRequired()
+    await trackUpdateWork(async () => {
+      await stashGeneratedDeltasForLater(deltas)
+      await markRestoreRequired()
+    })
     console.warn('[SyncEngine] Deltas generated but no key available — deferring plaintext deltas until key restore')
     return
   }
@@ -1827,8 +1833,8 @@ async function handleGeneratedDeltas(deltas: GeneratedDelta[]): Promise<void> {
 
   debounceTimer = setTimeout(async () => {
     await Promise.allSettled([
-      processPendingDeltas(),
-      pushAutoSyncDeltas(pendingDeltas),
+      trackUpdateWork(() => processPendingDeltas()),
+      trackUpdateWork(() => pushAutoSyncDeltas(pendingDeltas)),
     ])
   }, options.debounceMs)
 }
@@ -1931,7 +1937,11 @@ export function isOnline(): boolean {
  *
  * @param force - Force sync even if already online (for initial sync)
  */
-export async function handleOnline(force = false): Promise<void> {
+export function handleOnline(force = false): Promise<void> {
+  return trackUpdateWork(() => syncAfterGoingOnline(force))
+}
+
+async function syncAfterGoingOnline(force: boolean): Promise<void> {
   const wasOffline = !isOnlineState
   isOnlineState = true
 

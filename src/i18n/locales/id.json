@@ -2936,6 +2936,10 @@
     }
   },
   "components": {
+    "extensionUpdate": {
+      "ready": "Bluetab {{version}} siap",
+      "updateNow": "Perbarui sekarang"
+    },
     "floatingButton": {
       "saveThisTab": "Simpan tab ini (tahan untuk semua tab)",
       "matchingDump": "Simpan tab ini (Dump yang cocok ditemukan untuk situs ini)",

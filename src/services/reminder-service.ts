@@ -39,8 +39,37 @@ import type { Reminder } from '@/types/productivity';
 
 const LOG_PREFIX = '[BlueTab][Reminder]';
 const MAX_REMINDERS = 50;
+const UPDATE_ALARMS_KEY = 'reminder_alarms_before_update';
 
 export class ReminderService {
+  static async saveAlarmsForUpdate(): Promise<void> {
+    const alarms = await chrome.alarms.getAll();
+    await Storage.set(UPDATE_ALARMS_KEY, Object.fromEntries(alarms
+      .filter(alarm => alarm.name.startsWith(ALARM_NAMES.REMINDER_PREFIX))
+      .map(alarm => [alarm.name, alarm.scheduledTime])));
+  }
+
+  static async clearUpdateAlarmSnapshot(): Promise<void> {
+    await chrome.storage.local.remove(UPDATE_ALARMS_KEY);
+  }
+
+  static async restoreAlarms(): Promise<void> {
+    const now = Date.now();
+    const pending = await Storage.get<Record<string, number>>(UPDATE_ALARMS_KEY);
+    for (const reminder of await this.getAll()) {
+      if (await chrome.alarms.get(reminder.alarmName)) continue;
+      if (reminder.fireAt > now || pending?.[reminder.alarmName] === reminder.fireAt) {
+        await chrome.alarms.create(reminder.alarmName, { when: Math.max(now, reminder.fireAt) });
+      } else if (reminder.recurring) {
+        // An overdue reminder without a pending alarm may already have opened its tabs.
+        await initI18n();
+        const next = computeNextRecurringFireAt(reminder, now, getLocaleWeekInfo().weekend);
+        if (next) await this.reschedule(reminder.id, next);
+      }
+    }
+    if (pending) await this.clearUpdateAlarmSnapshot();
+  }
+
   /** Merge future schedules and repair missing alarms without delivering reminders. */
   static async restoreBackup(
     saved: Reminder[], { replaceMatching = false } = {},

@@ -2,6 +2,7 @@ import { restoreBackupSession } from './backup-session';
 import { isBrowserInternalUrl } from '@/platform/extension-platform';
 import { ALARM_NAMES } from '@/config/alarms';
 import { Storage } from '@/utils/storage';
+import { trackUpdateWork } from '@/utils/update-work';
 import { collectBackupPayload } from './backup-payload';
 import { restoreBackupPayload, type BackupRestoreResult } from './backup-restore';
 import type {
@@ -38,7 +39,7 @@ export class BackupService {
 
   static capture(): Promise<BackupSnapshot> {
     if (!this.pendingCapture) {
-      this.pendingCapture = this.captureSnapshot().finally(() => { this.pendingCapture = undefined; });
+      this.pendingCapture = trackUpdateWork(() => this.captureSnapshot()).finally(() => { this.pendingCapture = undefined; });
     }
     return this.pendingCapture;
   }
