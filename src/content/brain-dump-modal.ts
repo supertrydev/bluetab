@@ -131,7 +131,7 @@ declare const __BLUETAB_BROWSER__: string | undefined;
     width: 'min(520px, calc(100vw - 40px))',
     maxHeight: 'calc(90vh)',
     padding: '24px',
-    background: isDark ? 'hsla(220, 14%, 10%, 0.7)' : 'hsla(220, 15%, 97%, 0.75)',
+    background: isDark ? 'hsla(220, 14%, 10%, 0.7)' : 'hsla(220, 15%, 97%, 0.96)',
     color: isDark ? 'hsl(220, 10%, 85%)' : 'hsl(220, 15%, 10%)',
     borderRadius: '12px',
     boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',

@@ -170,14 +170,10 @@ export function ADHDSettings() {
     });
   }, []);
 
-  // Phase 12 — Visible Tab Limit slider.
-  // Also dispatches VTL_RECONCILE so VisibleTabLimitService runs immediately.
+  // Phase 12 — Visible Tab Limit slider. The worker applies the stored value.
   const handleVtlLimitChange = useCallback((value: number) => {
     ADHDService.updateSettings({ visibleTabLimit: { limit: value } }).catch((err) => {
       console.error('[BlueTab][ADHDSettings] vtl limit error:', err);
-    });
-    chrome.runtime.sendMessage({ type: 'VTL_RECONCILE' }).catch(() => {
-      // Service worker may be inactive; it will reconcile on next startup.
     });
   }, []);
 

@@ -911,6 +911,17 @@ chrome.storage.local.onChanged.addListener((changes) => {
     if (changes.adhd_settings) {
         const newAdhd = changes.adhd_settings.newValue as ADHDSettingsType | undefined;
         const oldAdhd = changes.adhd_settings.oldValue as ADHDSettingsType | undefined;
+
+        // Apply a new Visible Tab Limit once it is stored. A message from the settings page
+        // could arrive first and apply the previous limit.
+        const tabLimit = (adhd?: ADHDSettingsType) =>
+            adhd?.masterEnabled && adhd.visibleTabLimit?.enabled ? adhd.visibleTabLimit.limit : undefined;
+        if (tabLimit(newAdhd) !== undefined && tabLimit(newAdhd) !== tabLimit(oldAdhd)) {
+            void chrome.windows.getAll().then((windows) => {
+                for (const { id } of windows) if (id !== undefined) VisibleTabLimitService.scheduleReconcile(id);
+            });
+        }
+
         const oldAutoFocus =
             (oldAdhd?.masterEnabled ?? false) &&
             (oldAdhd?.flowtimeTimer?.enabled ?? false) &&
@@ -1466,22 +1477,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true; // async response
     }
 
-    // Phase 12 — VTL_RECONCILE: ADHDSettings Visible Tab Limit slider dispatches
-    // this on value change so VisibleTabLimitService.reconcile() runs immediately
-    // (instead of waiting for the next tab event). Fire-and-forget; sendResponse not needed.
-    if (message.type === 'VTL_RECONCILE') {
-        (async () => {
-            try {
-                const adhdSettings = await ADHDService.getSettings();
-                if (adhdSettings.masterEnabled && adhdSettings.visibleTabLimit?.enabled) {
-                    await VisibleTabLimitService.reconcile();
-                }
-            } catch (error) {
-                console.error('[BlueTab][ServiceWorker] VTL_RECONCILE error:', error);
-            }
-        })();
-        return false; // no async sendResponse needed
-    }
 });
 
 // Intercept new tab pages and redirect to BlueTab (avoids Brave's NTP footer)

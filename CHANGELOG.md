@@ -56,6 +56,13 @@ and Firefox Add-ons.
   tabs and saved Brain Dump notes. They were rejected because the icon could
   not be found. Firefox was not affected.
 
+### ADHD Mode and Brain Dump
+
+- Changing Visible Tab Limit always takes effect at once. The previous limit was
+  sometimes applied instead, and turning the feature on waited for the next tab
+  change.
+- The Brain Dump window is no longer washed out in the light theme.
+
 ### MCP
 
 - Changes an AI app made before you first turned on MCP on a device are now
