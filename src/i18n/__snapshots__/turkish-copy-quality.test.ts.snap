@@ -1323,12 +1323,12 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "AI konuşmaları ve yerel önbellekler",
   },
   "components.sync.exclusionsItems.archiveDescription": {
-    "english": "Long-term archives, encrypted archive payloads, and saved offline articles are not copied between devices.",
-    "turkish": "Uzun süreli arşivler, şifreli arşiv verileri ve çevrimdışı makaleler cihazlar arasında kopyalanmaz.",
+    "english": "Archives with a password and articles saved for offline reading stay on this device.",
+    "turkish": "Parolalı arşivlerin ve çevrimdışı okumak için kaydettiğin makaleler bu cihazda kalır.",
   },
   "components.sync.exclusionsItems.archiveTitle": {
-    "english": "Archive storage and offline readings",
-    "turkish": "Arşiv depolaması ve çevrimdışı okumalar",
+    "english": "Password-protected archives and offline readings",
+    "turkish": "Parola korumalı arşivler ve çevrimdışı okumalar",
   },
   "components.sync.exclusionsItems.browserDescription": {
     "english": "Site access, history permission, onboarding flags, sidebar position, sync queues, and device setup metadata are per-device.",
@@ -1347,12 +1347,12 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "Entegrasyon tokenları ve hesap oturumları",
   },
   "components.sync.exclusionsItems.rssDescription": {
-    "english": "Notification preferences sync, but feed URLs, fetched articles, read/starred state, and cached reader content stay local.",
-    "turkish": "Bildirim tercihleri senkronize edilir; feed URL’leri, alınan makaleler, okundu/yıldızlı durumu ve önbellekteki içerik yerel kalır.",
+    "english": "Article read status and saved reader copies stay on this device, along with articles you haven’t starred.",
+    "turkish": "Yıldızlamadığın makaleler, makalelerin okundu durumu ve kayıtlı okuyucu kopyaları bu cihazda kalır.",
   },
   "components.sync.exclusionsItems.rssTitle": {
-    "english": "RSS feed subscriptions and article cache",
-    "turkish": "RSS abonelikleri ve makale önbelleği",
+    "english": "Unstarred articles, read state, and reader copies",
+    "turkish": "Yıldızsız makaleler, okundu durumu ve okuyucu kopyaları",
   },
   "components.sync.exclusionsItems.runtimeDescription": {
     "english": "Active Pomodoro/Focus sessions, Pomodoro history, statistics, Wrapped snapshots, and session backup snapshots stay local.",
@@ -1571,8 +1571,8 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "Senkronizasyon kurulumu başarısız",
   },
   "components.sync.tagline": {
-    "english": "Sync your tabs securely across devices with end-to-end encryption.",
-    "turkish": "Sekmelerini uçtan uca şifrelemeyle cihazlar arasında güvenle senkronize et.",
+    "english": "Sync your tabs, RSS feeds, and unprotected archives across devices with end-to-end encryption.",
+    "turkish": "Uçtan uca şifreli senkronizasyonla sekmelerine, RSS aboneliklerine ve parolasız arşivlerine tüm cihazlarından eriş.",
   },
   "components.sync.thisDevice": {
     "english": "This device",

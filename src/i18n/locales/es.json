@@ -3111,7 +3111,7 @@
       "unknownError": "Error desconocido"
     },
     "sync": {
-      "tagline": "Sincroniza tus pestañas de forma segura entre dispositivos con cifrado de extremo a extremo.",
+      "tagline": "Sincroniza tus pestañas, fuentes RSS y archivos sin contraseña entre dispositivos con cifrado de extremo a extremo.",
       "proTitle": "La sincronización en la nube es una función de Bluetab Pro",
       "proDescription": "Conecta varios dispositivos, mantén tus grupos sincronizados automáticamente y recupera el acceso con tu contraseña de sincronización al iniciar sesión en un navegador nuevo.",
       "exclusions": "Exclusiones de sincronización",
@@ -3162,10 +3162,10 @@
       "exclusionsItems": {
         "integrationsTitle": "Tokens de integración y sesiones de cuenta",
         "integrationsDescription": "Los tokens OAuth, indicadores de reconexión, sesiones de proveedores y credenciales de cuentas de integración permanecen en el dispositivo.",
-        "rssTitle": "Suscripciones RSS y caché de artículos",
-        "rssDescription": "Las preferencias de notificación se sincronizan, pero las URL de las fuentes, los artículos obtenidos, el estado leído/destacado y el contenido en caché permanecen locales.",
-        "archiveTitle": "Almacenamiento de archivos y lecturas sin conexión",
-        "archiveDescription": "Los archivos a largo plazo, las cargas cifradas y los artículos guardados sin conexión no se copian entre dispositivos.",
+        "rssTitle": "Artículos sin destacar, estado de lectura y copias para el lector",
+        "rssDescription": "Los artículos que no has destacado, su estado de lectura y las copias guardadas para el lector se quedan en este dispositivo.",
+        "archiveTitle": "Archivos protegidos con contraseña y lecturas sin conexión",
+        "archiveDescription": "Los archivos con contraseña y los artículos que has guardado para leer sin conexión se quedan en este dispositivo.",
         "runtimeTitle": "Historial de ejecución y estado temporal",
         "runtimeDescription": "Las sesiones Pomodoro/Concentración activas, el historial de Pomodoro, las estadísticas, las capturas de Wrapped y las copias de sesiones permanecen locales.",
         "aiTitle": "Conversaciones de IA y cachés locales",

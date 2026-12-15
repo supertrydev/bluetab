@@ -25,7 +25,11 @@ import { z } from 'zod'
  * Storage keys that are synchronized across devices.
  * These correspond to chrome.storage.local keys.
  */
+export const PROJECTED_SYNC_KEYS = ['rssFolders', 'rssFeeds', 'rssStarred', 'archivedGroups'] as const
+export type ProjectedSyncKey = (typeof PROJECTED_SYNC_KEYS)[number]
+
 export type SyncableKey =
+  | ProjectedSyncKey
   | 'groups'
   | 'projects'
   | 'tags'
@@ -375,6 +379,8 @@ export interface SyncStatusResponse {
  */
 export interface SyncSnapshotUploadRequest {
   deviceId: string
+  /** The last change applied here, so the server does not call an older view current. */
+  appliedSeq: number
   snapshots: Array<{
     storageKey: SyncableKey
     encryptedData: string
@@ -605,4 +611,5 @@ export const SYNCABLE_KEYS: SyncableKey[] = [
   'reminders',
   'rssSettings',
   'backupSettings',
+  ...PROJECTED_SYNC_KEYS,
 ]

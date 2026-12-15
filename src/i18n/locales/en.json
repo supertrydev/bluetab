@@ -3111,7 +3111,7 @@
       "unknownError": "Unknown error"
     },
     "sync": {
-      "tagline": "Sync your tabs securely across devices with end-to-end encryption.",
+      "tagline": "Sync your tabs, RSS feeds, and unprotected archives across devices with end-to-end encryption.",
       "proTitle": "Cloud Sync is a Bluetab Pro feature",
       "proDescription": "Connect multiple devices, keep your groups in sync automatically, and restore access with your sync password whenever you sign in on a new browser.",
       "exclusions": "Sync exclusions",
@@ -3162,10 +3162,10 @@
       "exclusionsItems": {
         "integrationsTitle": "Integration tokens and account sessions",
         "integrationsDescription": "OAuth tokens, reconnect flags, provider sessions, and integration account credentials stay on the device.",
-        "rssTitle": "RSS feed subscriptions and article cache",
-        "rssDescription": "Notification preferences sync, but feed URLs, fetched articles, read/starred state, and cached reader content stay local.",
-        "archiveTitle": "Archive storage and offline readings",
-        "archiveDescription": "Long-term archives, encrypted archive payloads, and saved offline articles are not copied between devices.",
+        "rssTitle": "Unstarred articles, read state, and reader copies",
+        "rssDescription": "Article read status and saved reader copies stay on this device, along with articles you haven’t starred.",
+        "archiveTitle": "Password-protected archives and offline readings",
+        "archiveDescription": "Archives with a password and articles saved for offline reading stay on this device.",
         "runtimeTitle": "Runtime history and temporary state",
         "runtimeDescription": "Active Pomodoro/Focus sessions, Pomodoro history, statistics, Wrapped snapshots, and session backup snapshots stay local.",
         "aiTitle": "AI conversations and local caches",

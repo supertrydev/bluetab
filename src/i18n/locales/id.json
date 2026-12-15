@@ -3111,7 +3111,7 @@
       "unknownError": "Kesalahan tidak diketahui"
     },
     "sync": {
-      "tagline": "Sinkronkan tab dengan aman antarperangkat menggunakan enkripsi end-to-end.",
+      "tagline": "Sinkronkan tab, feed RSS, dan arsip tanpa kata sandi antarperangkat dengan enkripsi end-to-end.",
       "proTitle": "Sinkronisasi Cloud adalah fitur Bluetab Pro",
       "proDescription": "Hubungkan beberapa perangkat, jaga grup tetap sinkron otomatis, dan pulihkan akses dengan kata sandi sinkronisasi saat masuk di browser baru.",
       "exclusions": "Pengecualian sinkronisasi",
@@ -3162,10 +3162,10 @@
       "exclusionsItems": {
         "integrationsTitle": "Token integrasi dan sesi akun",
         "integrationsDescription": "Token OAuth, tanda hubungkan kembali, sesi provider, dan kredensial akun integrasi tetap berada di perangkat.",
-        "rssTitle": "Langganan feed RSS dan cache artikel",
-        "rssDescription": "Preferensi notifikasi disinkronkan, tetapi URL feed, artikel yang diambil, status dibaca/berbintang, dan konten pembaca tersimpan tetap lokal.",
-        "archiveTitle": "Penyimpanan arsip dan bacaan offline",
-        "archiveDescription": "Arsip jangka panjang, payload arsip terenkripsi, dan artikel offline tersimpan tidak disalin antarperangkat.",
+        "rssTitle": "Artikel tanpa bintang, status baca, dan salinan mode baca",
+        "rssDescription": "Artikel yang tidak Anda beri bintang, status baca, dan salinan mode baca tetap tersimpan di perangkat ini.",
+        "archiveTitle": "Arsip yang dilindungi kata sandi dan bacaan offline",
+        "archiveDescription": "Arsip dengan kata sandi dan artikel yang Anda simpan untuk dibaca secara offline tetap ada di perangkat ini.",
         "runtimeTitle": "Riwayat runtime dan status sementara",
         "runtimeDescription": "Sesi Pomodoro/Fokus aktif, riwayat Pomodoro, statistik, snapshot Wrapped, dan snapshot cadangan sesi tetap lokal.",
         "aiTitle": "Percakapan AI dan cache lokal",

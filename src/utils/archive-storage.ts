@@ -6,6 +6,20 @@ import { ArchiveValidator } from './archive-validator';
 import { ArchiveErrorHandler } from './archive-error-handler';
 import { CryptoService } from './crypto-service';
 import { jsonEqual } from './json-equal';
+import {
+  SKIPPED_SYNC_ARCHIVES_KEY, isProtectedArchive, projectStorageValue, projectionDeltas,
+  type ProjectedWrite, type ProjectionChange, type ProjectionStorageChange, type SyncArchive,
+} from '@/services/sync-projection';
+
+let archiveWrite: Promise<unknown> = Promise.resolve();
+
+function withArchiveWrite<T>(write: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  if (locks) return locks.request('archivedGroups', write) as Promise<T>;
+  const next = archiveWrite.catch(() => {}).then(write);
+  archiveWrite = next;
+  return next;
+}
 
 export class ArchiveStorageService {
   private static readonly ARCHIVES_KEY = 'archivedGroups';
@@ -112,62 +126,64 @@ export class ArchiveStorageService {
     const overwrite = options.overwrite === true;
 
     try {
-      // Validate archive before storing
-      const validation = await ArchiveValidator.validateArchivedGroup(archive);
-      if (!validation.isValid) {
-        const errorDetails = validation.errors.map(e => e.message).join('; ');
-        const archiveError = ArchiveErrorHandler.handleError(
-          new Error(`Archive validation failed: ${errorDetails}`),
-          context,
-          'ArchiveStorageService'
-        );
-        return {
-          success: false,
-          error: archiveError.userMessage || archiveError.message
-        };
-      }
-
-      // Sanitize archive data
-      const sanitizedArchive = ArchiveValidator.sanitizeArchiveData(archive);
-
-      let result: ArchiveOperationResult = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [] };
-      await Storage.atomicUpdate<ArchiveStorage>(this.ARCHIVES_KEY, async current => {
-        const storage = current ?? this.createEmptyArchiveStorage();
-        const existing = Object.prototype.hasOwnProperty.call(storage.archives, sanitizedArchive.id)
-          ? storage.archives[sanitizedArchive.id] : undefined;
-        if (existing && !overwrite) {
-          if (!options.restore) result = { success: false, error: 'Archive already exists' };
-          return storage;
-        }
-        if (options.restore) {
-          const comparable = ({ checksum: _checksum, originalGroup, ...rest }: ArchivedGroup) => {
-            if (typeof originalGroup === 'string') return { ...rest, originalGroup };
-            const { modified: _modified, ...group } = originalGroup;
-            return { ...rest, originalGroup: group };
-          };
-          if (existing && jsonEqual(comparable(existing), comparable(sanitizedArchive))) return storage;
-          if (typeof sanitizedArchive.originalGroup !== 'string') {
-            sanitizedArchive.originalGroup.modified = Date.now();
-            sanitizedArchive.checksum = undefined;
-          }
-        }
-        if (!sanitizedArchive.checksum) {
-          sanitizedArchive.checksum = await CryptoService.generateChecksum(
-            ArchiveValidator.generateChecksumData(sanitizedArchive),
+      return await withArchiveWrite(async () => {
+        // Validate archive before storing
+        const validation = await ArchiveValidator.validateArchivedGroup(archive);
+        if (!validation.isValid) {
+          const errorDetails = validation.errors.map(e => e.message).join('; ');
+          const archiveError = ArchiveErrorHandler.handleError(
+            new Error(`Archive validation failed: ${errorDetails}`),
+            context,
+            'ArchiveStorageService'
           );
+          return {
+            success: false,
+            error: archiveError.userMessage || archiveError.message
+          };
         }
-        result = await this.checkStorageQuota(storage, sanitizedArchive, existing);
-        if (!result.success) return storage;
 
-        const archives = { ...storage.archives, [sanitizedArchive.id]: sanitizedArchive };
-        const next = { archives, metadata: { ...storage.metadata, totalArchives: Object.keys(archives).length } };
-        next.metadata.totalSizeBytes = await this.calculateTotalSize(next);
-        result = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [sanitizedArchive.id] };
-        return next;
-      }, this.createEmptyArchiveStorage(), { skipUnchanged: true, throwOnError: true });
+        // Sanitize archive data
+        const sanitizedArchive = ArchiveValidator.sanitizeArchiveData(archive);
 
-      if (result.affectedGroups?.length) await this.updateSearchIndex(sanitizedArchive);
-      return result;
+        let result: ArchiveOperationResult = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [] };
+        await Storage.atomicUpdate<ArchiveStorage>(this.ARCHIVES_KEY, async current => {
+          const storage = current ?? this.createEmptyArchiveStorage();
+          const existing = Object.prototype.hasOwnProperty.call(storage.archives, sanitizedArchive.id)
+            ? storage.archives[sanitizedArchive.id] : undefined;
+          if (existing && !overwrite) {
+            if (!options.restore) result = { success: false, error: 'Archive already exists' };
+            return storage;
+          }
+          if (options.restore) {
+            const comparable = ({ checksum: _checksum, originalGroup, ...rest }: ArchivedGroup) => {
+              if (typeof originalGroup === 'string') return { ...rest, originalGroup };
+              const { modified: _modified, ...group } = originalGroup;
+              return { ...rest, originalGroup: group };
+            };
+            if (existing && jsonEqual(comparable(existing), comparable(sanitizedArchive))) return storage;
+            if (typeof sanitizedArchive.originalGroup !== 'string') {
+              sanitizedArchive.originalGroup.modified = Date.now();
+              sanitizedArchive.checksum = undefined;
+            }
+          }
+          if (!sanitizedArchive.checksum) {
+            sanitizedArchive.checksum = await CryptoService.generateChecksum(
+              ArchiveValidator.generateChecksumData(sanitizedArchive),
+            );
+          }
+          result = await this.checkStorageQuota(storage, sanitizedArchive, existing);
+          if (!result.success) return storage;
+
+          const archives = { ...storage.archives, [sanitizedArchive.id]: sanitizedArchive };
+          const next = { archives, metadata: { ...storage.metadata, totalArchives: Object.keys(archives).length } };
+          next.metadata.totalSizeBytes = await this.calculateTotalSize(next);
+          result = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [sanitizedArchive.id] };
+          return next;
+        }, this.createEmptyArchiveStorage(), { skipUnchanged: true, throwOnError: true });
+
+        if (result.affectedGroups?.length) await this.updateSearchIndex(sanitizedArchive);
+        return result;
+      });
     } catch (error) {
       const archiveError = ArchiveErrorHandler.handleError(
         error instanceof Error ? error : new Error(String(error)),
@@ -181,38 +197,133 @@ export class ArchiveStorageService {
     }
   }
 
+  /** Merge or reconcile unprotected archives with their local counters and derived data intact. */
+  static async applySync(change: ProjectionChange, write: ProjectedWrite): Promise<void> {
+    await withArchiveWrite(async () => {
+      const current = await Storage.get<ArchiveStorage>(this.ARCHIVES_KEY, { throwOnError: true })
+        ?? this.createEmptyArchiveStorage();
+      const projected = projectStorageValue('archivedGroups', current);
+      const versions = new Map(projected.map(item => [item.id, (item as SyncArchive).modified]));
+      const archives = new Map(Object.entries(current.archives));
+      const affected = new Set<string>();
+      const skipped = await Storage.get<string[]>(SKIPPED_SYNC_ARCHIVES_KEY, { throwOnError: true }) ?? [];
+      const skippedIds = new Set('snapshot' in change && !change.merge ? [] : skipped);
+      let overQuota = false;
+      const deltas = projectionDeltas(projected, change);
+      // Reconciliation can free space before its additions are checked.
+      if ('snapshot' in change) deltas.sort((a, b) => Number(b.entityOp === 'delete') - Number(a.entityOp === 'delete'));
+      const buildStorage = async () => {
+        const next = {
+          archives: Object.fromEntries(archives),
+          metadata: { ...current.metadata, totalArchives: archives.size, totalSizeBytes: 0 },
+        };
+        const bytes = await this.calculateTotalSize(next);
+        next.metadata.totalSizeBytes = bytes + String(bytes).length - 1;
+        return next;
+      };
+
+      for (const { entityId, entityOp, data } of deltas) {
+        const existing = archives.get(entityId);
+        if (existing && isProtectedArchive(existing)) continue;
+        if (entityOp === 'delete') {
+          skippedIds.delete(entityId);
+          if (archives.delete(entityId)) affected.add(entityId);
+          versions.delete(entityId);
+          continue;
+        }
+
+        const incoming = data as SyncArchive | null;
+        if (!incoming || incoming.id !== entityId || !incoming.originalGroup || typeof incoming.originalGroup !== 'object'
+          || !incoming.metadata || !Number.isFinite(incoming.modified)
+          || (versions.get(entityId) ?? 0) > incoming.modified) continue;
+        const { archivedDate, archiveReason, restoredCount, lastRestored, lastPasswordChange } = incoming.metadata;
+        const localGroup = typeof existing?.originalGroup === 'object' ? existing.originalGroup : undefined;
+        const originalGroup = {
+          ...incoming.originalGroup, accessCount: localGroup?.accessCount, lastAccessed: localGroup?.lastAccessed,
+        };
+        const archive: ArchivedGroup = {
+          id: entityId, version: incoming.version, originalGroup,
+          protection: { passwordProtected: false },
+          metadata: {
+            archivedDate, archiveReason, restoredCount, lastRestored, lastPasswordChange,
+            accessCount: existing?.metadata.accessCount ?? 0,
+            lastAccessed: existing?.metadata.lastAccessed,
+          },
+        };
+        if (!(await ArchiveValidator.validateArchivedGroup(archive)).isValid) continue;
+        const sanitized = ArchiveValidator.sanitizeArchiveData(archive);
+        sanitized.checksum = await CryptoService.generateChecksum(ArchiveValidator.generateChecksumData(sanitized));
+        if (jsonEqual(existing, sanitized)) {
+          skippedIds.delete(entityId);
+          continue;
+        }
+        archives.set(entityId, sanitized);
+        if ((await buildStorage()).metadata.totalSizeBytes > this.MAX_STORAGE_BYTES) {
+          if (existing) archives.set(entityId, existing);
+          else archives.delete(entityId);
+          skippedIds.add(entityId);
+          overQuota = true;
+          continue;
+        }
+        skippedIds.delete(entityId);
+        versions.set(entityId, incoming.modified);
+        affected.add(entityId);
+      }
+
+      if (overQuota) console.warn('[Sync] Skipped incoming archives that exceed local archive storage quota');
+      const changes: ProjectionStorageChange[] = [];
+      const nextSkipped = [...skippedIds];
+      if (!jsonEqual(skipped, nextSkipped)) changes.push({ key: SKIPPED_SYNC_ARCHIVES_KEY, before: skipped, after: nextSkipped });
+      if (affected.size > 0) {
+        const index = await Storage.get<ArchiveSearchIndex[]>(this.SEARCH_INDEX_KEY, { throwOnError: true }) ?? [];
+        const nextIndex = index.filter(entry => !affected.has(entry.archiveId));
+        for (const id of affected) {
+          const archive = archives.get(id);
+          if (archive) nextIndex.push(this.searchIndexEntry(archive));
+        }
+        changes.push(
+          { key: this.ARCHIVES_KEY, before: current, after: await buildStorage() },
+          { key: this.SEARCH_INDEX_KEY, before: index, after: nextIndex },
+        );
+      }
+      if (changes.length) await write(changes);
+    });
+  }
+
   /**
    * Remove an archived group
    */
   static async removeArchive(archiveId: string): Promise<ArchiveOperationResult> {
     try {
-      const archives = await this.getArchives();
+      return await withArchiveWrite(async () => {
+        const archives = await this.getArchives();
 
-      if (!archives.archives[archiveId]) {
+        if (!archives.archives[archiveId]) {
+          return {
+            success: false,
+            error: 'Archive not found'
+          };
+        }
+
+        // Remove the archive
+        delete archives.archives[archiveId];
+
+        // Update metadata
+        archives.metadata.totalArchives = Object.keys(archives.archives).length;
+        archives.metadata.totalSizeBytes = await this.calculateTotalSize(archives);
+
+        // Store updated archives
+        await Storage.set(this.ARCHIVES_KEY, archives);
+
+        // Remove from search index
+        await this.removeFromSearchIndex(archiveId);
+
         return {
-          success: false,
-          error: 'Archive not found'
+          success: true,
+          archiveId,
+          affectedGroups: [archiveId]
         };
-      }
-
-      // Remove the archive
-      delete archives.archives[archiveId];
-
-      // Update metadata
-      archives.metadata.totalArchives = Object.keys(archives.archives).length;
-      archives.metadata.totalSizeBytes = await this.calculateTotalSize(archives);
-
-      // Store updated archives
-      await Storage.set(this.ARCHIVES_KEY, archives);
-
-      // Remove from search index
-      await this.removeFromSearchIndex(archiveId);
-
-      return {
-        success: true,
-        archiveId,
-        affectedGroups: [archiveId]
-      };
+      });
     } catch (error) {
       console.error('Failed to remove archive:', error);
       return {
@@ -304,14 +415,16 @@ export class ArchiveStorageService {
    */
   static async updateAccessMetadata(archiveId: string): Promise<void> {
     try {
-      const archives = await this.getArchives();
-      const archive = archives.archives[archiveId];
+      await withArchiveWrite(async () => {
+        const archives = await this.getArchives();
+        const archive = archives.archives[archiveId];
 
-      if (archive) {
-        archive.metadata.accessCount++;
-        archive.metadata.lastAccessed = Date.now();
-        await Storage.set(this.ARCHIVES_KEY, archives);
-      }
+        if (archive) {
+          archive.metadata.accessCount++;
+          archive.metadata.lastAccessed = Date.now();
+          await Storage.set(this.ARCHIVES_KEY, archives);
+        }
+      });
     } catch (error) {
       console.error('Failed to update access metadata:', error);
     }
@@ -355,32 +468,34 @@ export class ArchiveStorageService {
     spaceFreedBytes: number;
   }> {
     try {
-      const archives = await this.getArchives();
-      const beforeSize = archives.metadata.totalSizeBytes;
-      let cleaned = 0;
+      return await withArchiveWrite(async () => {
+        const archives = await this.getArchives();
+        const beforeSize = archives.metadata.totalSizeBytes;
+        let cleaned = 0;
 
-      // Remove archives with invalid data
-      for (const [archiveId, archive] of Object.entries(archives.archives)) {
-        if (!archive.id || !archive.originalGroup || !archive.metadata) {
-          delete archives.archives[archiveId];
-          cleaned++;
+        // Remove archives with invalid data
+        for (const [archiveId, archive] of Object.entries(archives.archives)) {
+          if (!archive.id || !archive.originalGroup || !archive.metadata) {
+            delete archives.archives[archiveId];
+            cleaned++;
+          }
         }
-      }
 
-      // Update metadata
-      archives.metadata.totalArchives = Object.keys(archives.archives).length;
-      archives.metadata.totalSizeBytes = await this.calculateTotalSize(archives);
-      archives.metadata.lastCleanup = Date.now();
+        // Update metadata
+        archives.metadata.totalArchives = Object.keys(archives.archives).length;
+        archives.metadata.totalSizeBytes = await this.calculateTotalSize(archives);
+        archives.metadata.lastCleanup = Date.now();
 
-      await Storage.set(this.ARCHIVES_KEY, archives);
+        await Storage.set(this.ARCHIVES_KEY, archives);
 
-      // Rebuild search index
-      await this.rebuildSearchIndex();
+        // Rebuild search index
+        await this.rebuildSearchIndex();
 
-      return {
-        cleaned,
-        spaceFreedBytes: beforeSize - archives.metadata.totalSizeBytes
-      };
+        return {
+          cleaned,
+          spaceFreedBytes: beforeSize - archives.metadata.totalSizeBytes
+        };
+      });
     } catch (error) {
       console.error('Failed to cleanup storage:', error);
       return { cleaned: 0, spaceFreedBytes: 0 };
@@ -392,32 +507,34 @@ export class ArchiveStorageService {
    */
   static async clearAllArchives(): Promise<boolean> {
     try {
-      const currentArchives = await this.getArchives();
+      return await withArchiveWrite(async () => {
+        const currentArchives = await this.getArchives();
 
-      // Filter to keep only password-protected archives
-      const protectedArchives: Record<string, ArchivedGroup> = {};
-      for (const [id, archive] of Object.entries(currentArchives.archives)) {
-        if (archive.protection?.passwordProtected) {
-          protectedArchives[id] = archive;
+        // Filter to keep only password-protected archives
+        const protectedArchives: Record<string, ArchivedGroup> = {};
+        for (const [id, archive] of Object.entries(currentArchives.archives)) {
+          if (archive.protection?.passwordProtected) {
+            protectedArchives[id] = archive;
+          }
         }
-      }
 
-      // Create new storage with only protected archives
-      const newStorage: ArchiveStorage = {
-        archives: protectedArchives,
-        metadata: {
-          totalArchives: Object.keys(protectedArchives).length,
-          totalSizeBytes: await this.calculateTotalSize({ archives: protectedArchives, metadata: currentArchives.metadata }),
-          version: currentArchives.metadata.version
-        }
-      };
+        // Create new storage with only protected archives
+        const newStorage: ArchiveStorage = {
+          archives: protectedArchives,
+          metadata: {
+            totalArchives: Object.keys(protectedArchives).length,
+            totalSizeBytes: await this.calculateTotalSize({ archives: protectedArchives, metadata: currentArchives.metadata }),
+            version: currentArchives.metadata.version
+          }
+        };
 
-      await Storage.set(this.ARCHIVES_KEY, newStorage);
+        await Storage.set(this.ARCHIVES_KEY, newStorage);
 
-      // Rebuild search index for remaining archives
-      await this.rebuildSearchIndex();
+        // Rebuild search index for remaining archives
+        await this.rebuildSearchIndex();
 
-      return true;
+        return true;
+      });
     } catch (error) {
       console.error('Failed to clear archives:', error);
       return false;
@@ -485,36 +602,37 @@ export class ArchiveStorageService {
     }
   }
 
+  private static searchIndexEntry(archive: ArchivedGroup): ArchiveSearchIndex {
+    // Add new entry (only for unprotected archives or extract limited data)
+    if (!archive.protection.passwordProtected && typeof archive.originalGroup !== 'string') {
+      const group = archive.originalGroup as TabGroup;
+      return {
+        archiveId: archive.id,
+        groupName: group.name,
+        archivedDate: archive.metadata.archivedDate,
+        tabTitles: group.tabs.map(tab => tab.title),
+        tabUrls: group.tabs.map(tab => tab.url),
+        tags: group.tags || [],
+        isProtected: false
+      };
+    } else {
+      // For protected archives, only store basic metadata
+      return {
+        archiveId: archive.id,
+        groupName: 'Protected Archive',
+        archivedDate: archive.metadata.archivedDate,
+        tabTitles: [],
+        tabUrls: [],
+        tags: [],
+        isProtected: true
+      };
+    }
+  }
+
   private static async updateSearchIndex(archive: ArchivedGroup): Promise<void> {
     try {
-      let indexEntry: ArchiveSearchIndex;
-      // Add new entry (only for unprotected archives or extract limited data)
-      if (!archive.protection.passwordProtected && typeof archive.originalGroup !== 'string') {
-        const group = archive.originalGroup as TabGroup;
-        indexEntry = {
-          archiveId: archive.id,
-          groupName: group.name,
-          archivedDate: archive.metadata.archivedDate,
-          tabTitles: group.tabs.map(tab => tab.title),
-          tabUrls: group.tabs.map(tab => tab.url),
-          tags: group.tags || [],
-          isProtected: false
-        };
-      } else {
-        // For protected archives, only store basic metadata
-        indexEntry = {
-          archiveId: archive.id,
-          groupName: 'Protected Archive',
-          archivedDate: archive.metadata.archivedDate,
-          tabTitles: [],
-          tabUrls: [],
-          tags: [],
-          isProtected: true
-        };
-      }
-
       await Storage.atomicUpdate<ArchiveSearchIndex[]>(this.SEARCH_INDEX_KEY, current => [
-        ...(current ?? []).filter(entry => entry.archiveId !== archive.id), indexEntry,
+        ...(current ?? []).filter(entry => entry.archiveId !== archive.id), this.searchIndexEntry(archive),
       ], []);
     } catch (error) {
       console.error('Failed to update search index:', error);

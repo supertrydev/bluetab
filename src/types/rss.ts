@@ -74,6 +74,9 @@ export interface RSSFeed {
   lastError?: RSSFeedError;
 }
 
+/** Two names are the same folder when they differ only in case or outer space. */
+export const folderKey = (name: string) => name.trim().toLowerCase();
+
 /** A named place for feeds. A feed is in one folder or in none. */
 export interface RSSFolder {
   id: string;

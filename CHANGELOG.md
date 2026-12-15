@@ -3,6 +3,34 @@
 All notable changes to Bluetab. Versions are the same in the Chrome Web Store
 and Firefox Add-ons.
 
+## Unreleased
+
+### Backups
+
+- Export Backup and the automatic session backup now save the same data. The
+  exported file gains Brain Dump notes, reminders and all settings; the session
+  backup gains reminders, Flow rules, pins and settings. Both screens list what
+  is left out.
+- Restoring never removes anything. Missing items come back; tabs, note text and
+  blocked sites you added after the backup stay. Importing the same file twice
+  changes nothing. You can choose to return matching items to their backed-up
+  versions and to restore settings.
+- Every session backup can be downloaded as a file with its windows, tabs and
+  tab groups, and imported on another computer.
+- Back up now works at any time. Automatic backups run weekly unless you chose
+  another frequency, and the first one no longer waits a whole period. Private
+  windows are not saved.
+- A part that cannot be read no longer stops the export, and incomplete session
+  backups no longer push out the last complete ones.
+
+### Cloud Sync
+
+- Feed subscriptions, feed folders, starred articles and archives without a
+  password now sync across devices with end-to-end encryption.
+- Something you deleted on one device no longer comes back on another.
+- Without Cloud Sync, every edit was kept in a waiting list that kept growing
+  and was rewritten on each save. It now holds one entry per item.
+
 ## 2.2.0
 
 ### Archive

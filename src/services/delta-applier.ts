@@ -21,12 +21,17 @@
 import { Storage } from '@/utils/storage'
 import type {
   SyncableKey,
+  ProjectedSyncKey,
   SyncDelta,
   ArrayDeltaPayload,
   ObjectDeltaPayload,
 } from '@/types/sync'
-import { registerExpectedSyncWrite, isArrayKey, isObjectKey } from './delta-tracker'
+import { registerExpectedSyncWrite, isArrayKey, isObjectKey, writeSyncProjection } from './delta-tracker'
 import { decryptDelta } from './sync-crypto'
+import { isProjectedKey, ownWriteSequence, type ProjectionChange, type ProjectedWriteSequences } from './sync-projection'
+import { RSSService } from './rss-service'
+import { ArchiveStorageService } from '@/utils/archive-storage'
+import { withInboxWriteLock } from '@/utils/brain-dump-lock'
 
 // ============================================================================
 // Types
@@ -118,7 +123,9 @@ export async function applyDelta(delta: SyncDelta): Promise<ApplyResult> {
     // Apply based on storage key type
     // registerExpectedSyncWrite is called inside applyArrayDelta/applyObjectDelta
     // before each Storage.set(), so onChanged will match and skip the echo.
-    if (isArrayKey(delta.storageKey)) {
+    if (isProjectedKey(delta.storageKey)) {
+      await applyProjectedChanges(delta.storageKey, { deltas: [payload as ArrayDeltaPayload] })
+    } else if (isArrayKey(delta.storageKey)) {
       await applyArrayDelta(delta.storageKey, payload as ArrayDeltaPayload)
     } else if (isObjectKey(delta.storageKey)) {
       await applyObjectDelta(delta.storageKey, payload as ObjectDeltaPayload)
@@ -137,12 +144,17 @@ export async function applyDelta(delta: SyncDelta): Promise<ApplyResult> {
       skipped: false,
     }
   } catch (error) {
-    console.error('[DeltaApplier] Apply failed:', error)
+    if (isProjectedKey(delta.storageKey)) {
+      console.error('[DeltaApplier] Projected delta failed', delta.storageKey)
+    } else {
+      console.error('[DeltaApplier] Apply failed:', error)
+    }
     return {
       success: false,
       applied: false,
       skipped: false,
-      reason: error instanceof Error ? error.message : 'Unknown error',
+      reason: isProjectedKey(delta.storageKey) ? 'Projected delta failed'
+        : error instanceof Error ? error.message : 'Unknown error',
     }
   }
 }
@@ -158,7 +170,9 @@ export async function applyDelta(delta: SyncDelta): Promise<ApplyResult> {
  * @param deltas - Array of sync deltas (sorted by seq)
  * @returns Batch apply result
  */
-export async function applyDeltas(deltas: SyncDelta[]): Promise<BatchApplyResult> {
+export async function applyDeltas(
+  deltas: SyncDelta[], ownWrites: ProjectedWriteSequences = {},
+): Promise<BatchApplyResult> {
   const result: BatchApplyResult = {
     success: true,
     applied: 0,
@@ -167,9 +181,40 @@ export async function applyDeltas(deltas: SyncDelta[]): Promise<BatchApplyResult
     errors: [],
   }
 
-  // Group deltas by storage key for batching
+  // Preserve sequence across projected keys: folders, feeds and stars can depend on each other.
+  const projected = deltas.filter(delta => isProjectedKey(delta.storageKey)).sort((a, b) => a.seq - b.seq)
+  const groups: SyncDelta[][] = []
+  for (const delta of projected) {
+    const last = groups[groups.length - 1]
+    if (last?.[0].storageKey === delta.storageKey) last.push(delta)
+    else groups.push([delta])
+  }
+  for (const group of groups) {
+    const remote = group.filter(delta => delta.deviceId !== localDeviceId)
+    result.skipped += group.length - remote.length
+    if (remote.length === 0) continue
+    const key = remote[0].storageKey as ProjectedSyncKey
+    try {
+      const decoded = await Promise.all(remote.map(async delta => ({
+        seq: delta.seq, payload: await decryptDelta(delta.encryptedPayload, delta.payloadIv) as ArrayDeltaPayload,
+      })))
+      const payloads = decoded.filter(({ seq, payload }) => seq > ownWriteSequence(ownWrites, key, payload.entityId))
+        .map(({ payload }) => payload)
+      if (payloads.length) await applyProjectedChanges(key, { deltas: payloads })
+      result.applied += payloads.length
+      result.skipped += remote.length - payloads.length
+    } catch {
+      result.success = false
+      result.failed += remote.length
+      result.errors.push({ seq: remote[0].seq, error: 'Projected delta failed' })
+      return result
+    }
+  }
+
+  // Keep legacy keys grouped as before.
   const deltasByKey = new Map<SyncableKey, SyncDelta[]>()
   for (const delta of deltas) {
+    if (isProjectedKey(delta.storageKey)) continue
     const existing = deltasByKey.get(delta.storageKey) || []
     existing.push(delta)
     deltasByKey.set(delta.storageKey, existing)
@@ -230,6 +275,14 @@ async function applyArrayDelta(
   storageKey: SyncableKey,
   payload: ArrayDeltaPayload
 ): Promise<void> {
+  if (storageKey === 'brain_dump_inbox') {
+    await withInboxWriteLock(() => writeArrayDelta(storageKey, payload))
+  } else {
+    await writeArrayDelta(storageKey, payload)
+  }
+}
+
+async function writeArrayDelta(storageKey: SyncableKey, payload: ArrayDeltaPayload): Promise<void> {
   // Get current data
   const current = (await Storage.get<IdentifiableEntity[]>(storageKey)) || []
 
@@ -353,10 +406,30 @@ async function applyObjectDelta(
  */
 export async function applySnapshot(
   storageKey: SyncableKey,
-  data: unknown
+  data: unknown,
+  merge = false,
+  fill = false,
 ): Promise<void> {
-  registerExpectedSyncWrite(storageKey, data)
-  await Storage.set(storageKey, data)
+  if (isProjectedKey(storageKey)) {
+    await applyProjectedChanges(storageKey, { snapshot: data, merge, fill })
+    return
+  }
+  const write = async () => {
+    registerExpectedSyncWrite(storageKey, data)
+    await Storage.set(storageKey, data)
+  }
+  if (storageKey === 'brain_dump_inbox') await withInboxWriteLock(write)
+  else await write()
+}
+
+async function applyProjectedChanges(key: ProjectedSyncKey, change: ProjectionChange): Promise<void> {
+  if (key === 'archivedGroups') await ArchiveStorageService.applySync(change, writeSyncProjection)
+  else await RSSService.applySync(key, change, writeSyncProjection)
+}
+
+/** Recheck pending stars when a subscription was created locally. */
+export async function resolvePendingStars(): Promise<void> {
+  await RSSService.applySync('rssFeeds', { deltas: [] }, writeSyncProjection)
 }
 
 /**
@@ -368,8 +441,7 @@ export async function applySnapshots(
   snapshots: Map<SyncableKey, unknown>
 ): Promise<void> {
   for (const [key, data] of snapshots) {
-    registerExpectedSyncWrite(key, data)
-    await Storage.set(key, data)
+    await applySnapshot(key, data)
   }
 }
 

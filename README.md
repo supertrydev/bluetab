@@ -126,10 +126,12 @@ Change them in `chrome://extensions/shortcuts` or in Firefox under Add-ons â†’ â
 
 Pro is $10/month or $99/year at [supertry.net](https://supertry.net/signup). Pro features run on Supertry's servers; this repository contains the extension.
 
+Cloud Sync includes feed subscriptions, feed folders, starred articles, and archives without a password. Feed read state, unstarred articles, reader copies, password-protected archives, offline readings, statistics, Pomodoro history, AI chats, and session backup history stay on the device.
+
 ## Privacy by design
 
 - Free features run in your browser. No account, and no analytics or tracking code in the extension.
-- Synced tabs are encrypted on your device before they are uploaded.
+- Cloud Sync encrypts data on your device before upload, including feed addresses, folder names, and starred article IDs.
 - AI and app connections stay off until you turn them on. On Firefox, signing in first asks for the browser's built-in data consent.
 - No remote code: everything the extension runs ships in the package and is built from this repository.
 - We do not sell your data. [Privacy policy](https://supertry.net/privacy)

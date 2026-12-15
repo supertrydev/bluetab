@@ -3111,7 +3111,7 @@
       "unknownError": "Bilinmeyen hata"
     },
     "sync": {
-      "tagline": "Sekmelerini uçtan uca şifrelemeyle cihazlar arasında güvenle senkronize et.",
+      "tagline": "Uçtan uca şifreli senkronizasyonla sekmelerine, RSS aboneliklerine ve parolasız arşivlerine tüm cihazlarından eriş.",
       "proTitle": "Bulut Senkronizasyonu bir Bluetab Pro özelliğidir",
       "proDescription": "Birden fazla cihaz bağla, gruplarını otomatik olarak senkronize tut ve yeni bir tarayıcıda oturum açtığında senkronizasyon parolanla erişimi geri yükle.",
       "exclusions": "Senkronizasyon kapsamı dışında",
@@ -3162,10 +3162,10 @@
       "exclusionsItems": {
         "integrationsTitle": "Entegrasyon tokenları ve hesap oturumları",
         "integrationsDescription": "OAuth tokenları, yeniden bağlanma işaretleri, sağlayıcı oturumları ve entegrasyon hesap bilgileri cihazda kalır.",
-        "rssTitle": "RSS abonelikleri ve makale önbelleği",
-        "rssDescription": "Bildirim tercihleri senkronize edilir; feed URL’leri, alınan makaleler, okundu/yıldızlı durumu ve önbellekteki içerik yerel kalır.",
-        "archiveTitle": "Arşiv depolaması ve çevrimdışı okumalar",
-        "archiveDescription": "Uzun süreli arşivler, şifreli arşiv verileri ve çevrimdışı makaleler cihazlar arasında kopyalanmaz.",
+        "rssTitle": "Yıldızsız makaleler, okundu durumu ve okuyucu kopyaları",
+        "rssDescription": "Yıldızlamadığın makaleler, makalelerin okundu durumu ve kayıtlı okuyucu kopyaları bu cihazda kalır.",
+        "archiveTitle": "Parola korumalı arşivler ve çevrimdışı okumalar",
+        "archiveDescription": "Parolalı arşivlerin ve çevrimdışı okumak için kaydettiğin makaleler bu cihazda kalır.",
         "runtimeTitle": "Çalışma geçmişi ve geçici durum",
         "runtimeDescription": "Etkin Pomodoro/Odak oturumları, Pomodoro geçmişi, istatistikler, Wrapped özetleri ve oturum yedekleri yerel kalır.",
         "aiTitle": "AI konuşmaları ve yerel önbellekler",

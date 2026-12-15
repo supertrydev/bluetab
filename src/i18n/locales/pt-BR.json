@@ -3111,7 +3111,7 @@
       "unknownError": "Erro desconhecido"
     },
     "sync": {
-      "tagline": "Sincronize suas abas com segurança entre dispositivos usando criptografia de ponta a ponta.",
+      "tagline": "Sincronize suas abas, feeds RSS e arquivos sem senha entre dispositivos com criptografia de ponta a ponta.",
       "proTitle": "A sincronização na nuvem é um recurso do Bluetab Pro",
       "proDescription": "Conecte vários dispositivos, mantenha seus grupos sincronizados automaticamente e restaure o acesso com sua senha de sincronização sempre que entrar em um novo navegador.",
       "exclusions": "Exclusões da sincronização",
@@ -3162,10 +3162,10 @@
       "exclusionsItems": {
         "integrationsTitle": "Tokens de integração e sessões de conta",
         "integrationsDescription": "Tokens OAuth, sinalizadores de reconexão, sessões de providers e credenciais de contas de integração permanecem no dispositivo.",
-        "rssTitle": "Assinaturas de feeds RSS e cache de artigos",
-        "rssDescription": "As preferências de notificação são sincronizadas, mas URLs de feeds, artigos obtidos, estado de leitura/favoritos e conteúdo em cache permanecem locais.",
-        "archiveTitle": "Armazenamento de arquivos e leituras offline",
-        "archiveDescription": "Arquivos de longo prazo, conteúdo criptografado dos arquivos e artigos salvos offline não são copiados entre dispositivos.",
+        "rssTitle": "Artigos sem estrela, status de leitura e cópias do modo leitura",
+        "rssDescription": "Os artigos que você não marcou com estrela, o status de leitura e as cópias do modo leitura ficam neste dispositivo.",
+        "archiveTitle": "Arquivos protegidos por senha e leituras offline",
+        "archiveDescription": "Os arquivos com senha e os artigos que você salvou para ler offline ficam neste dispositivo.",
         "runtimeTitle": "Histórico de runtime e estado temporário",
         "runtimeDescription": "Sessões ativas de Pomodoro/Foco, histórico do Pomodoro, estatísticas, instantâneos do Wrapped e backups de sessão permanecem locais.",
         "aiTitle": "Conversas com IA e caches locais",

@@ -43,10 +43,14 @@ export class Storage {
     }
 
     static async set(key: string, value: any): Promise<void> {
+        await this.setMany({ [key]: value });
+    }
+
+    static async setMany(values: Record<string, unknown>): Promise<void> {
         try {
             await this.withCallback<void>((resolve, reject) => {
                 try {
-                    chrome.storage.local.set({ [key]: value }, () => {
+                    chrome.storage.local.set(values, () => {
                         const runtimeError = chrome.runtime?.lastError;
                         if (runtimeError) {
                             reject(new Error(runtimeError.message));

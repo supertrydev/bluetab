@@ -391,6 +391,9 @@
         "assets/switch.js": [
           3844
         ],
+        "assets/sync-projection.js": [
+          3386
+        ],
         "assets/sync.js": [
           13126
         ],
@@ -569,7 +572,7 @@
           343
         ],
         "src/background/service-worker.js": [
-          121907
+          134431
         ],
         "src/blocked/index.html": [
           1757
@@ -1042,6 +1045,9 @@
         "assets/switch.js": [
           3844
         ],
+        "assets/sync-projection.js": [
+          3386
+        ],
         "assets/sync.js": [
           13126
         ],
@@ -1217,7 +1223,7 @@
           36096
         ],
         "src/background/service-worker.js": [
-          122102
+          134480
         ],
         "src/blocked/index.html": [
           1757

@@ -30,6 +30,10 @@ import { XMLParser } from 'fast-xml-parser';
 import { Storage } from '@/utils/storage';
 import { jsonEqual } from '@/utils/json-equal';
 import { discoverFeedLinks, WELL_KNOWN_FEED_PATHS } from '@/services/rss-discovery';
+import {
+  PENDING_SYNC_STARS_KEY, projectStar, projectStorageValue, projectionDeltas, starId,
+  type ProjectedWrite, type ProjectionChange, type ProjectionStorageChange, type SyncFeed, type SyncFolder, type SyncStar,
+} from './sync-projection';
 import { assertFeedHostAccess } from '@/services/rss-host-permissions';
 import type {
   RSSFeed,
@@ -47,7 +51,7 @@ import type {
   RSSBackup,
   DiscoveredFeed,
 } from '@/types/rss';
-import { POLL_INTERVALS, RSS_STORAGE_KEYS, RSS_DEFAULTS } from '@/types/rss';
+import { folderKey, POLL_INTERVALS, RSS_STORAGE_KEYS, RSS_DEFAULTS } from '@/types/rss';
 
 const LOG_PREFIX = '[BlueTab][RSSService]';
 
@@ -92,9 +96,6 @@ const writeBackupSection = <T>(key: string, value: T) => Storage.atomicUpdate<T>
 );
 const contentKey = (feedId: string) => `${RSS_STORAGE_KEYS.CONTENT_PREFIX}${feedId}`;
 const unreadOf = (articles: RSSArticle[] | undefined) => (articles ?? []).filter((a) => !a.isRead).length;
-
-/** Two names are the same folder when they differ only in case or outer space. */
-const folderKey = (name: string) => name.trim().toLowerCase();
 
 function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -541,7 +542,7 @@ export class RSSService {
       await Storage.set(RSS_STORAGE_KEYS.ARTICLES, { ...articles, [id]: initial });
 
       console.log(
-        `${LOG_PREFIX} Subscribed to "${feed.title}" (${initial.length} initial articles)`,
+        `${LOG_PREFIX} Subscribed to a feed (${initial.length} initial articles)`,
       );
       return feed;
     });
@@ -560,7 +561,7 @@ export class RSSService {
       await Storage.set(RSS_STORAGE_KEYS.ARTICLES, articles);
       await Storage.remove(contentKey(feedId));
     });
-    console.log(`${LOG_PREFIX} Unsubscribed from feed "${feedId}"`);
+    console.log(`${LOG_PREFIX} Unsubscribed from a feed`);
   }
 
   /**
@@ -615,7 +616,7 @@ export class RSSService {
 
         const result = fetched[index];
         if (result.status === 'rejected') {
-          console.error(`${LOG_PREFIX} Failed to refresh a feed:`, result.reason);
+          console.error(`${LOG_PREFIX} Failed to refresh a feed`);
           return { ...feed, lastError: toFeedError(result.reason, feed.lastError, now) };
         }
 
@@ -998,6 +999,162 @@ export class RSSService {
     }));
     const found = guesses.find((guess) => guess.status === 'fulfilled');
     return found?.status === 'fulfilled' ? [found.value] : [];
+  }
+
+  /** Apply portable RSS entities under the same lock as refreshes and local edits. */
+  static async applySync(
+    key: 'rssFolders' | 'rssFeeds' | 'rssStarred',
+    change: ProjectionChange,
+    write: ProjectedWrite,
+  ): Promise<void> {
+    await withLock(async () => {
+      const changes: ProjectionStorageChange[] = [];
+      const stage = (key: string, before: unknown, after: unknown) => {
+        if (!jsonEqual(before, after)) changes.push({ key, before, after });
+      };
+      // Preserve the old category mapping before the first sync write can create rssFolders.
+      if (key !== 'rssStarred') await RSSService.migrateCategories(BACKUP_READ_OPTIONS);
+      const feeds = await readFeeds(BACKUP_READ_OPTIONS);
+      const feedByUrl = new Map(feeds.map(feed => [feed.url, feed]));
+      const pending = await Storage.get<SyncStar[]>(PENDING_SYNC_STARS_KEY, BACKUP_READ_OPTIONS) ?? [];
+      const pendingById = new Map(pending.map(star => [star.id, star]));
+      const removedFeeds = new Set<string>();
+
+      if (key !== 'rssStarred') {
+        const folders = await readFolders(BACKUP_READ_OPTIONS);
+        const folderByName = new Map(folders.map(folder => [folderKey(folder.name), folder]));
+        let nextOrder = Math.max(-1, ...folders.map(folder => folder.order)) + 1;
+        const ensureFolder = (name: string): RSSFolder => {
+          const id = folderKey(name);
+          const folder = folderByName.get(id) ?? { id: newId(), name: name.trim(), order: nextOrder++ };
+          folderByName.set(id, folder);
+          return folder;
+        };
+
+        if (key === 'rssFolders') {
+          for (const { entityId, entityOp, data } of projectionDeltas(projectStorageValue(key, folders), change)) {
+            const current = folderByName.get(entityId);
+            if (entityOp === 'delete') {
+              folderByName.delete(entityId);
+            } else {
+              const incoming = data as SyncFolder | null;
+              if (typeof incoming?.name !== 'string' || !entityId || folderKey(incoming.name) !== entityId) continue;
+              const folder = ensureFolder(incoming.name);
+              folderByName.set(entityId, { ...folder, name: incoming.name.trim() });
+            }
+            if (current) {
+              const updated = folderByName.get(entityId);
+              for (const [url, feed] of feedByUrl) {
+                if (feed.folderId !== current.id) continue;
+                const { folderId: _id, category: _category, ...rest } = feed;
+                feedByUrl.set(url, updated ? { ...rest, folderId: updated.id, category: updated.name } : rest);
+              }
+            }
+          }
+        } else {
+          for (const { entityId, entityOp, data } of projectionDeltas(projectStorageValue(key, feeds), change)) {
+            const existing = feedByUrl.get(entityId);
+            if (entityOp === 'delete') {
+              if (existing) removedFeeds.add(existing.id);
+              feedByUrl.delete(entityId);
+              for (const [id, star] of pendingById) {
+                if (star.feedUrl === entityId) pendingById.delete(id);
+              }
+              continue;
+            }
+            const incoming = data as SyncFeed | null;
+            if (!incoming || incoming.url !== entityId || typeof incoming.url !== 'string') continue;
+            try {
+              assertPublicHttpUrl(incoming.url);
+            } catch {
+              continue;
+            }
+            const { url, title, description, siteUrl, format, isPinned, notificationsEnabled } = incoming;
+            const now = Date.now();
+            const local = existing ?? {
+              id: newId(), faviconUrl: getFaviconUrl(siteUrl || url), lastFetchedAt: 0, nextPollAt: now, unreadCount: 0,
+            };
+            const folder = typeof incoming.folderName === 'string' && folderKey(incoming.folderName)
+              ? ensureFolder(incoming.folderName) : undefined;
+            feedByUrl.set(url, {
+              ...local, url, title, description, siteUrl, format, isPinned, notificationsEnabled,
+              addedAt: Number.isFinite(incoming.addedAt) ? incoming.addedAt : now,
+              pollIntervalMinutes: POLL_INTERVALS.includes(incoming.pollIntervalMinutes)
+                ? incoming.pollIntervalMinutes : RSS_DEFAULTS.POLL_INTERVAL_MINUTES,
+              folderId: folder?.id, category: folder?.name,
+            });
+          }
+        }
+        const nextFolders = [...folderByName.values()];
+        stage(RSS_STORAGE_KEYS.FOLDERS, folders, nextFolders);
+      }
+
+      const refreshUnread = new Map<string, number>();
+      if (key === 'rssStarred' || removedFeeds.size || [...pendingById.values()].some(star => feedByUrl.has(star.feedUrl))) {
+        const articles = await readArticles(BACKUP_READ_OPTIONS);
+        const nextArticles = { ...articles };
+        for (const id of removedFeeds) delete nextArticles[id];
+        const feedUrls = new Map(feeds.map(feed => [feed.id, feed.url]));
+        if (key === 'rssStarred') {
+          const local = projectStorageValue(key, articles, feedUrls);
+          for (const { entityId, entityOp, data } of projectionDeltas([...local, ...pendingById.values()], change)) {
+            if (entityOp === 'delete') {
+              pendingById.delete(entityId);
+              let identity: unknown;
+              try {
+                identity = JSON.parse(entityId);
+              } catch {
+                continue;
+              }
+              if (!Array.isArray(identity) || typeof identity[0] !== 'string' || typeof identity[1] !== 'string') continue;
+              const [url, guid] = identity;
+              const feed = feedByUrl.get(url);
+              if (feed && nextArticles[feed.id]) {
+                nextArticles[feed.id] = nextArticles[feed.id].map(article =>
+                  article.guid === guid && article.isStarred ? { ...article, isStarred: false } : article);
+              }
+            } else {
+              const star = data as SyncStar | null;
+              if (star?.isStarred === true && typeof star.feedUrl === 'string' && typeof star.guid === 'string'
+                && starId(star.feedUrl, star.guid) === entityId) {
+                pendingById.set(entityId, projectStar(star.feedUrl, star));
+              }
+            }
+          }
+        }
+        for (const [id, star] of pendingById) {
+          const feed = feedByUrl.get(star.feedUrl);
+          if (!feed) continue;
+          const list = [...(nextArticles[feed.id] ?? [])];
+          const index = list.findIndex(article => article.guid === star.guid);
+          const existing = list[index];
+          const { guid, title, link, description, thumbnailUrl, pubDate } = star;
+          const article: RSSArticle = {
+            ...existing, id: existing?.id ?? `${feed.id}:${guid}`, feedId: feed.id,
+            guid, title, link, description, thumbnailUrl, pubDate,
+            isRead: existing?.isRead ?? false, isStarred: true,
+          };
+          if (existing) list[index] = article;
+          else {
+            list.push(article);
+            refreshUnread.set(feed.id, unreadOf(list));
+          }
+          nextArticles[feed.id] = list;
+          pendingById.delete(id);
+        }
+        stage(RSS_STORAGE_KEYS.ARTICLES, articles, nextArticles);
+      }
+
+      const nextFeeds = [...feedByUrl.values()].map(feed => refreshUnread.has(feed.id)
+        ? { ...feed, unreadCount: refreshUnread.get(feed.id)! } : feed);
+      stage(RSS_STORAGE_KEYS.FEEDS, feeds, nextFeeds);
+      stage(PENDING_SYNC_STARS_KEY, pending, [...pendingById.values()]);
+      for (const id of removedFeeds) changes.push({ key: contentKey(id), before: undefined, after: {} });
+      if (changes.length) await write(changes);
+      for (const id of removedFeeds) {
+        await Storage.remove(contentKey(id)).catch(() => console.warn(`${LOG_PREFIX} Could not remove an empty reader cache`));
+      }
+    });
   }
 
   // -------------------------------------------------------------------------

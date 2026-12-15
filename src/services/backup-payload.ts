@@ -1,3 +1,4 @@
+import type { RSSBackup } from '@/types/rss';
 import type { ArchiveStorage, ArchivedGroup } from '@/types/archive';
 import type { BackupSavedData, BackupSection, BackupSession } from '@/types/productivity';
 import { RSSService } from '@/services/rss-service';
@@ -38,7 +39,11 @@ const LOCAL_SECTIONS = {
   bluet_shared_refs: 'bluet_shared_refs',
 } as const satisfies Record<Exclude<keyof BackupSavedData, 'archivedGroups' | 'rss'>, string>;
 
-export const BACKUP_STORAGE_KEYS = Object.values(LOCAL_SECTIONS);
+// RSSService exports these sync keys together under the rss section.
+export const RSS_BACKUP_SECTIONS = {
+  folders: 'rssFolders', feeds: 'rssFeeds', starred: 'rssStarred',
+} as const satisfies Record<keyof RSSBackup, string>;
+export const BACKUP_STORAGE_KEYS = [...Object.values(LOCAL_SECTIONS), ...Object.values(RSS_BACKUP_SECTIONS)];
 /** All current Cloud Sync keys are covered. Future deliberate exclusions require a reason. */
 export const EXCLUDED_SYNCABLE_KEYS: Readonly<Record<string, string>> = {};
 

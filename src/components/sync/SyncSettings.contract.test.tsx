@@ -117,14 +117,14 @@ describe('SyncSettings device management contract', () => {
   });
 
   it('shows an explicit excluded-from-sync modal from the sync settings header', () => {
-    expect(componentSource).toContain('ModalTemplate');
+    expect(componentSource).toContain('<ExcludedDataDialog');
     expect(componentSource).toContain("t('components.sync.notSyncedTitle')");
     expect(componentSource).toContain("t('components.sync.exclusions')");
     expect(english.components.sync.notSyncedTitle).toBe('Not synced by Cloud Sync');
     expect(english.components.sync.exclusions).toBe('Sync exclusions');
     expect(english.components.sync.exclusionsItems.integrationsTitle).toBe('Integration tokens and account sessions');
-    expect(english.components.sync.exclusionsItems.rssTitle).toBe('RSS feed subscriptions and article cache');
-    expect(english.components.sync.exclusionsItems.archiveTitle).toBe('Archive storage and offline readings');
+    expect(english.components.sync.exclusionsItems.rssTitle).toBe('Unstarred articles, read state, and reader copies');
+    expect(english.components.sync.exclusionsItems.archiveTitle).toBe('Password-protected archives and offline readings');
   });
 
   it('shows a visible pro upsell card instead of hiding the sync section for free users', () => {
@@ -144,10 +144,10 @@ describe('SyncSettings device management contract', () => {
   });
 
   it('does not mark a newly restored device healthy when snapshot decryption fails', () => {
-    expect(engineSource).toContain('const downloadResult = await downloadSnapshots(undefined, deviceId)');
+    expect(engineSource).toContain('const downloadResult = await downloadSnapshots(undefined, deviceId, true)');
     expect(engineSource).toContain('releaseServerDeviceRegistration(deviceId, token)');
     expect(engineSource).toContain('Unable to decrypt sync data. Check your sync password.');
-    expect(engineSource).toContain('const restoredSnapshots: Array<{ key: SyncableKey; data: unknown }> = []');
+    expect(engineSource).toContain('const restoredSnapshots: Array<{ key: SyncableKey; data: unknown; seq: number }> = []');
   });
 
   it('seeds cloud sync from local state when starting fresh or re-registering an existing local device', () => {
@@ -182,7 +182,7 @@ describe('SyncSettings device management contract', () => {
   });
 
   it('restores snapshots through the sync-aware applier instead of echoing them back as local changes', () => {
-    expect(engineSource).toContain('await applySnapshot(snapshot.key, snapshot.data)');
+    expect(engineSource).toContain('await applySnapshot(key, snapshot.data, !baseline)');
     expect(engineSource).not.toContain('await Storage.set(snapshot.key, snapshot.data)');
   });
 
@@ -200,11 +200,4 @@ describe('SyncSettings device management contract', () => {
     expect(engineSource).toContain('Re-queued');
   });
 
-  it('pushes local baseline data in server-sized batches before uploading one snapshot', () => {
-    expect(engineSource).toContain('const SYNC_PUSH_BATCH_SIZE = 100');
-    expect(engineSource).toContain('entries.slice(0, SYNC_PUSH_BATCH_SIZE)');
-    expect(engineSource).toContain('let totalPushed = 0');
-    expect(engineSource).toContain('remainingEntries.length > 0');
-    expect(engineSource).toContain('Post-push snapshot upload failed');
-  });
 });

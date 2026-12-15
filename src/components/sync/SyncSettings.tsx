@@ -13,7 +13,7 @@ import { useState, useEffect } from 'react'
 import { useSync } from '@/hooks/useSync'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
-import { ModalTemplate, ModalTemplateSection } from '@/components/ui/modal-template'
+import { ExcludedDataDialog } from '@/components/ExcludedDataDialog'
 import { ProBadge } from '@/components/auth/ProBadge'
 import { UpgradeToProButton } from '@/components/auth/UpgradeToProButton'
 import { useAuth } from '@/components/auth/useAuth'
@@ -430,23 +430,16 @@ export function SyncSettings({ className }: SyncSettingsProps) {
         mode={setupMode}
       />
 
-      <ModalTemplate
+      <ExcludedDataDialog
         open={exclusionsDialogOpen}
         onOpenChange={setExclusionsDialogOpen}
-        className="sm:max-w-xl"
         heading={t('components.sync.notSyncedTitle')}
         description={t('components.sync.notSyncedDescription')}
-        titleIcon={<Info className="h-5 w-5 text-info" />}
-      >
-        {SYNC_EXCLUSIONS.map((item) => (
-          <ModalTemplateSection
-            key={item.title}
-            heading={t(`components.sync.exclusionsItems.${item.title}`)}
-            description={t(`components.sync.exclusionsItems.${item.description}`)}
-            className="rounded-lg"
-          />
-        ))}
-      </ModalTemplate>
+        items={SYNC_EXCLUSIONS.map(item => ({
+          heading: t(`components.sync.exclusionsItems.${item.title}`),
+          description: t(`components.sync.exclusionsItems.${item.description}`),
+        }))}
+      />
     </div>
   )
 }
