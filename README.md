@@ -18,7 +18,7 @@ The free plan runs on your device. No account needed.
 
 **[Website](https://bluetab.in)** · **[Install](#install)** · **[Features](#features)** · **[Build from source](#build-from-source)** · **[Report a bug](https://github.com/supertrydev/bluetab/issues/new?template=bug.yml)**
 
-<img src=".github/assets/marquee.png" alt="Bluetab: save every tab, find it fast" width="100%" />
+<img src=".github/assets/banner.webp" alt="Save every tab. Find it fast. Three loose tabs above a ferry, a lighthouse and an orange sun." width="100%" />
 
 </div>
 
@@ -34,7 +34,7 @@ You opened those tabs for a reason. Bluetab keeps the reason.
 All of this is free, works offline, and sends nothing to our servers.
 
 <div align="center">
-<img src=".github/assets/demo.gif" alt="Saving a window and reopening a group in Bluetab" width="88%" />
+<img src=".github/assets/demo.gif" alt="Alt+S saves two tabs as a group, a search finds one of them, and one click reopens both" width="88%" />
 </div>
 
 ## Install
@@ -48,29 +48,32 @@ Safari and mobile browsers are not supported.
 
 ## Features
 
-<img src=".github/assets/screenshot-1-groups.png" alt="Bluetab manager with saved groups" width="100%" />
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset=".github/assets/manager-dark.webp" />
+<img src=".github/assets/manager-light.webp" alt="The Bluetab manager with five saved groups, two projects and tags" width="100%" />
+</picture>
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src=".github/assets/screenshot-2-capture.png" alt="Saving all tabs with Alt+S" /><br/>
+<img src=".github/assets/save.webp" alt="Three tabs saved as the group Island trip" /><br/>
 <b>Save every tab in one keystroke</b><br/>
 <kbd>Alt</kbd>+<kbd>S</kbd> saves the window as a reusable group. Right-click to save one tab, the tabs to its left or right, or a link.
 </td>
 <td width="50%" valign="top">
-<img src=".github/assets/screenshot-3-group-memory.png" alt="Group Memory returning a tab to its group" /><br/>
+<img src=".github/assets/group-memory.webp" alt="A reopened tab back in its group, Hike" /><br/>
 <b>Tabs that remember where they belong</b><br/>
 Open a saved tab, keep working, save again. It returns to its group with the same name, color, tags and context.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src=".github/assets/screenshot-4-brain-dump.png" alt="Brain Dump note on a page" /><br/>
+<img src=".github/assets/brain-dump.webp" alt="A Brain Dump note with the page it was written on" /><br/>
 <b>Catch the thought. Keep the page.</b><br/>
 <kbd>Alt</kbd>+<kbd>Q</kbd> opens a quick note with the page attached. Search it later, or turn it into a group or a reminder.
 </td>
 <td width="50%" valign="top">
-<img src=".github/assets/screenshot-5-adhd-mode.png" alt="ADHD Mode with a visible tab limit" /><br/>
+<img src=".github/assets/adhd-mode.webp" alt="Visible Tab Limit set to five, older tabs in a Hidden group" /><br/>
 <b>Fewer tabs in sight. None closed.</b><br/>
 Visible Tab Limit, Visual Time (a Pomodoro as a shrinking disc), Flowtime, Hard Focus, Simplify Mode and Safe Auto-Suspend.
 </td>
