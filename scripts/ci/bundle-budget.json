@@ -216,6 +216,9 @@
           3729,
           3516
         ],
+        "assets/json-equal.js": [
+          427
+        ],
         "assets/keyboard.js": [
           588
         ],
@@ -328,7 +331,7 @@
           195
         ],
         "assets/rss-notifications.js": [
-          24565
+          39246
         ],
         "assets/rss-service.js": [
           58453
@@ -397,6 +400,9 @@
         "assets/tailwind.js": [
           143499
         ],
+        "assets/text-size.js": [
+          294
+        ],
         "assets/theme-preload.js": [
           263
         ],
@@ -422,19 +428,19 @@
           24860
         ],
         "locales/ar.json": [
-          214619
+          231868
         ],
         "locales/es.json": [
-          151560
+          161933
         ],
         "locales/id.json": [
-          138327
+          147986
         ],
         "locales/pt-BR.json": [
-          146937
+          156938
         ],
         "locales/tr.json": [
-          144041
+          153736
         ],
         "manifest.json": [
           2973
@@ -861,6 +867,9 @@
           3729,
           3516
         ],
+        "assets/json-equal.js": [
+          427
+        ],
         "assets/keyboard.js": [
           588
         ],
@@ -973,7 +982,7 @@
           195
         ],
         "assets/rss-notifications.js": [
-          24565
+          39246
         ],
         "assets/rss-service.js": [
           58453
@@ -1042,6 +1051,9 @@
         "assets/tailwind.js": [
           143499
         ],
+        "assets/text-size.js": [
+          294
+        ],
         "assets/theme-preload.js": [
           263
         ],
@@ -1067,19 +1079,19 @@
           24860
         ],
         "locales/ar.json": [
-          214619
+          231868
         ],
         "locales/es.json": [
-          151560
+          161933
         ],
         "locales/id.json": [
-          138327
+          147986
         ],
         "locales/pt-BR.json": [
-          146937
+          156938
         ],
         "locales/tr.json": [
-          144041
+          153736
         ],
         "manifest.json": [
           2918

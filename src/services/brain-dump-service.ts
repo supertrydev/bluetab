@@ -34,6 +34,7 @@ import { findSearchMatch, normalizeForSearch } from '@/utils/search-text';
  *         the encrypted normal sync pipeline when sync is enabled.
  */
 
+import { withInboxWriteLock } from '@/utils/brain-dump-lock';
 import { Storage } from '@/utils/storage';
 import {
   BRAIN_DUMP_INBOX_KEY,
@@ -46,16 +47,6 @@ import { getBrainDumpDestination, routeBrainDumpIfConfigured } from './integrati
 import { executeProviderRequest } from './integrations/cloud-operation-client';
 
 const LOG_PREFIX = '[BlueTab][BrainDumpService]';
-
-let pendingInboxWrite: Promise<unknown> = Promise.resolve();
-
-async function withInboxWriteLock<T>(write: () => Promise<T>): Promise<T> {
-  const locks = globalThis.navigator?.locks;
-  if (locks) return await locks.request(BRAIN_DUMP_INBOX_KEY, write);
-  const next = pendingInboxWrite.catch(() => {}).then(write);
-  pendingInboxWrite = next;
-  return next;
-}
 
 const DEFAULT_PREFS: BrainDumpPrefs = {
   enabled: true,

@@ -14,7 +14,7 @@ export class Storage {
         });
     }
 
-    static async get<T>(key: string): Promise<T | null> {
+    static async get<T>(key: string, options?: { throwOnError?: boolean }): Promise<T | null> {
         try {
             const result = await this.withCallback<Record<string, T | undefined>>((resolve, reject) => {
                 try {
@@ -36,6 +36,7 @@ export class Storage {
             }
             return null;
         } catch (error) {
+            if (options?.throwOnError) throw error;
             console.error('Storage get error:', error);
             return null;
         }
@@ -100,7 +101,8 @@ export class Storage {
     static async atomicUpdate<T>(
         key: string,
         updater: (current: T | null) => T | Promise<T>,
-        fallback: T | null = null
+        fallback: T | null = null,
+        options?: { skipUnchanged?: boolean; throwOnError?: boolean },
     ): Promise<T> {
         const previous = this.locks.get(key) || Promise.resolve();
         let release!: () => void;
@@ -112,9 +114,11 @@ export class Storage {
 
         await previous;
         try {
-            const current = await this.get<T>(key);
+            const current = options?.throwOnError
+                ? await this.get<T>(key, options)
+                : await this.get<T>(key);
             const next = await updater(current ?? fallback);
-            await this.set(key, next);
+            if (!options?.skipUnchanged || next !== (current ?? fallback)) await this.set(key, next);
             return next;
         } finally {
             release();

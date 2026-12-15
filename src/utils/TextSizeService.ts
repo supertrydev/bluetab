@@ -115,8 +115,8 @@ export class TextSizeService {
   /**
    * Apply text size by updating CSS custom property
    */
-  public async applyTextSize(size: TextSizeOption): Promise<void> {
-    await this.applyTextSizeInternal(size, { persist: true });
+  public async applyTextSize(size: TextSizeOption, options = { persist: true }): Promise<void> {
+    await this.applyTextSizeInternal(size, options);
   }
 
   private async applyTextSizeInternal(

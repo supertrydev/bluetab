@@ -47,7 +47,8 @@
       "breeze": "Esinti"
     },
     "unknownError": "bilinmeyen hata",
-    "version": "Sürüm {{version}}"
+    "version": "Sürüm {{version}}",
+    "download": "İndir"
   },
   "document": {
     "sidepanelTitle": "Bluetab Yan Panel",
@@ -445,7 +446,45 @@
       "separateGroups": "Ayrı gruplar",
       "oneGroupPerFolder": "Her klasör için bir grup",
       "mergeIntoOne": "Tek grupta birleştir",
-      "flattenBookmarks": "Tüm yer imlerini düzleştir"
+      "flattenBookmarks": "Tüm yer imlerini düzleştir",
+      "exclusions": {
+        "title": "Yedeğe dahil olmayanlar",
+        "description": "Bu öğeler yerel yedeklerin dışında kalır.",
+        "sessionDescription": "Oturum yedekleri bu tarayıcıda saklanır ve uzantıyı kaldırdığında silinir. Başka bir yerde saklamak için yedek dosyasını indir. İndirdiğin dosyada, o yedekteki açık pencereler, sekmeler ve sekme grupları bulunur.",
+        "archives": {
+          "title": "Parolalı arşivler",
+          "description": "Bu tarayıcıda kalır. Başka bir cihaza geçmeden önce grup olarak geri yükle."
+        },
+        "activity": {
+          "title": "İstatistikler, Wrapped ve Pomodoro geçmişi",
+          "description": "Gezinme istatistiklerin, Wrapped özetlerin ve geçmiş Pomodoro oturumların bu tarayıcıda kalır."
+        },
+        "chats": {
+          "title": "Yapay zekâ sohbetleri",
+          "description": "Yapay zekâ sohbetlerin bu tarayıcıda kalır."
+        },
+        "accounts": {
+          "title": "Entegrasyonlar ve hesap oturumları",
+          "description": "Diğer cihazda entegrasyonlarını yeniden bağla ve hesaplarına tekrar giriş yap."
+        },
+        "articles": {
+          "title": "Yıldızsız makaleler ve çevrimdışı kopyalar",
+          "description": "Yedekler yıldızlı makaleleri içerir. Çevrimdışı kopyalar ve okuma görünümüne kaydedilen metinler bu tarayıcıda kalır."
+        },
+        "openWindows": {
+          "title": "Açık pencereler ve sekmeler",
+          "description": "Açık pencerelerini, sekmelerini ve tarayıcı sekme gruplarını kaydetmek için Oturum Yedeği’ni kullan."
+        },
+        "privateWindows": {
+          "title": "Gizli pencereler ve sekmeler",
+          "description": "Gizli modda açtığın pencereler oturum yedeğine dahil edilmez."
+        }
+      },
+      "sessionTabs": "Tarayıcı oturumu",
+      "sessionWindows": "Pencereler",
+      "sessionDoNotOpen": "Sekmeleri yok say",
+      "sessionSaveGroups": "Grup olarak kaydet",
+      "sessionOpenWindows": "Yeni pencerelerde aç"
     },
     "mcp": {
       "title": "Yapay zekâ uygulamaları (MCP)",
@@ -835,12 +874,12 @@
     "sessionBackup": {
       "title": "Oturum Yedeği",
       "enableTitle": "Otomatik oturum yedeğini etkinleştir",
-      "enableDescription": "Gruplarını, etiketlerini, projelerini, Brain Dump kayıtlarını, arşivlerini ve açık tarayıcı pencerelerini düzenli olarak kaydeder. Parola korumalı arşivler şifreli kalır.",
+      "enableDescription": "Açık sekme ve pencerelerini, kayıtlı gruplarını, etiketlerini, projelerini, Brain Dump notlarını, hatırlatıcılarını, Grup Hafızanı, feed'lerini, parolasız arşivlerini, Flow kurallarını ve ayarlarını düzenli olarak yedekler. İndirdiğin dosyada, o yedekteki açık pencereler, sekmeler ve sekme grupları bulunur. Gizli pencereler yedeklenmez.",
       "frequency": "Sıklık",
       "lastBackup": "Son yedek: {{time}}",
       "history": "Yedek Geçmişi",
       "emptyEnabled": "Henüz yedek yok. İlk yedek otomatik olarak çalışacak.",
-      "emptyDisabled": "Henüz yedek yok. Başlamak için yukarıdan yedeği etkinleştir.",
+      "emptyDisabled": "Henüz yedek yok. Şimdi yedekle veya otomatik yedeklemeyi aç.",
       "enabledToast": "Oturum yedeği etkinleştirildi",
       "disabledToast": "Oturum yedeği kapatıldı",
       "toggleError": "Yedek ayarı değiştirilemedi",
@@ -856,7 +895,13 @@
       "tabs_other": "{{count}} sekme",
       "groups_one": "{{count}} grup",
       "groups_other": "{{count}} grup",
-      "noBackupYet": "Henüz yedek yok"
+      "noBackupYet": "Henüz yedek yok",
+      "captureNow": "Şimdi yedekle",
+      "capturing": "Yedekleniyor…",
+      "captureComplete": "Oturum yedeği kaydedildi",
+      "capturePartial": "Oturum yedeği kaydedildi. Eksik bölümler: {{sections}}.",
+      "captureFailed": "Oturum yedeği kaydedilemedi.",
+      "incomplete": "Eksik yedek"
     },
     "distractionScan": {
       "title": "AI önerili alan adları",
@@ -2847,7 +2892,11 @@
       "saveAsGroupTitle": "Bluetab Grubu Olarak Kaydet",
       "saveAsGroupDescription": "Tüm sekmeleri Bluetab koleksiyonunda yeni bir grup olarak kaydeder",
       "openInWindowTitle": "Yeni Pencerede Aç",
-      "openInWindowDescription": "Tüm sekmeleri yeni tarayıcı pencerelerinde açar ve sekme gruplarını yeniden kurar"
+      "openInWindowDescription": "Tüm sekmeleri yeni tarayıcı pencerelerinde açar ve sekme gruplarını yeniden kurar",
+      "alsoSettings": "Ayarları da geri yükle",
+      "savedDataOnly": "Yalnızca kayıtlı verileri geri yükle",
+      "savedDataRestored": "Kayıtlı veriler geri yüklendi",
+      "alsoSettingsNote": "Engellenen siteler ve tema gibi şu anki ayarların değişir."
     },
     "cwsReview": {
       "title": "Bluetab'den memnun musun?",
@@ -3203,7 +3252,7 @@
       "skippedInvalid_other": "{{count}} geçersiz satır atlandı.",
       "skippedDuplicate_one": "{{count}} yinelenen URL atlandı.",
       "skippedDuplicate_other": "{{count}} yinelenen URL atlandı.",
-      "exportComplete": "Tam yedek dışa aktarıldı",
+      "exportComplete": "Yedek dışa aktarıldı",
       "exportFailed": "Dışa aktarma başarısız: {{message}}",
       "htmlComplete": "HTML başarıyla dışa aktarıldı",
       "htmlFailed": "HTML dışa aktarılamadı: {{message}}",
@@ -3212,7 +3261,64 @@
       "bookmarkPermissionRequired": "Tarayıcı yer imlerini içe aktarmak için yer imi izni gerekli.",
       "bookmarksUnavailable": "Tarayıcı yer imlerine erişilemedi.",
       "fileReadFailed": "Bu dosya okunamadı.",
-      "unsupported": "Desteklenmiyor"
+      "unsupported": "Desteklenmiyor",
+      "exportPartial": "Yedek dışa aktarıldı. Eksik bölümler: {{sections}}.",
+      "groupsUnavailable": "Kayıtlı gruplar okunamadı.",
+      "newerFormat": "Bu yedek daha yeni bir Bluetab sürümüyle oluşturuldu. Önce Bluetab'i güncelle.",
+      "invalidBackup": "Bu yedek dosyasında kayıtlı grup verisi yok.",
+      "imported": "Şunlar içe aktarıldı: {{items}}.",
+      "importComplete": "Yedek içe aktarıldı.",
+      "focusSettingsKept": "Odak oturumun açık olduğu için Odak ayarların korundu.",
+      "restorePartial": "Geri yüklenemeyen bölümler: {{sections}}.",
+      "sections": {
+        "groups": "gruplar",
+        "tags": "etiketler",
+        "projects": "projeler",
+        "brain_dump_inbox": "Brain Dump notları",
+        "reminders": "hatırlatıcılar",
+        "archives": "Arşiv",
+        "groupMemory": "Grup Hafızası",
+        "rss": "feed'ler",
+        "flowSettings": "Flow kuralları",
+        "pinSettings": "sabitlenen gruplar",
+        "collapsedGroups": "daraltılan gruplar",
+        "layoutMode": "düzen",
+        "settings": "genel ayarlar",
+        "textSettings": "yazı boyutu",
+        "adhd_settings": "ADHD Mode ayarları",
+        "focusSettings": "Odak ayarları",
+        "pomodoroSettings": "Pomodoro ayarları",
+        "reminderSettings": "hatırlatıcı ayarları",
+        "ai_settings": "yapay zekâ ayarları",
+        "rssSettings": "feed ayarları",
+        "brain_dump_prefs": "Brain Dump tercihleri",
+        "backupSettings": "yedekleme ayarları",
+        "bluet_shared_refs": "Bluet paylaşım bağlantıları",
+        "windows": "açık pencereler",
+        "tabGroups": "tarayıcı sekme grupları"
+      },
+      "importCounts": {
+        "groups_one": "{{count}} grup",
+        "groups_other": "{{count}} grup",
+        "archives_one": "{{count}} arşiv",
+        "archives_other": "{{count}} arşiv",
+        "rules_one": "{{count}} Flow kuralı",
+        "rules_other": "{{count}} Flow kuralı",
+        "memory_one": "{{count}} hatırlanan grup",
+        "memory_other": "{{count}} hatırlanan grup",
+        "projects_one": "{{count}} proje",
+        "projects_other": "{{count}} proje",
+        "feeds_one": "{{count}} feed",
+        "feeds_other": "{{count}} feed",
+        "notes_one": "{{count}} Brain Dump notu",
+        "notes_other": "{{count}} Brain Dump notu",
+        "reminders_one": "{{count}} hatırlatıcı",
+        "reminders_other": "{{count}} hatırlatıcı"
+      },
+      "archivesSkipped_one": "{{count}} arşiv geri yüklenemedi. Arşivdeki boş alanı kontrol et.",
+      "archivesSkipped_other": "{{count}} arşiv geri yüklenemedi. Arşivdeki boş alanı kontrol et.",
+      "invalidSession": "Bu dosyadaki açık sekmeler okunamadı. Kayıtlı veriler yine de içe aktarılabilir.",
+      "skippedSessionTabs": "Bulunan adresler Bluetab'de açılamadığı için bazı oturum sekmeleri atlandı ({{count}})."
     },
     "integrations": {
       "syncSetupTitle": "Entegrasyonları bağlamak için Senkronizasyonu kur",
@@ -3394,7 +3500,9 @@
     "memoryNoticeTitle": "Sekmelerin hâlâ burada",
     "memoryNoticeBody": "Sekmelerin tarayıcıda açık, hiçbir şey kaybolmadı. Alt+S ile tekrar kaydettiğinde adı, rengi ve etiketleriyle aynı gruba geri dönerler.",
     "closesIn": "{{count}} sn içinde kapanır",
-    "restoreSavedData": "Her iki seçenek de kayıtlı verileri geri yükler. Bluetab eksik kayıtları yedekten geri getirir ve eşleşen kayıtları yedekteki hâline döndürür. Diğer kayıtlar olduğu gibi kalır."
+    "restoreSavedData": "Eksik öğeler eklenir. Şu anki kayıtların korunur.",
+    "replaceMatchingItems": "Eşleşen öğeleri yedekteki hâline döndür",
+    "replaceMatchingItemsWarning": "Bunu seçersen eşleşen öğelerde sonradan yaptığın değişikliklerin üzerine yazılır."
   },
   "managerWelcome": {
     "title": "Bluetab’e hoş geldin",

@@ -5,6 +5,7 @@ import { Storage } from './storage';
 import { ArchiveValidator } from './archive-validator';
 import { ArchiveErrorHandler } from './archive-error-handler';
 import { CryptoService } from './crypto-service';
+import { jsonEqual } from './json-equal';
 
 export class ArchiveStorageService {
   private static readonly ARCHIVES_KEY = 'archivedGroups';
@@ -105,7 +106,7 @@ export class ArchiveStorageService {
    */
   static async storeArchive(
     archive: ArchivedGroup,
-    options: { overwrite?: boolean } = {}
+    options: { overwrite?: boolean; restore?: boolean } = {}
   ): Promise<ArchiveOperationResult> {
     const context = { operation: 'storeArchive', archiveId: archive.id };
     const overwrite = options.overwrite === true;
@@ -129,52 +130,44 @@ export class ArchiveStorageService {
       // Sanitize archive data
       const sanitizedArchive = ArchiveValidator.sanitizeArchiveData(archive);
 
-      // Generate checksum for the sanitized data using the consistent method
-      if (!sanitizedArchive.checksum) {
-        const checksumData = ArchiveValidator.generateChecksumData(sanitizedArchive);
-        sanitizedArchive.checksum = await CryptoService.generateChecksum(checksumData);
-      }
+      let result: ArchiveOperationResult = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [] };
+      await Storage.atomicUpdate<ArchiveStorage>(this.ARCHIVES_KEY, async current => {
+        const storage = current ?? this.createEmptyArchiveStorage();
+        const existing = Object.prototype.hasOwnProperty.call(storage.archives, sanitizedArchive.id)
+          ? storage.archives[sanitizedArchive.id] : undefined;
+        if (existing && !overwrite) {
+          if (!options.restore) result = { success: false, error: 'Archive already exists' };
+          return storage;
+        }
+        if (options.restore) {
+          const comparable = ({ checksum: _checksum, originalGroup, ...rest }: ArchivedGroup) => {
+            if (typeof originalGroup === 'string') return { ...rest, originalGroup };
+            const { modified: _modified, ...group } = originalGroup;
+            return { ...rest, originalGroup: group };
+          };
+          if (existing && jsonEqual(comparable(existing), comparable(sanitizedArchive))) return storage;
+          if (typeof sanitizedArchive.originalGroup !== 'string') {
+            sanitizedArchive.originalGroup.modified = Date.now();
+            sanitizedArchive.checksum = undefined;
+          }
+        }
+        if (!sanitizedArchive.checksum) {
+          sanitizedArchive.checksum = await CryptoService.generateChecksum(
+            ArchiveValidator.generateChecksumData(sanitizedArchive),
+          );
+        }
+        result = await this.checkStorageQuota(storage, sanitizedArchive, existing);
+        if (!result.success) return storage;
 
-      const archives = await this.getArchives();
-      const existingArchive = archives.archives[sanitizedArchive.id];
+        const archives = { ...storage.archives, [sanitizedArchive.id]: sanitizedArchive };
+        const next = { archives, metadata: { ...storage.metadata, totalArchives: Object.keys(archives).length } };
+        next.metadata.totalSizeBytes = await this.calculateTotalSize(next);
+        result = { success: true, archiveId: sanitizedArchive.id, affectedGroups: [sanitizedArchive.id] };
+        return next;
+      }, this.createEmptyArchiveStorage(), { skipUnchanged: true, throwOnError: true });
 
-      // Check storage quota before proceeding
-      const quotaCheck = await this.checkStorageQuota(archives, sanitizedArchive, existingArchive);
-      if (!quotaCheck.success) {
-        return quotaCheck;
-      }
-
-      // Check if archive already exists
-      if (existingArchive && !overwrite) {
-        const archiveError = ArchiveErrorHandler.handleError(
-          new Error('Archive already exists'),
-          context,
-          'ArchiveStorageService'
-        );
-        return {
-          success: false,
-          error: archiveError.userMessage || archiveError.message
-        };
-      }
-
-      // Add the new archive
-      archives.archives[sanitizedArchive.id] = sanitizedArchive;
-
-      // Update metadata
-      archives.metadata.totalArchives = Object.keys(archives.archives).length;
-      archives.metadata.totalSizeBytes = await this.calculateTotalSize(archives);
-
-      // Store updated archives
-      await Storage.set(this.ARCHIVES_KEY, archives);
-
-      // Update search index
-      await this.updateSearchIndex(sanitizedArchive);
-
-      return {
-        success: true,
-        archiveId: sanitizedArchive.id,
-        affectedGroups: [sanitizedArchive.id]
-      };
+      if (result.affectedGroups?.length) await this.updateSearchIndex(sanitizedArchive);
+      return result;
     } catch (error) {
       const archiveError = ArchiveErrorHandler.handleError(
         error instanceof Error ? error : new Error(String(error)),
@@ -494,18 +487,11 @@ export class ArchiveStorageService {
 
   private static async updateSearchIndex(archive: ArchivedGroup): Promise<void> {
     try {
-      const searchIndex = await this.getSearchIndex();
-
-      // Remove existing entry if it exists
-      const existingIndex = searchIndex.findIndex(index => index.archiveId === archive.id);
-      if (existingIndex !== -1) {
-        searchIndex.splice(existingIndex, 1);
-      }
-
+      let indexEntry: ArchiveSearchIndex;
       // Add new entry (only for unprotected archives or extract limited data)
       if (!archive.protection.passwordProtected && typeof archive.originalGroup !== 'string') {
         const group = archive.originalGroup as TabGroup;
-        const indexEntry: ArchiveSearchIndex = {
+        indexEntry = {
           archiveId: archive.id,
           groupName: group.name,
           archivedDate: archive.metadata.archivedDate,
@@ -514,10 +500,9 @@ export class ArchiveStorageService {
           tags: group.tags || [],
           isProtected: false
         };
-        searchIndex.push(indexEntry);
       } else {
         // For protected archives, only store basic metadata
-        const indexEntry: ArchiveSearchIndex = {
+        indexEntry = {
           archiveId: archive.id,
           groupName: 'Protected Archive',
           archivedDate: archive.metadata.archivedDate,
@@ -526,10 +511,11 @@ export class ArchiveStorageService {
           tags: [],
           isProtected: true
         };
-        searchIndex.push(indexEntry);
       }
 
-      await Storage.set(this.SEARCH_INDEX_KEY, searchIndex);
+      await Storage.atomicUpdate<ArchiveSearchIndex[]>(this.SEARCH_INDEX_KEY, current => [
+        ...(current ?? []).filter(entry => entry.archiveId !== archive.id), indexEntry,
+      ], []);
     } catch (error) {
       console.error('Failed to update search index:', error);
     }

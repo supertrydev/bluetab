@@ -48,7 +48,8 @@ export const EN_RESOURCES = {
       "breeze": "Breeze"
     },
     "unknownError": "unknown error",
-    "version": "Version {{version}}"
+    "version": "Version {{version}}",
+    "download": "Download"
   },
   "document": {
     "sidepanelTitle": "Bluetab Side Panel",
@@ -446,7 +447,45 @@ export const EN_RESOURCES = {
       "separateGroups": "Separate groups",
       "oneGroupPerFolder": "One group per folder",
       "mergeIntoOne": "Merge into one",
-      "flattenBookmarks": "Flatten all bookmarks"
+      "flattenBookmarks": "Flatten all bookmarks",
+      "exclusions": {
+        "title": "Not included in backups",
+        "description": "These items are left out of local backups.",
+        "sessionDescription": "Session backups are stored in this browser and are deleted with the extension. Download a backup file to keep a copy elsewhere. The downloaded file includes the open windows, tabs, and tab groups from that backup.",
+        "archives": {
+          "title": "Password-protected archives",
+          "description": "They stay in this browser. Restore them as groups before moving to another device."
+        },
+        "activity": {
+          "title": "Statistics, Wrapped, and Pomodoro history",
+          "description": "Your browsing statistics, Wrapped summaries, and past Pomodoro sessions stay in this browser."
+        },
+        "chats": {
+          "title": "AI chats",
+          "description": "Your AI conversations stay in this browser."
+        },
+        "accounts": {
+          "title": "Integrations and account sign-ins",
+          "description": "Reconnect integrations and sign in again on the other device."
+        },
+        "articles": {
+          "title": "Unstarred articles and offline copies",
+          "description": "Backups keep starred articles. Offline copies and saved Reader text stay in this browser."
+        },
+        "openWindows": {
+          "title": "Open windows and tabs",
+          "description": "Use Session Backup to save your open windows, tabs, and browser tab groups."
+        },
+        "privateWindows": {
+          "title": "Private windows and tabs",
+          "description": "Windows opened in private or incognito mode are excluded from session backups."
+        }
+      },
+      "sessionTabs": "Browser session",
+      "sessionWindows": "Windows",
+      "sessionDoNotOpen": "Leave the tabs out",
+      "sessionSaveGroups": "Save as groups",
+      "sessionOpenWindows": "Open in new windows"
     },
     "mcp": {
       "title": "AI apps (MCP)",
@@ -836,12 +875,12 @@ export const EN_RESOURCES = {
     "sessionBackup": {
       "title": "Session Backup",
       "enableTitle": "Enable automatic session backup",
-      "enableDescription": "Periodically saves your groups, tags, projects, Brain Dump entries, archives and open browser windows. Password-protected archives remain encrypted.",
+      "enableDescription": "Periodically saves your open tabs and windows, saved groups, tags, projects, Brain Dump notes, reminders, Group Memory, feeds, unprotected archives, Flow rules, and settings. The downloaded file includes the open windows, tabs, and tab groups from that backup. Private windows are excluded.",
       "frequency": "Frequency",
       "lastBackup": "Last backup: {{time}}",
       "history": "Backup History",
       "emptyEnabled": "No backups yet. The first backup will run automatically.",
-      "emptyDisabled": "No backups yet. Enable backup above to start.",
+      "emptyDisabled": "No backups yet. Back up now or turn on automatic backups.",
       "enabledToast": "Session backup enabled",
       "disabledToast": "Session backup disabled",
       "toggleError": "Failed to toggle backup",
@@ -857,7 +896,13 @@ export const EN_RESOURCES = {
       "tabs_other": "{{count}} tabs",
       "groups_one": "{{count}} group",
       "groups_other": "{{count}} groups",
-      "noBackupYet": "No backup yet"
+      "noBackupYet": "No backup yet",
+      "captureNow": "Back up now",
+      "capturing": "Backing up\u2026",
+      "captureComplete": "Session backup saved",
+      "capturePartial": "Session backup saved with missing sections: {{sections}}.",
+      "captureFailed": "Could not save the session backup.",
+      "incomplete": "Incomplete backup"
     },
     "distractionScan": {
       "title": "AI-suggested domains",
@@ -2848,7 +2893,11 @@ export const EN_RESOURCES = {
       "saveAsGroupTitle": "Save as Bluetab Group",
       "saveAsGroupDescription": "Saves all tabs as a new group in your Bluetab collection",
       "openInWindowTitle": "Open in New Window",
-      "openInWindowDescription": "Opens all tabs in new browser windows, recreating tab groups"
+      "openInWindowDescription": "Opens all tabs in new browser windows, recreating tab groups",
+      "alsoSettings": "Also restore settings",
+      "savedDataOnly": "Restore saved data only",
+      "savedDataRestored": "Saved data restored",
+      "alsoSettingsNote": "Your current settings, such as blocked sites and the theme, are replaced."
     },
     "cwsReview": {
       "title": "Enjoying Bluetab?",
@@ -3204,7 +3253,7 @@ export const EN_RESOURCES = {
       "skippedInvalid_other": "Skipped {{count}} invalid rows.",
       "skippedDuplicate_one": "Skipped {{count}} duplicate URL.",
       "skippedDuplicate_other": "Skipped {{count}} duplicate URLs.",
-      "exportComplete": "Complete backup exported",
+      "exportComplete": "Backup exported",
       "exportFailed": "Failed to export: {{message}}",
       "htmlComplete": "HTML export completed successfully",
       "htmlFailed": "Failed to export HTML: {{message}}",
@@ -3213,7 +3262,64 @@ export const EN_RESOURCES = {
       "bookmarkPermissionRequired": "Bookmark permission is required to import browser bookmarks.",
       "bookmarksUnavailable": "Could not access browser bookmarks.",
       "fileReadFailed": "Could not read this file.",
-      "unsupported": "Unsupported"
+      "unsupported": "Unsupported",
+      "exportPartial": "Backup exported with missing sections: {{sections}}.",
+      "groupsUnavailable": "Saved groups could not be read.",
+      "newerFormat": "This backup was made by a newer version of Bluetab. Update Bluetab first.",
+      "invalidBackup": "This backup file is missing saved groups.",
+      "imported": "Imported {{items}}.",
+      "importComplete": "Backup imported.",
+      "focusSettingsKept": "Your current focus settings were kept because a focus session is active.",
+      "restorePartial": "Could not restore: {{sections}}.",
+      "sections": {
+        "groups": "groups",
+        "tags": "tags",
+        "projects": "projects",
+        "brain_dump_inbox": "Brain Dump notes",
+        "reminders": "reminders",
+        "archives": "archives",
+        "groupMemory": "Group Memory",
+        "rss": "feeds",
+        "flowSettings": "Flow rules",
+        "pinSettings": "pinned groups",
+        "collapsedGroups": "collapsed groups",
+        "layoutMode": "layout",
+        "settings": "general settings",
+        "textSettings": "text size",
+        "adhd_settings": "ADHD settings",
+        "focusSettings": "Focus settings",
+        "pomodoroSettings": "Pomodoro settings",
+        "reminderSettings": "reminder settings",
+        "ai_settings": "AI settings",
+        "rssSettings": "feed settings",
+        "brain_dump_prefs": "Brain Dump preferences",
+        "backupSettings": "backup settings",
+        "bluet_shared_refs": "Bluet shared links",
+        "windows": "open windows",
+        "tabGroups": "browser tab groups"
+      },
+      "importCounts": {
+        "groups_one": "{{count}} group",
+        "groups_other": "{{count}} groups",
+        "archives_one": "{{count}} archive",
+        "archives_other": "{{count}} archives",
+        "rules_one": "{{count}} Flow rule",
+        "rules_other": "{{count}} Flow rules",
+        "memory_one": "{{count}} remembered group",
+        "memory_other": "{{count}} remembered groups",
+        "projects_one": "{{count}} project",
+        "projects_other": "{{count}} projects",
+        "feeds_one": "{{count}} feed",
+        "feeds_other": "{{count}} feeds",
+        "notes_one": "{{count}} Brain Dump note",
+        "notes_other": "{{count}} Brain Dump notes",
+        "reminders_one": "{{count}} reminder",
+        "reminders_other": "{{count}} reminders"
+      },
+      "archivesSkipped_one": "Could not restore {{count}} archive. Check the available archive storage.",
+      "archivesSkipped_other": "Could not restore {{count}} archives. Check the available archive storage.",
+      "invalidSession": "The open tabs in this file could not be read. Saved data can still be imported.",
+      "skippedSessionTabs": "Session tabs with addresses Bluetab cannot open were skipped ({{count}})."
     },
     "integrations": {
       "syncSetupTitle": "Set up Sync to connect integrations",
@@ -3395,7 +3501,9 @@ export const EN_RESOURCES = {
     "memoryNoticeTitle": "Your tabs are still here",
     "memoryNoticeBody": "Your tabs are open in the browser. Nothing was lost. Save them again with Alt+S to put them back in the same group, with its name, color and tags.",
     "closesIn": "Closes in {{count}}s",
-    "restoreSavedData": "Both options also restore saved data. Bluetab brings back missing items from the backup and replaces matching items with their backed-up versions. Other saved items stay as they are."
+    "restoreSavedData": "Missing items are added. What you have now stays.",
+    "replaceMatchingItems": "Return matching items to their backed-up versions",
+    "replaceMatchingItemsWarning": "Later changes to matching items are replaced when this is selected."
   },
   "managerWelcome": {
     "title": "Welcome to Bluetab",

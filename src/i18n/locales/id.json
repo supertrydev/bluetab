@@ -47,7 +47,8 @@
       "breeze": "Semilir"
     },
     "unknownError": "kesalahan tidak diketahui",
-    "version": "Versi {{version}}"
+    "version": "Versi {{version}}",
+    "download": "Unduh"
   },
   "document": {
     "sidepanelTitle": "Panel Samping Bluetab",
@@ -445,7 +446,45 @@
       "separateGroups": "Grup terpisah",
       "oneGroupPerFolder": "Satu grup per folder",
       "mergeIntoOne": "Gabungkan menjadi satu",
-      "flattenBookmarks": "Gabungkan semua bookmark"
+      "flattenBookmarks": "Gabungkan semua bookmark",
+      "exclusions": {
+        "title": "Yang tidak disertakan",
+        "description": "Item ini tidak disertakan dalam cadangan lokal.",
+        "sessionDescription": "Cadangan sesi tersimpan di browser ini dan ikut terhapus saat ekstensi dihapus. Unduh file cadangan untuk menyimpannya di tempat lain. File unduhan mencakup jendela, tab, dan grup tab yang terbuka saat pencadangan.",
+        "archives": {
+          "title": "Arsip yang dilindungi kata sandi",
+          "description": "Arsip ini tetap di browser ini. Pulihkan sebagai grup sebelum pindah perangkat."
+        },
+        "activity": {
+          "title": "Statistik, Wrapped, dan riwayat Pomodoro",
+          "description": "Statistik penjelajahan, ringkasan Wrapped, dan sesi Pomodoro sebelumnya tetap di browser ini."
+        },
+        "chats": {
+          "title": "Percakapan AI",
+          "description": "Percakapan AI tetap di browser ini."
+        },
+        "accounts": {
+          "title": "Integrasi dan login akun",
+          "description": "Hubungkan kembali integrasi dan masuk kembali ke akun di perangkat lain."
+        },
+        "articles": {
+          "title": "Artikel tanpa bintang dan salinan offline",
+          "description": "Cadangan menyimpan artikel berbintang. Salinan offline dan teks tersimpan dalam mode baca tetap di browser ini."
+        },
+        "openWindows": {
+          "title": "Jendela dan tab yang terbuka",
+          "description": "Gunakan Cadangan Sesi untuk menyimpan jendela, tab, dan grup tab browser yang terbuka."
+        },
+        "privateWindows": {
+          "title": "Jendela dan tab privat",
+          "description": "Jendela yang dibuka dalam mode privat atau samaran tidak disertakan dalam cadangan sesi."
+        }
+      },
+      "sessionTabs": "Sesi browser",
+      "sessionWindows": "Jendela",
+      "sessionDoNotOpen": "Abaikan tab",
+      "sessionSaveGroups": "Simpan sebagai grup",
+      "sessionOpenWindows": "Buka di jendela baru"
     },
     "mcp": {
       "title": "Aplikasi AI (MCP)",
@@ -835,12 +874,12 @@
     "sessionBackup": {
       "title": "Cadangan Sesi",
       "enableTitle": "Aktifkan cadangan sesi otomatis",
-      "enableDescription": "Menyimpan grup, tag, proyek, entri Brain Dump, arsip, dan jendela browser yang terbuka secara berkala. Arsip yang dilindungi kata sandi tetap terenkripsi.",
+      "enableDescription": "Mencadangkan tab dan jendela yang terbuka, grup tersimpan, tag, proyek, catatan Brain Dump, pengingat, memori grup, feed, arsip tanpa kata sandi, aturan Flow, dan pengaturan secara berkala. File unduhan mencakup jendela, tab, dan grup tab yang terbuka saat pencadangan. Jendela privat tidak disertakan.",
       "frequency": "Frekuensi",
       "lastBackup": "Cadangan terakhir: {{time}}",
       "history": "Riwayat Cadangan",
       "emptyEnabled": "Belum ada cadangan. Cadangan pertama akan berjalan otomatis.",
-      "emptyDisabled": "Belum ada cadangan. Aktifkan cadangan di atas untuk memulai.",
+      "emptyDisabled": "Belum ada cadangan. Cadangkan sekarang atau aktifkan pencadangan otomatis.",
       "enabledToast": "Cadangan sesi diaktifkan",
       "disabledToast": "Cadangan sesi dinonaktifkan",
       "toggleError": "Gagal mengubah status cadangan",
@@ -856,7 +895,13 @@
       "tabs_other": "{{count}} tab",
       "groups_one": "{{count}} grup",
       "groups_other": "{{count}} grup",
-      "noBackupYet": "Belum ada cadangan"
+      "noBackupYet": "Belum ada cadangan",
+      "captureNow": "Cadangkan sekarang",
+      "capturing": "Sedang mencadangkan…",
+      "captureComplete": "Cadangan sesi disimpan",
+      "capturePartial": "Cadangan sesi disimpan. Bagian yang tidak tersertakan: {{sections}}.",
+      "captureFailed": "Cadangan sesi tidak dapat disimpan.",
+      "incomplete": "Cadangan tidak lengkap"
     },
     "distractionScan": {
       "title": "Domain yang disarankan AI",
@@ -2847,7 +2892,11 @@
       "saveAsGroupTitle": "Simpan sebagai Grup Bluetab",
       "saveAsGroupDescription": "Menyimpan semua tab sebagai grup baru di koleksi Bluetab Anda",
       "openInWindowTitle": "Buka di Jendela Baru",
-      "openInWindowDescription": "Membuka semua tab di jendela browser baru dan membuat ulang grup tab"
+      "openInWindowDescription": "Membuka semua tab di jendela browser baru dan membuat ulang grup tab",
+      "alsoSettings": "Pulihkan juga pengaturan",
+      "savedDataOnly": "Pulihkan data tersimpan saja",
+      "savedDataRestored": "Data tersimpan dipulihkan",
+      "alsoSettingsNote": "Pengaturan Anda saat ini, seperti situs yang diblokir dan tema, akan diganti."
     },
     "cwsReview": {
       "title": "Suka menggunakan Bluetab?",
@@ -3203,7 +3252,7 @@
       "skippedInvalid_other": "Melewati {{count}} baris tidak valid.",
       "skippedDuplicate_one": "Melewati {{count}} URL duplikat.",
       "skippedDuplicate_other": "Melewati {{count}} URL duplikat.",
-      "exportComplete": "Cadangan lengkap diekspor",
+      "exportComplete": "Cadangan diekspor",
       "exportFailed": "Gagal mengekspor: {{message}}",
       "htmlComplete": "Ekspor HTML berhasil diselesaikan",
       "htmlFailed": "Gagal mengekspor HTML: {{message}}",
@@ -3212,7 +3261,64 @@
       "bookmarkPermissionRequired": "Izin bookmark diperlukan untuk mengimpor bookmark browser.",
       "bookmarksUnavailable": "Tidak dapat mengakses bookmark browser.",
       "fileReadFailed": "Tidak dapat membaca file ini.",
-      "unsupported": "Tidak didukung"
+      "unsupported": "Tidak didukung",
+      "exportPartial": "Cadangan diekspor. Bagian yang tidak tersertakan: {{sections}}.",
+      "groupsUnavailable": "Grup tersimpan tidak dapat dibaca.",
+      "newerFormat": "Cadangan ini dibuat dengan versi Bluetab yang lebih baru. Perbarui Bluetab terlebih dahulu.",
+      "invalidBackup": "File cadangan ini tidak berisi data grup tersimpan.",
+      "imported": "Berhasil mengimpor {{items}}.",
+      "importComplete": "Cadangan diimpor.",
+      "focusSettingsKept": "Pengaturan Fokus tetap dipakai karena sesi fokus sedang aktif.",
+      "restorePartial": "Bagian yang gagal dipulihkan: {{sections}}.",
+      "sections": {
+        "groups": "grup",
+        "tags": "tag",
+        "projects": "proyek",
+        "brain_dump_inbox": "catatan Brain Dump",
+        "reminders": "pengingat",
+        "archives": "arsip",
+        "groupMemory": "memori grup",
+        "rss": "feed",
+        "flowSettings": "aturan Flow",
+        "pinSettings": "grup yang disematkan",
+        "collapsedGroups": "grup yang diciutkan",
+        "layoutMode": "tata letak",
+        "settings": "pengaturan umum",
+        "textSettings": "ukuran teks",
+        "adhd_settings": "pengaturan ADHD",
+        "focusSettings": "pengaturan Fokus",
+        "pomodoroSettings": "pengaturan Pomodoro",
+        "reminderSettings": "pengaturan pengingat",
+        "ai_settings": "pengaturan AI",
+        "rssSettings": "pengaturan feed",
+        "brain_dump_prefs": "preferensi Brain Dump",
+        "backupSettings": "pengaturan pencadangan",
+        "bluet_shared_refs": "tautan yang dibagikan di Bluet",
+        "windows": "jendela terbuka",
+        "tabGroups": "grup tab browser"
+      },
+      "importCounts": {
+        "groups_one": "{{count}} grup",
+        "groups_other": "{{count}} grup",
+        "archives_one": "{{count}} arsip",
+        "archives_other": "{{count}} arsip",
+        "rules_one": "{{count}} aturan Flow",
+        "rules_other": "{{count}} aturan Flow",
+        "memory_one": "{{count}} grup dari memori",
+        "memory_other": "{{count}} grup dari memori",
+        "projects_one": "{{count}} proyek",
+        "projects_other": "{{count}} proyek",
+        "feeds_one": "{{count}} feed RSS",
+        "feeds_other": "{{count}} feed RSS",
+        "notes_one": "{{count}} catatan Brain Dump",
+        "notes_other": "{{count}} catatan Brain Dump",
+        "reminders_one": "{{count}} pengingat",
+        "reminders_other": "{{count}} pengingat"
+      },
+      "archivesSkipped_one": "{{count}} arsip tidak dapat dipulihkan. Periksa ruang penyimpanan arsip yang tersedia.",
+      "archivesSkipped_other": "{{count}} arsip tidak dapat dipulihkan. Periksa ruang penyimpanan arsip yang tersedia.",
+      "invalidSession": "Tab yang terbuka dalam file ini tidak dapat dibaca. Data tersimpan tetap dapat diimpor.",
+      "skippedSessionTabs": "Tab sesi dengan alamat yang tidak dapat dibuka Bluetab dilewati ({{count}})."
     },
     "integrations": {
       "syncSetupTitle": "Siapkan Sinkronisasi untuk menghubungkan integrasi",
@@ -3394,7 +3500,9 @@
     "memoryNoticeTitle": "Tab Anda masih ada",
     "memoryNoticeBody": "Tab Anda terbuka di browser. Tidak ada yang hilang. Simpan lagi dengan Alt+S untuk mengembalikannya ke grup yang sama, beserta nama, warna, dan tagnya.",
     "closesIn": "Menutup dalam {{count}} dtk",
-    "restoreSavedData": "Kedua opsi juga memulihkan data yang tersimpan. Bluetab mengembalikan item yang hilang dari cadangan dan mengganti item yang cocok dengan versi cadangannya. Item tersimpan lainnya tetap seperti semula."
+    "restoreSavedData": "Item yang belum ada akan ditambahkan. Data yang sudah ada tetap tersimpan.",
+    "replaceMatchingItems": "Kembalikan item yang cocok ke versi cadangan",
+    "replaceMatchingItemsWarning": "Jika dipilih, perubahan setelah pencadangan pada item yang cocok akan ditimpa."
   },
   "managerWelcome": {
     "title": "Selamat datang di Bluetab",

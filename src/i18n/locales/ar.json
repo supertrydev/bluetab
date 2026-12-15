@@ -47,7 +47,8 @@
       "breeze": "نسيم"
     },
     "unknownError": "خطأ غير معروف",
-    "version": "الإصدار {{version}}"
+    "version": "الإصدار {{version}}",
+    "download": "تنزيل"
   },
   "document": {
     "sidepanelTitle": "اللوحة الجانبية لـ Bluetab",
@@ -461,7 +462,45 @@
       "separateGroups": "مجموعات منفصلة",
       "oneGroupPerFolder": "مجموعة واحدة لكل مجلد",
       "mergeIntoOne": "الدمج في مجموعة واحدة",
-      "flattenBookmarks": "تسطيح جميع الإشارات المرجعية"
+      "flattenBookmarks": "تسطيح جميع الإشارات المرجعية",
+      "exclusions": {
+        "title": "ما لا تتضمّنه النسخ الاحتياطية",
+        "description": "لا تشمل النسخ الاحتياطية المحلية هذه العناصر.",
+        "sessionDescription": "تُحفظ نسخ الجلسات في هذا المتصفّح وتُحذف مع الإضافة. نزّل ملف النسخة الاحتياطية للاحتفاظ بنسخة في مكان آخر. يتضمّن الملف الذي تنزّله النوافذ وعلامات التبويب ومجموعاتها من وقت النسخ الاحتياطي.",
+        "archives": {
+          "title": "الأرشيفات المحمية بكلمة مرور",
+          "description": "تبقى في هذا المتصفّح. استعدها كمجموعات قبل الانتقال إلى جهاز آخر."
+        },
+        "activity": {
+          "title": "الإحصاءات وWrapped وسجلّ بومودورو",
+          "description": "تبقى إحصاءات التصفّح وملخّصات Wrapped وجلسات بومودورو السابقة في هذا المتصفّح."
+        },
+        "chats": {
+          "title": "محادثات الذكاء الاصطناعي",
+          "description": "تبقى محادثات الذكاء الاصطناعي في هذا المتصفّح."
+        },
+        "accounts": {
+          "title": "التكاملات وتسجيل الدخول إلى الحسابات",
+          "description": "أعِد ربط التكاملات وسجّل الدخول من جديد على الجهاز الآخر."
+        },
+        "articles": {
+          "title": "المقالات غير المميّزة بنجمة والنُسخ بلا اتصال",
+          "description": "تحتفظ النسخ الاحتياطية بالمقالات المميّزة بنجمة. تبقى النُسخ بلا اتصال والنصوص المحفوظة للقراءة في هذا المتصفّح."
+        },
+        "openWindows": {
+          "title": "النوافذ وعلامات التبويب المفتوحة",
+          "description": "استخدم النسخ الاحتياطي للجلسة لحفظ النوافذ وعلامات التبويب المفتوحة ومجموعاتها."
+        },
+        "privateWindows": {
+          "title": "النوافذ وعلامات التبويب الخاصة",
+          "description": "لا تشمل النسخ الاحتياطية للجلسات النوافذ المفتوحة في وضع التصفّح الخاص أو المتخفّي."
+        }
+      },
+      "sessionTabs": "جلسة المتصفّح",
+      "sessionWindows": "النوافذ",
+      "sessionDoNotOpen": "تجاهل علامات التبويب",
+      "sessionSaveGroups": "حفظ كمجموعات",
+      "sessionOpenWindows": "فتح في نوافذ جديدة"
     },
     "mcp": {
       "title": "تطبيقات الذكاء الاصطناعي (MCP)",
@@ -891,12 +930,12 @@
     "sessionBackup": {
       "title": "نسخ الجلسة احتياطيًا",
       "enableTitle": "تفعيل النسخ الاحتياطي التلقائي للجلسة",
-      "enableDescription": "يحفظ دوريًا مجموعاتك ووسومك ومشاريعك وإدخالات Brain Dump والأرشيفات ونوافذ المتصفح المفتوحة. تظل الأرشيفات المحمية بكلمة مرور مشفّرة.",
+      "enableDescription": "يحفظ دوريًا علامات التبويب والنوافذ المفتوحة والمجموعات المحفوظة والوسوم والمشاريع وملاحظات Brain Dump والتذكيرات وذاكرة المجموعات والخلاصات والأرشيفات غير المحمية وقواعد Flow والإعدادات. يتضمّن الملف الذي تنزّله النوافذ وعلامات التبويب ومجموعاتها من وقت النسخ الاحتياطي. تُستثنى النوافذ الخاصة.",
       "frequency": "التكرار",
       "lastBackup": "آخر نسخة احتياطية: {{time}}",
       "history": "سجل النسخ الاحتياطية",
       "emptyEnabled": "لا توجد نسخ احتياطية بعد. ستُجرى أول نسخة احتياطية تلقائيًا.",
-      "emptyDisabled": "لا توجد نسخ احتياطية بعد. فعّل النسخ الاحتياطي أعلاه للبدء.",
+      "emptyDisabled": "لا توجد نسخ احتياطية بعد. أنشئ نسخة الآن أو فعّل النسخ الاحتياطي التلقائي.",
       "enabledToast": "تم تفعيل النسخ الاحتياطي للجلسة",
       "disabledToast": "تم تعطيل النسخ الاحتياطي للجلسة",
       "toggleError": "تعذر تبديل حالة النسخ الاحتياطي",
@@ -920,7 +959,13 @@
       "groups_few": "{{count}} مجموعات",
       "groups_many": "{{count}} مجموعة",
       "groups_other": "{{count}} مجموعة",
-      "noBackupYet": "لا توجد نسخة احتياطية بعد"
+      "noBackupYet": "لا توجد نسخة احتياطية بعد",
+      "captureNow": "أنشئ نسخة احتياطية الآن",
+      "capturing": "جارٍ إنشاء النسخة الاحتياطية…",
+      "captureComplete": "تم حفظ نسخة احتياطية للجلسة",
+      "capturePartial": "تم حفظ نسخة احتياطية للجلسة. الأقسام الناقصة: {{sections}}.",
+      "captureFailed": "تعذّر حفظ النسخة الاحتياطية للجلسة.",
+      "incomplete": "نسخة احتياطية ناقصة"
     },
     "distractionScan": {
       "title": "نطاقات يقترحها الذكاء الاصطناعي",
@@ -3143,7 +3188,11 @@
       "saveAsGroupTitle": "حفظ كمجموعة Bluetab",
       "saveAsGroupDescription": "يحفظ جميع علامات التبويب كمجموعة جديدة في مجموعتك على Bluetab",
       "openInWindowTitle": "فتح في نافذة جديدة",
-      "openInWindowDescription": "يفتح جميع علامات التبويب في نوافذ متصفح جديدة مع إعادة إنشاء مجموعات علامات التبويب"
+      "openInWindowDescription": "يفتح جميع علامات التبويب في نوافذ متصفح جديدة مع إعادة إنشاء مجموعات علامات التبويب",
+      "alsoSettings": "استعد الإعدادات أيضًا",
+      "savedDataOnly": "استعد البيانات المحفوظة فقط",
+      "savedDataRestored": "تمت استعادة البيانات المحفوظة",
+      "alsoSettingsNote": "تُستبدل إعداداتك الحالية، مثل المواقع المحظورة والمظهر."
     },
     "cwsReview": {
       "title": "هل تستمتع باستخدام Bluetab؟",
@@ -3539,7 +3588,7 @@
       "skippedDuplicate_few": "تم تخطي {{count}} عناوين URL مكررة.",
       "skippedDuplicate_many": "تم تخطي {{count}} عنوان URL مكررًا.",
       "skippedDuplicate_other": "تم تخطي {{count}} عنوان URL مكرر.",
-      "exportComplete": "تم تصدير النسخة الاحتياطية الكاملة",
+      "exportComplete": "تم تصدير النسخة الاحتياطية",
       "exportFailed": "فشل التصدير: {{message}}",
       "htmlComplete": "اكتمل تصدير HTML بنجاح",
       "htmlFailed": "فشل تصدير HTML: {{message}}",
@@ -3548,7 +3597,100 @@
       "bookmarkPermissionRequired": "يلزم إذن الإشارات لاستيراد إشارات المتصفح.",
       "bookmarksUnavailable": "تعذر الوصول إلى إشارات المتصفح.",
       "fileReadFailed": "تعذرت قراءة هذا الملف.",
-      "unsupported": "غير مدعوم"
+      "unsupported": "غير مدعوم",
+      "exportPartial": "تم تصدير النسخة الاحتياطية. الأقسام الناقصة: {{sections}}.",
+      "groupsUnavailable": "تعذّرت قراءة المجموعات المحفوظة.",
+      "newerFormat": "أُنشئت هذه النسخة الاحتياطية بإصدار أحدث من Bluetab. حدّث Bluetab أولًا.",
+      "invalidBackup": "ملف النسخة الاحتياطية هذا لا يحتوي على بيانات المجموعات المحفوظة.",
+      "imported": "تم الاستيراد: {{items}}.",
+      "importComplete": "تم استيراد النسخة الاحتياطية.",
+      "focusSettingsKept": "بقيت إعدادات التركيز الحالية كما هي لأن جلسة تركيز جارية.",
+      "restorePartial": "تعذّرت استعادة الأقسام التالية: {{sections}}.",
+      "sections": {
+        "groups": "المجموعات",
+        "tags": "الوسوم",
+        "projects": "المشاريع",
+        "brain_dump_inbox": "ملاحظات Brain Dump",
+        "reminders": "التذكيرات",
+        "archives": "الأرشيفات",
+        "groupMemory": "ذاكرة المجموعات",
+        "rss": "الخلاصات",
+        "flowSettings": "قواعد Flow",
+        "pinSettings": "المجموعات المثبّتة",
+        "collapsedGroups": "المجموعات المطوية",
+        "layoutMode": "التخطيط",
+        "settings": "الإعدادات العامة",
+        "textSettings": "حجم النص",
+        "adhd_settings": "إعدادات تشتّت الانتباه",
+        "focusSettings": "إعدادات التركيز",
+        "pomodoroSettings": "إعدادات بومودورو",
+        "reminderSettings": "إعدادات التذكيرات",
+        "ai_settings": "إعدادات الذكاء الاصطناعي",
+        "rssSettings": "إعدادات الخلاصات",
+        "brain_dump_prefs": "تفضيلات Brain Dump",
+        "backupSettings": "إعدادات النسخ الاحتياطي",
+        "bluet_shared_refs": "روابط Bluet المشتركة",
+        "windows": "النوافذ المفتوحة",
+        "tabGroups": "مجموعات علامات التبويب في المتصفّح"
+      },
+      "importCounts": {
+        "groups_zero": "{{count}} مجموعة",
+        "groups_one": "{{count}} مجموعة",
+        "groups_two": "مجموعتان ({{count}})",
+        "groups_few": "{{count}} مجموعات",
+        "groups_many": "{{count}} مجموعة",
+        "groups_other": "{{count}} مجموعة",
+        "archives_zero": "{{count}} أرشيف",
+        "archives_one": "{{count}} أرشيف",
+        "archives_two": "أرشيفان ({{count}})",
+        "archives_few": "{{count}} أرشيفات",
+        "archives_many": "{{count}} أرشيف",
+        "archives_other": "{{count}} أرشيف",
+        "rules_zero": "{{count}} قاعدة Flow",
+        "rules_one": "{{count}} قاعدة Flow",
+        "rules_two": "قاعدتان من Flow ({{count}})",
+        "rules_few": "{{count}} قواعد Flow",
+        "rules_many": "{{count}} قاعدة Flow",
+        "rules_other": "{{count}} قاعدة Flow",
+        "memory_zero": "{{count}} مجموعة من الذاكرة",
+        "memory_one": "{{count}} مجموعة من الذاكرة",
+        "memory_two": "مجموعتان من الذاكرة ({{count}})",
+        "memory_few": "{{count}} مجموعات من الذاكرة",
+        "memory_many": "{{count}} مجموعة من الذاكرة",
+        "memory_other": "{{count}} مجموعة من الذاكرة",
+        "projects_zero": "{{count}} مشروع",
+        "projects_one": "{{count}} مشروع",
+        "projects_two": "مشروعان ({{count}})",
+        "projects_few": "{{count}} مشاريع",
+        "projects_many": "{{count}} مشروع",
+        "projects_other": "{{count}} مشروع",
+        "feeds_zero": "{{count}} خلاصة",
+        "feeds_one": "{{count}} خلاصة",
+        "feeds_two": "خلاصتان ({{count}})",
+        "feeds_few": "{{count}} خلاصات",
+        "feeds_many": "{{count}} خلاصة",
+        "feeds_other": "{{count}} خلاصة",
+        "notes_zero": "{{count}} ملاحظة Brain Dump",
+        "notes_one": "{{count}} ملاحظة Brain Dump",
+        "notes_two": "ملاحظتان من Brain Dump ({{count}})",
+        "notes_few": "{{count}} ملاحظات Brain Dump",
+        "notes_many": "{{count}} ملاحظة Brain Dump",
+        "notes_other": "{{count}} ملاحظة Brain Dump",
+        "reminders_zero": "{{count}} تذكير",
+        "reminders_one": "{{count}} تذكير",
+        "reminders_two": "تذكيران ({{count}})",
+        "reminders_few": "{{count}} تذكيرات",
+        "reminders_many": "{{count}} تذكير",
+        "reminders_other": "{{count}} تذكير"
+      },
+      "archivesSkipped_zero": "تعذّرت استعادة بعض الأرشيفات ({{count}}). تحقّق من مساحة الأرشيف المتاحة.",
+      "archivesSkipped_one": "تعذّرت استعادة بعض الأرشيفات ({{count}}). تحقّق من مساحة الأرشيف المتاحة.",
+      "archivesSkipped_two": "تعذّرت استعادة بعض الأرشيفات ({{count}}). تحقّق من مساحة الأرشيف المتاحة.",
+      "archivesSkipped_few": "تعذّرت استعادة بعض الأرشيفات ({{count}}). تحقّق من مساحة الأرشيف المتاحة.",
+      "archivesSkipped_many": "تعذّرت استعادة بعض الأرشيفات ({{count}}). تحقّق من مساحة الأرشيف المتاحة.",
+      "archivesSkipped_other": "تعذّرت استعادة بعض الأرشيفات ({{count}}). تحقّق من مساحة الأرشيف المتاحة.",
+      "invalidSession": "تعذّرت قراءة علامات التبويب المفتوحة في هذا الملف. لا يزال بالإمكان استيراد البيانات المحفوظة.",
+      "skippedSessionTabs": "تم تخطّي علامات تبويب في الجلسة لأن Bluetab لا يمكنه فتح عناوينها ({{count}})."
     },
     "integrations": {
       "syncSetupTitle": "إعداد المزامنة لربط التكاملات",
@@ -3770,7 +3912,9 @@
     "memoryNoticeTitle": "علامات تبويبك ما زالت هنا",
     "memoryNoticeBody": "علامات تبويبك مفتوحة في المتصفح. لم يُفقد شيء. احفظها مجددًا باستخدام Alt+S لإعادتها إلى المجموعة نفسها باسمها ولونها ووسومها.",
     "closesIn": "يُغلق خلال {{count}} ث",
-    "restoreSavedData": "يستعيد كلا الخيارين البيانات المحفوظة أيضًا. يسترجع Bluetab العناصر المفقودة من النسخة الاحتياطية ويستبدل العناصر المطابقة بنسخها الاحتياطية. تبقى بقية العناصر المحفوظة كما هي."
+    "restoreSavedData": "تُضاف العناصر المفقودة. وتبقى العناصر الموجودة لديك كما هي.",
+    "replaceMatchingItems": "إعادة العناصر المطابقة إلى حالتها في النسخة الاحتياطية",
+    "replaceMatchingItemsWarning": "عند تفعيل هذا الخيار، تُستبدل التغييرات اللاحقة في العناصر المطابقة."
   },
   "managerWelcome": {
     "title": "مرحبًا بك في Bluetab",

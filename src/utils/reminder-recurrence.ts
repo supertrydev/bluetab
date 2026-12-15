@@ -53,7 +53,10 @@ export function computeNextRecurringFireAt(
         }
     };
 
-    const candidate = new Date(scheduled);
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    yesterday.setHours(hours, minutes, 0, 0);
+    const candidate = new Date(Math.max(scheduled.getTime(), yesterday.getTime()));
     for (let step = 0; step < MAX_DAYS_AHEAD; step += 1) {
         candidate.setDate(candidate.getDate() + 1);
         candidate.setHours(hours, minutes, 0, 0);

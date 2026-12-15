@@ -646,7 +646,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     } else if (alarm.name.startsWith(ALARM_NAMES.REMINDER_PREFIX)) {
         try {
             console.log('[BlueTab][Reminder] Fired:', alarm.name);
-            await ReminderService.handleFired(alarm.name);
+            if (!await ReminderService.handleFired(alarm.name, alarm.scheduledTime)) return;
 
             // Play reminder sound
             const reminderSettings = await Storage.get<ReminderSettings>('reminderSettings');
@@ -674,7 +674,10 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     } else if (alarm.name === ALARM_NAMES.SESSION_BACKUP) {
         try {
             console.log('[BlueTab][Backup] Running scheduled backup');
-            if ((await BackupService.getSettings()).enabled) await BackupService.capture();
+            if ((await BackupService.getSettings()).enabled) {
+                await BackupService.capture();
+                await BackupService.ensureScheduled();
+            }
         } catch (err) {
             console.error('[BlueTab][Backup] capture error:', err);
         }
@@ -1024,6 +1027,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.id && sender.id !== chrome.runtime.id) {
         sendResponse({ success: false, error: 'Untrusted sender' });
         return false;
+    }
+
+    if (message?.action === 'sessionBackup:capture') {
+        BackupService.capture().then(snapshot => {
+            void BackupService.ensureScheduled().catch(error => {
+                console.warn('[BlueTab][Backup] Could not reschedule after capture:', error);
+            });
+            sendResponse({ success: true, missingSections: snapshot.missingSections });
+        }).catch(error => {
+            console.error('[BlueTab][Backup] Capture failed:', error);
+            sendResponse({ success: false });
+        });
+        return true;
     }
 
     // Phase 9 — Brain Dump save path. Content-script modal sends this on

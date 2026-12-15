@@ -59,6 +59,7 @@ const INTENTIONAL_IDENTICAL_COPY = new Set([
     'common.sounds.ping',
     'common.sounds.drop',
     'common.sounds.blip',
+    'components.backupStatus.importCounts.feeds_one', // The product uses "feed" in Turkish.
     'document.flowTitle',
     'document.newTabTitle',
     'document.popupTitle',

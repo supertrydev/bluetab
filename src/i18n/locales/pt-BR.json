@@ -47,7 +47,8 @@
       "breeze": "Brisa"
     },
     "unknownError": "erro desconhecido",
-    "version": "Versão {{version}}"
+    "version": "Versão {{version}}",
+    "download": "Baixar"
   },
   "document": {
     "sidepanelTitle": "Painel lateral do Bluetab",
@@ -445,7 +446,45 @@
       "separateGroups": "Grupos separados",
       "oneGroupPerFolder": "Um grupo por pasta",
       "mergeIntoOne": "Mesclar em um",
-      "flattenBookmarks": "Reunir todos os favoritos"
+      "flattenBookmarks": "Reunir todos os favoritos",
+      "exclusions": {
+        "title": "O que fica fora do backup",
+        "description": "Estes itens ficam de fora dos backups locais.",
+        "sessionDescription": "Os backups de sessão ficam neste navegador e são apagados ao remover a extensão. Baixe o arquivo de backup para guardar uma cópia em outro lugar. O arquivo baixado inclui as janelas, abas e grupos de abas que estavam abertos no momento do backup.",
+        "archives": {
+          "title": "Arquivos protegidos por senha",
+          "description": "Eles ficam neste navegador. Restaure-os como grupos antes de mudar de dispositivo."
+        },
+        "activity": {
+          "title": "Estatísticas, Wrapped e histórico do Pomodoro",
+          "description": "Suas estatísticas de navegação, resumos do Wrapped e sessões anteriores do Pomodoro ficam neste navegador."
+        },
+        "chats": {
+          "title": "Conversas com a IA",
+          "description": "Suas conversas com a IA ficam neste navegador."
+        },
+        "accounts": {
+          "title": "Integrações e contas conectadas",
+          "description": "Reconecte as integrações e entre nas suas contas no outro dispositivo."
+        },
+        "articles": {
+          "title": "Artigos sem estrela e cópias offline",
+          "description": "Os backups guardam os artigos com estrela. As cópias offline e os textos salvos no leitor ficam neste navegador."
+        },
+        "openWindows": {
+          "title": "Janelas e abas abertas",
+          "description": "Use o backup de sessão para salvar as janelas, abas e grupos de abas abertos no navegador."
+        },
+        "privateWindows": {
+          "title": "Janelas e abas privadas",
+          "description": "Os backups de sessão deixam de fora as janelas abertas no modo privado ou anônimo."
+        }
+      },
+      "sessionTabs": "Sessão do navegador",
+      "sessionWindows": "Janelas",
+      "sessionDoNotOpen": "Ignorar as abas",
+      "sessionSaveGroups": "Salvar como grupos",
+      "sessionOpenWindows": "Abrir em novas janelas"
     },
     "mcp": {
       "title": "Apps de IA (MCP)",
@@ -835,12 +874,12 @@
     "sessionBackup": {
       "title": "Backup de sessão",
       "enableTitle": "Ativar backup automático da sessão",
-      "enableDescription": "Salva periodicamente seus grupos, etiquetas, projetos, entradas do Brain Dump, arquivos e janelas abertas do navegador. Os arquivos protegidos por senha permanecem criptografados.",
+      "enableDescription": "Faz backups periódicos das abas e janelas abertas, grupos salvos, etiquetas, projetos, notas do Brain Dump, lembretes, memória de grupos, feeds, arquivos sem senha, regras do Flow e configurações. O arquivo baixado inclui as janelas, abas e grupos de abas que estavam abertos no momento do backup. Janelas anônimas ficam de fora.",
       "frequency": "Frequência",
       "lastBackup": "Último backup: {{time}}",
       "history": "Histórico de backups",
       "emptyEnabled": "Ainda não há backups. O primeiro será executado automaticamente.",
-      "emptyDisabled": "Ainda não há backups. Ative o backup acima para começar.",
+      "emptyDisabled": "Ainda não há backups. Faça um agora ou ative os backups automáticos.",
       "enabledToast": "Backup de sessão ativado",
       "disabledToast": "Backup de sessão desativado",
       "toggleError": "Não foi possível alternar o backup",
@@ -856,7 +895,13 @@
       "tabs_other": "{{count}} abas",
       "groups_one": "{{count}} grupo",
       "groups_other": "{{count}} grupos",
-      "noBackupYet": "Nenhum backup ainda"
+      "noBackupYet": "Nenhum backup ainda",
+      "captureNow": "Fazer backup agora",
+      "capturing": "Fazendo backup…",
+      "captureComplete": "Backup da sessão salvo",
+      "capturePartial": "Backup da sessão salvo. Seções ausentes: {{sections}}.",
+      "captureFailed": "Não foi possível salvar o backup da sessão.",
+      "incomplete": "Backup incompleto"
     },
     "distractionScan": {
       "title": "Domínios sugeridos por IA",
@@ -2847,7 +2892,11 @@
       "saveAsGroupTitle": "Salvar como grupo do Bluetab",
       "saveAsGroupDescription": "Salva todas as abas como um novo grupo na sua coleção do Bluetab",
       "openInWindowTitle": "Abrir em nova janela",
-      "openInWindowDescription": "Abre todas as abas em novas janelas do navegador, recriando os grupos de abas"
+      "openInWindowDescription": "Abre todas as abas em novas janelas do navegador, recriando os grupos de abas",
+      "alsoSettings": "Restaurar também as configurações",
+      "savedDataOnly": "Restaurar só os dados salvos",
+      "savedDataRestored": "Dados salvos restaurados",
+      "alsoSettingsNote": "Suas configurações atuais, como sites bloqueados e tema, são substituídas."
     },
     "cwsReview": {
       "title": "Está gostando do Bluetab?",
@@ -3203,7 +3252,7 @@
       "skippedInvalid_other": "{{count}} linhas inválidas ignoradas.",
       "skippedDuplicate_one": "{{count}} URL duplicada ignorada.",
       "skippedDuplicate_other": "{{count}} URLs duplicadas ignoradas.",
-      "exportComplete": "Backup completo exportado",
+      "exportComplete": "Backup exportado",
       "exportFailed": "Não foi possível exportar: {{message}}",
       "htmlComplete": "Exportação HTML concluída com sucesso",
       "htmlFailed": "Não foi possível exportar o HTML: {{message}}",
@@ -3212,7 +3261,64 @@
       "bookmarkPermissionRequired": "É necessária permissão para acessar os favoritos e importá-los do navegador.",
       "bookmarksUnavailable": "Não foi possível acessar os favoritos do navegador.",
       "fileReadFailed": "Não foi possível ler este arquivo.",
-      "unsupported": "Não compatível"
+      "unsupported": "Não compatível",
+      "exportPartial": "Backup exportado. Seções ausentes: {{sections}}.",
+      "groupsUnavailable": "Não foi possível ler os grupos salvos.",
+      "newerFormat": "Este backup foi feito com uma versão mais recente do Bluetab. Atualize o Bluetab primeiro.",
+      "invalidBackup": "Este arquivo de backup não contém os dados dos grupos salvos.",
+      "imported": "Itens importados: {{items}}.",
+      "importComplete": "Backup importado.",
+      "focusSettingsKept": "Suas configurações de Foco foram mantidas porque há uma sessão de foco ativa.",
+      "restorePartial": "Não foi possível restaurar estas seções: {{sections}}.",
+      "sections": {
+        "groups": "grupos",
+        "tags": "etiquetas",
+        "projects": "projetos",
+        "brain_dump_inbox": "notas do Brain Dump",
+        "reminders": "lembretes",
+        "archives": "arquivos",
+        "groupMemory": "memória de grupos",
+        "rss": "feeds RSS",
+        "flowSettings": "regras do Flow",
+        "pinSettings": "grupos fixados",
+        "collapsedGroups": "grupos recolhidos",
+        "layoutMode": "layout da lista",
+        "settings": "configurações gerais",
+        "textSettings": "tamanho do texto",
+        "adhd_settings": "configurações de TDAH",
+        "focusSettings": "configurações de Foco",
+        "pomodoroSettings": "configurações de Pomodoro",
+        "reminderSettings": "configurações de lembretes",
+        "ai_settings": "configurações de IA",
+        "rssSettings": "configurações de feeds",
+        "brain_dump_prefs": "preferências do Brain Dump",
+        "backupSettings": "configurações de backup",
+        "bluet_shared_refs": "links compartilhados no Bluet",
+        "windows": "janelas abertas",
+        "tabGroups": "grupos de abas do navegador"
+      },
+      "importCounts": {
+        "groups_one": "{{count}} grupo",
+        "groups_other": "{{count}} grupos",
+        "archives_one": "{{count}} arquivo",
+        "archives_other": "{{count}} arquivos",
+        "rules_one": "{{count}} regra do Flow",
+        "rules_other": "{{count}} regras do Flow",
+        "memory_one": "{{count}} grupo lembrado",
+        "memory_other": "{{count}} grupos lembrados",
+        "projects_one": "{{count}} projeto",
+        "projects_other": "{{count}} projetos",
+        "feeds_one": "{{count}} feed RSS",
+        "feeds_other": "{{count}} feeds RSS",
+        "notes_one": "{{count}} nota do Brain Dump",
+        "notes_other": "{{count}} notas do Brain Dump",
+        "reminders_one": "{{count}} lembrete",
+        "reminders_other": "{{count}} lembretes"
+      },
+      "archivesSkipped_one": "Não foi possível restaurar {{count}} arquivo. Verifique o espaço disponível no Arquivo.",
+      "archivesSkipped_other": "Não foi possível restaurar {{count}} arquivos. Verifique o espaço disponível no Arquivo.",
+      "invalidSession": "Não foi possível ler as abas abertas deste arquivo. Os dados salvos ainda podem ser importados.",
+      "skippedSessionTabs": "As abas da sessão com endereços que o Bluetab não consegue abrir foram ignoradas ({{count}})."
     },
     "integrations": {
       "syncSetupTitle": "Configure a Sincronização para conectar integrações",
@@ -3394,7 +3500,9 @@
     "memoryNoticeTitle": "Suas abas continuam aqui",
     "memoryNoticeBody": "Suas abas estão abertas no navegador. Nada foi perdido. Salve-as novamente com Alt+S para colocá-las no mesmo grupo, com seu nome, cor e etiquetas.",
     "closesIn": "Fecha em {{count}} s",
-    "restoreSavedData": "As duas opções também restauram os dados salvos. O Bluetab recupera os itens que faltam e substitui os itens correspondentes pelas versões do backup. Os outros itens salvos ficam como estão."
+    "restoreSavedData": "Os itens que faltam são adicionados. O que você já tem é preservado.",
+    "replaceMatchingItems": "Restaurar os itens correspondentes para a versão do backup",
+    "replaceMatchingItemsWarning": "Ao marcar esta opção, as alterações posteriores nos itens correspondentes serão substituídas."
   },
   "managerWelcome": {
     "title": "Boas-vindas ao Bluetab",

@@ -28,6 +28,7 @@
 import { siteFaviconUrl } from '@/platform/extension-platform';
 import { XMLParser } from 'fast-xml-parser';
 import { Storage } from '@/utils/storage';
+import { jsonEqual } from '@/utils/json-equal';
 import { discoverFeedLinks, WELL_KNOWN_FEED_PATHS } from '@/services/rss-discovery';
 import { assertFeedHostAccess } from '@/services/rss-host-permissions';
 import type {
@@ -79,9 +80,16 @@ function withLock<T>(run: () => Promise<T>): Promise<T> {
 
 type ArticlesRecord = Record<string, RSSArticle[]>;
 
-const readFeeds = async () => (await Storage.get<RSSFeed[]>(RSS_STORAGE_KEYS.FEEDS)) ?? [];
-const readArticles = async () => (await Storage.get<ArticlesRecord>(RSS_STORAGE_KEYS.ARTICLES)) ?? {};
-const readFolders = async () => (await Storage.get<RSSFolder[]>(RSS_STORAGE_KEYS.FOLDERS)) ?? [];
+type ReadOptions = { throwOnError: true };
+const BACKUP_READ_OPTIONS: ReadOptions = { throwOnError: true };
+const readFeeds = async (options?: ReadOptions) => (await Storage.get<RSSFeed[]>(RSS_STORAGE_KEYS.FEEDS, options)) ?? [];
+const readArticles = async (options?: ReadOptions) => (await Storage.get<ArticlesRecord>(RSS_STORAGE_KEYS.ARTICLES, options)) ?? {};
+const readFolders = async (options?: ReadOptions) => (await Storage.get<RSSFolder[]>(RSS_STORAGE_KEYS.FOLDERS, options)) ?? [];
+
+const writeBackupSection = <T>(key: string, value: T) => Storage.atomicUpdate<T>(
+  key, current => current !== null && jsonEqual(current, value) ? current : value,
+  null, { skipUnchanged: true, throwOnError: true },
+);
 const contentKey = (feedId: string) => `${RSS_STORAGE_KEYS.CONTENT_PREFIX}${feedId}`;
 const unreadOf = (articles: RSSArticle[] | undefined) => (articles ?? []).filter((a) => !a.isRead).length;
 
@@ -706,17 +714,17 @@ export class RSSService {
    * Folders in their order. The first call after the update turns the old
    * free-text categories into folders; nothing else is changed by it.
    */
-  static async getFolders(): Promise<RSSFolder[]> {
-    if ((await Storage.get<RSSFolder[]>(RSS_STORAGE_KEYS.FOLDERS)) == null) {
-      await withLock(() => RSSService.migrateCategories());
+  static async getFolders(options?: ReadOptions): Promise<RSSFolder[]> {
+    if ((await Storage.get<RSSFolder[]>(RSS_STORAGE_KEYS.FOLDERS, options)) == null) {
+      await withLock(() => RSSService.migrateCategories(options));
     }
-    return (await readFolders()).sort((a, b) => a.order - b.order);
+    return (await readFolders(options)).sort((a, b) => a.order - b.order);
   }
 
-  private static async migrateCategories(): Promise<void> {
-    if ((await Storage.get<RSSFolder[]>(RSS_STORAGE_KEYS.FOLDERS)) != null) return;
+  private static async migrateCategories(options?: ReadOptions): Promise<void> {
+    if ((await Storage.get<RSSFolder[]>(RSS_STORAGE_KEYS.FOLDERS, options)) != null) return;
 
-    const [feeds, articles] = await Promise.all([readFeeds(), readArticles()]);
+    const [feeds, articles] = await Promise.all([readFeeds(options), readArticles(options)]);
     const byKey = new Map<string, RSSFolder>();
     for (const feed of feeds) {
       const name = feed.category?.trim();
@@ -998,8 +1006,8 @@ export class RSSService {
 
   /** Folders, subscriptions and starred articles; not the rest of the articles. */
   static async exportBackup(): Promise<RSSBackup> {
-    const folders = await RSSService.getFolders();
-    const [feeds, articles] = await Promise.all([readFeeds(), readArticles()]);
+    const folders = await RSSService.getFolders(BACKUP_READ_OPTIONS);
+    const [feeds, articles] = await Promise.all([readFeeds(BACKUP_READ_OPTIONS), readArticles(BACKUP_READ_OPTIONS)]);
     return {
       folders,
       feeds: feeds.map(({ lastError: _lastError, ...feed }) => feed),
@@ -1009,52 +1017,19 @@ export class RSSService {
     };
   }
 
-  /** Restore a session snapshot using the original folder, feed and article IDs. */
-  static async restoreBackup(backup: RSSBackup): Promise<void> {
-    if (backup.folders.length === 0 && backup.feeds.length === 0 && backup.starred.length === 0) return;
-
-    const mergeById = <T extends { id: string }>(current: T[], saved: T[]): T[] => {
-      const records = new Map(current.map((record) => [record.id, record]));
-      for (const record of saved) records.set(record.id, record);
-      return [...records.values()];
-    };
-
-    await RSSService.getFolders();
-    await withLock(async () => {
-      const [folders, feeds, articles] = await Promise.all([readFolders(), readFeeds(), readArticles()]);
-      const starredByFeed = new Map<string, RSSArticle[]>();
-      for (const article of backup.starred) {
-        const list = starredByFeed.get(article.feedId) ?? [];
-        list.push(article);
-        starredByFeed.set(article.feedId, list);
-      }
-      for (const [feedId, starred] of starredByFeed) {
-        articles[feedId] = mergeById(articles[feedId] ?? [], starred);
-      }
-
-      // Only starred articles are backed up, so count unread articles from the merged list.
-      const restoredFeeds = backup.feeds.map((feed) => ({
-        ...feed,
-        unreadCount: unreadOf(articles[feed.id]),
-      }));
-      await Storage.set(RSS_STORAGE_KEYS.FOLDERS, mergeById(folders, backup.folders));
-      await Storage.set(RSS_STORAGE_KEYS.ARTICLES, articles);
-      await Storage.set(RSS_STORAGE_KEYS.FEEDS, mergeById(feeds, restoredFeeds));
-    });
-  }
-
   /**
-   * Add what a backup holds to what is here. Folders are matched by name and
-   * feeds by address; nothing that exists is replaced.
+   * Restore missing folders, subscriptions and stars. Match by ID first, then
+   * by folder name or feed address to also recognize feeds imported before IDs were retained.
    *
    * @returns how many feeds were added
    */
-  static async importBackup(data: unknown): Promise<number> {
+  static async importBackup(data: unknown, { replaceMatching = false, session = false } = {}): Promise<number> {
     const backup = data as Partial<RSSBackup> | null | undefined;
     const isRecord = (value: unknown): value is Record<string, unknown> =>
       typeof value === 'object' && value !== null;
+    const isId = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && !(id in Object.prototype);
     const importedFeeds = (Array.isArray(backup?.feeds) ? backup.feeds : []).filter((f) => {
-      if (!isRecord(f) || typeof f.id !== 'string' || typeof f.url !== 'string') return false;
+      if (!isRecord(f) || !isId(f.id) || typeof f.url !== 'string') return false;
       try {
         assertPublicHttpUrl(f.url);
         return true;
@@ -1063,85 +1038,108 @@ export class RSSService {
       }
     });
     const importedFolders = (Array.isArray(backup?.folders) ? backup.folders : [])
-      .filter((f) => isRecord(f) && typeof f.id === 'string' && typeof f.name === 'string' && f.name.trim());
+      .filter((f) => isRecord(f) && isId(f.id) && typeof f.name === 'string' && f.name.trim());
     const starred = (Array.isArray(backup?.starred) ? backup.starred : [])
       .filter((a) => isRecord(a) && typeof a.guid === 'string' && typeof a.feedId === 'string' && typeof a.title === 'string');
-    if (importedFeeds.length === 0 && importedFolders.length === 0) return 0;
+    if (!importedFeeds.length && !importedFolders.length && !starred.length) return 0;
 
-    await RSSService.getFolders();
+    await RSSService.getFolders(BACKUP_READ_OPTIONS);
     return withLock(async () => {
-      const [folders, feeds, articles] = await Promise.all([readFolders(), readFeeds(), readArticles()]);
+      const [folders, feeds, articles] = await Promise.all([
+        readFolders(BACKUP_READ_OPTIONS), readFeeds(BACKUP_READ_OPTIONS), readArticles(BACKUP_READ_OPTIONS),
+      ]);
 
       const folderByOldId = new Map<string, RSSFolder>();
       for (const imported of importedFolders) {
-        let folder = folders.find((f) => folderKey(f.name) === folderKey(imported.name));
-        if (!folder) {
-          folder = { id: newId(), name: imported.name.trim(), order: folders.length };
-          folders.push(folder);
-        }
+        let index = folders.findIndex(folder => folder.id === imported.id);
+        if (index === -1) index = folders.findIndex(folder => folderKey(folder.name) === folderKey(imported.name));
+        const existing = folders[index];
+        const folder = existing && !replaceMatching ? existing : {
+          id: existing?.id ?? imported.id,
+          name: imported.name.trim(),
+          order: typeof imported.order === 'number' && Number.isFinite(imported.order)
+            ? imported.order : (existing?.order ?? folders.length),
+        };
+        if (existing) folders[index] = folder;
+        else folders.push(folder);
         folderByOldId.set(imported.id, folder);
       }
 
       const now = Date.now();
       const feedIdByOldId = new Map<string, string>();
+      const refreshUnread = new Set<string>();
       let added = 0;
       for (const imported of importedFeeds) {
-        const existing = feeds.find((f) => f.url === imported.url);
-        if (existing) {
-          feedIdByOldId.set(imported.id, existing.id);
-          continue;
-        }
-        const id = newId();
-        const folder = imported.folderId ? folderByOldId.get(imported.folderId) : undefined;
-        const siteUrl = typeof imported.siteUrl === 'string' ? imported.siteUrl : imported.url;
+        const byAddress = feeds.findIndex(feed => feed.url === imported.url);
+        const byId = feeds.findIndex(feed => feed.id === imported.id);
+        const index = byId === -1 ? byAddress : byId;
+        const existing = feeds[index];
+        const id = existing?.id ?? imported.id;
         feedIdByOldId.set(imported.id, id);
-        feeds.push({
+        if (existing && !replaceMatching) continue;
+        const folder = imported.folderId
+          ? folderByOldId.get(imported.folderId) ?? folders.find(folder => folder.id === imported.folderId)
+          : undefined;
+        const siteUrl = typeof imported.siteUrl === 'string' ? imported.siteUrl : imported.url;
+        const restoredFeed: RSSFeed = {
           id,
-          url: imported.url,
+          url: existing && byAddress !== -1 && byAddress !== index ? existing.url : imported.url,
           title: typeof imported.title === 'string' && imported.title ? imported.title : imported.url,
           description: typeof imported.description === 'string' ? imported.description : '',
           siteUrl,
           faviconUrl: getFaviconUrl(siteUrl),
           format: imported.format ?? 'rss2',
-          addedAt: now,
-          lastFetchedAt: 0,
-          nextPollAt: now,
+          addedAt: (session && Number.isFinite(imported.addedAt) ? imported.addedAt : existing?.addedAt) ?? now,
+          lastFetchedAt: (session && Number.isFinite(imported.lastFetchedAt) ? imported.lastFetchedAt : existing?.lastFetchedAt) ?? 0,
+          nextPollAt: (session && Number.isFinite(imported.nextPollAt) ? imported.nextPollAt : existing?.nextPollAt) ?? now,
           pollIntervalMinutes: POLL_INTERVALS.includes(imported.pollIntervalMinutes)
             ? imported.pollIntervalMinutes
             : RSS_DEFAULTS.POLL_INTERVAL_MINUTES,
-          unreadCount: 0,
+          unreadCount: existing?.unreadCount ?? 0,
           isPinned: imported.isPinned === true,
           notificationsEnabled: imported.notificationsEnabled === true,
           ...(folder ? { folderId: folder.id, category: folder.name } : {}),
-        });
-        articles[id] = [];
-        added++;
+          ...(existing?.lastError && { lastError: existing.lastError }),
+        };
+        if (existing) feeds[index] = restoredFeed;
+        else {
+          feeds.push(restoredFeed);
+          added++;
+          refreshUnread.add(id);
+        }
       }
 
+      const articlesByFeed = new Map(Object.entries(articles));
       for (const article of starred) {
-        const feedId = feedIdByOldId.get(article.feedId);
+        const feedId = feedIdByOldId.get(article.feedId) ?? feeds.find(feed => feed.id === article.feedId)?.id;
         if (!feedId) continue;
-        const list = articles[feedId] ?? [];
-        const existing = list.find((a) => a.guid === article.guid);
-        articles[feedId] = existing
-          ? list.map((a) => (a === existing ? { ...a, isStarred: true } : a))
-          : [...list, {
-            id: `${feedId}:${article.guid}`,
-            feedId,
-            guid: article.guid,
-            title: article.title,
-            link: typeof article.link === 'string' ? article.link : '',
-            description: typeof article.description === 'string' ? article.description : '',
-            thumbnailUrl: typeof article.thumbnailUrl === 'string' ? article.thumbnailUrl : '',
-            pubDate: typeof article.pubDate === 'number' ? article.pubDate : now,
-            isRead: article.isRead === true,
-            isStarred: true,
-          }];
+        const list = articlesByFeed.get(feedId) ?? [];
+        const index = list.findIndex(saved => saved.guid === article.guid);
+        const existing = list[index];
+        const restoredArticle: RSSArticle = existing && !replaceMatching ? { ...existing, isStarred: true } : {
+          id: existing?.id ?? `${feedId}:${article.guid}`,
+          feedId,
+          guid: article.guid,
+          title: article.title,
+          link: typeof article.link === 'string' ? article.link : '',
+          description: typeof article.description === 'string' ? article.description : '',
+          thumbnailUrl: typeof article.thumbnailUrl === 'string' ? article.thumbnailUrl : '',
+          pubDate: typeof article.pubDate === 'number' ? article.pubDate : existing?.pubDate ?? now,
+          isRead: article.isRead === true,
+          isStarred: true,
+          ...(existing?.cachedContent && { cachedContent: existing.cachedContent }),
+        };
+        if (existing ? existing.isRead !== restoredArticle.isRead : !restoredArticle.isRead) refreshUnread.add(feedId);
+        if (existing) list[index] = restoredArticle;
+        else list.push(restoredArticle);
+        articlesByFeed.set(feedId, list);
       }
 
-      await Storage.set(RSS_STORAGE_KEYS.FOLDERS, folders);
-      await Storage.set(RSS_STORAGE_KEYS.ARTICLES, articles);
-      await Storage.set(RSS_STORAGE_KEYS.FEEDS, feeds.map((f) => ({ ...f, unreadCount: unreadOf(articles[f.id]) })));
+      await writeBackupSection(RSS_STORAGE_KEYS.FOLDERS, folders);
+      await writeBackupSection(RSS_STORAGE_KEYS.ARTICLES, Object.fromEntries(articlesByFeed));
+      await writeBackupSection(RSS_STORAGE_KEYS.FEEDS, feeds.map(feed =>
+        refreshUnread.has(feed.id) ? { ...feed, unreadCount: unreadOf(articlesByFeed.get(feed.id)) } : feed,
+      ));
       return added;
     });
   }

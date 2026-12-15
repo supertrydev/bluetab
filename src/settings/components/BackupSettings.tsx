@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toLocalDateKey } from '@/utils/local-date';
 import { Button } from '@/components/ui/button';
 import { ToastManager } from '@/components/Toast';
+import { BackupReplacementChoice, BackupSettingsChoice } from '@/components/BackupReplacementChoice';
 import { getLanguageDirection, getLocaleTag, t as translate } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
 import { formatDate, formatDateTime } from '@/i18n/format';
@@ -16,11 +17,12 @@ import {
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { RSSService } from '@/services/rss-service';
+import { collectBackupPayload, downloadBackupFile, hasBackupSettings } from '@/services/backup-payload';
+import { BackupExclusions } from './BackupExclusions';
 import { Storage } from '@/utils/storage';
 import { buildHtmlExport } from '../html-export';
 import type { Project, Settings, TabGroup, Tag } from '@/types/models';
-import type { FlowSettings } from '@/types/flow';
+import type { BackupSavedData, BackupSessionAction } from '@/types/productivity';
 import {
     AlertCircle,
     Bookmark,
@@ -42,6 +44,8 @@ import {
     type ImportAnalysis,
 } from '@/services/import-format-service';
 import {
+    formatBackupRestoreWarning,
+    formatBackupSections,
     formatBlueTabBackupImportSuccess,
     importBlueTabBackup,
 } from '@/services/bluetab-backup-import-service';
@@ -53,9 +57,7 @@ import {
     type BookmarkNode,
 } from '@/services/bookmark-import-service';
 import { ArchiveStorageService } from '@/utils/archive-storage';
-import { canAccessFeature } from '@/utils/feature-gate';
 import { FlowStorageService } from '@/utils/flow-storage';
-import { GroupMemoryStorageService } from '@/utils/group-memory-storage';
 import { useTranslation } from 'react-i18next';
 
 export interface BackupSettingsProps {
@@ -198,6 +200,10 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
     const [showImportModal, setShowImportModal] = useState(false);
     const [importPreview, setImportPreview] = useState<ImportAnalysis | null>(null);
     const [importFileName, setImportFileName] = useState('');
+    const [sessionAction, setSessionAction] = useState<BackupSessionAction>('none');
+    const [replaceMatching, setReplaceMatching] = useState(false);
+    const [restoreSettings, setRestoreSettings] = useState(false);
+    const importReader = useRef<FileReader | null>(null);
     const [isImporting, setIsImporting] = useState(false);
     const [importSource, setImportSource] = useState<'file' | 'browser'>('file');
     const [bookmarkTree, setBookmarkTree] = useState<BookmarkNode[] | null>(null);
@@ -208,95 +214,15 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
 
     const exportData = async () => {
         try {
-            const allTags = await Storage.get<Tag[]>('tags') || [];
-            const pinSettings = await Storage.getPinSettings();
-
-            let archives = {};
-            try {
-                const archiveData = await ArchiveStorageService.getArchives();
-                archives = archiveData.archives || {};
-            } catch (archiveError) {
-                console.warn('Could not export archives:', archiveError);
+            const { savedData, missingSections } = await collectBackupPayload();
+            if (!savedData.groups) throw new Error(t('components.backupStatus.groupsUnavailable'));
+            downloadBackupFile(savedData, Date.now(), missingSections);
+            const toast = ToastManager.getInstance();
+            if (missingSections.length) {
+                toast.warning(t('components.backupStatus.exportPartial', { sections: formatBackupSections(missingSections) }));
+            } else {
+                toast.success(t('components.backupStatus.exportComplete'));
             }
-
-            let textSettings = null;
-            try {
-                const syncResult = await chrome.storage.sync.get('bluetab_text_size_settings');
-                textSettings = syncResult.bluetab_text_size_settings || null;
-            } catch (textError) {
-                console.warn('Could not export text settings:', textError);
-            }
-
-            const layoutMode = await Storage.get<string>('layoutMode') || 'masonry';
-            const collapsedGroups = await Storage.get<Record<string, boolean>>('collapsedGroups') || {};
-
-            let flowSettings: FlowSettings | null = null;
-            try {
-                const accessResult = await canAccessFeature('flow');
-                if (accessResult.allowed) {
-                    const storedFlowSettings = await FlowStorageService.getFlowSettings();
-                    if (storedFlowSettings.rules && storedFlowSettings.rules.length > 0) {
-                        flowSettings = storedFlowSettings;
-                        console.log(`[BlueTab][Export] Including ${storedFlowSettings.rules.length} Flow rules`);
-                    }
-                }
-            } catch (flowError) {
-                console.warn('Could not export Flow settings:', flowError);
-            }
-
-            let groupMemory = null;
-            try {
-                const memoryData = await GroupMemoryStorageService.getMemory();
-                if (Object.keys(memoryData.groups).length > 0) {
-                    groupMemory = memoryData;
-                    console.log(`[BlueTab][Export] Including ${Object.keys(memoryData.groups).length} remembered groups`);
-                }
-            } catch (memoryError) {
-                console.warn('Could not export group memory:', memoryError);
-            }
-
-            const projects = await Storage.getProjects();
-            const rss = await RSSService.exportBackup();
-
-            const data = {
-                groups,
-                tags: allTags,
-                settings,
-                pinSettings,
-                archives,
-                textSettings,
-                layoutMode,
-                collapsedGroups,
-                flowSettings,
-                groupMemory,
-                projects,
-                rss,
-                exportedAt: Date.now(),
-                version: '2.4.0'
-            };
-
-            console.log('Exporting comprehensive backup:', {
-                groups: groups.length,
-                tags: allTags.length,
-                archives: Object.keys(archives).length,
-                settings: Object.keys(settings).length,
-                flowRules: flowSettings?.rules?.length || 0,
-                groupMemory: groupMemory ? Object.keys(groupMemory.groups).length : 0,
-                projects: projects.length,
-                feeds: rss.feeds.length
-            });
-
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `bluetab-backup-${toLocalDateKey()}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-
-            ToastManager.getInstance().success(t('components.backupStatus.exportComplete'));
         } catch (error) {
             console.error('Failed to export data:', error);
             ToastManager.getInstance().error(t('components.backupStatus.exportFailed', { message: isolateBidi((error as Error).message) }));
@@ -416,8 +342,11 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
     const hasBookmarkFolders = Boolean(bookmarkTree?.some((node) => node.children !== undefined));
 
     const resetImportModal = () => {
+        importReader.current = null;
         setImportPreview(null);
         setImportFileName('');
+        setSessionAction('none');
+        setReplaceMatching(false);
         setIsImporting(false);
         setImportSource('file');
         setBookmarkTree(null);
@@ -436,9 +365,17 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
         const file = event.target.files?.[0];
         event.target.value = '';
         if (!file) return;
+        setImportPreview(null);
+        setImportFileName(file.name);
+        setSessionAction('none');
+        setReplaceMatching(false);
+        // A new browser has no choices of its own to lose; elsewhere the user decides.
+        setRestoreSettings(groups.length === 0);
 
         const reader = new FileReader();
+        importReader.current = reader;
         reader.onload = (readerEvent) => {
+            if (importReader.current !== reader) return;
             const content = String(readerEvent.target?.result || '');
             const preview = analyzeImportFile({
                 fileName: file.name,
@@ -446,11 +383,10 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
                 existingGroups: groups,
                 duplicateHandling: settings.duplicateHandling,
             });
-            setImportFileName(file.name);
             setImportPreview(preview);
         };
         reader.onerror = () => {
-            setImportFileName(file.name);
+            if (importReader.current !== reader) return;
             setImportPreview({
                 format: 'unsupported',
                 label: t('components.backupStatus.unsupported'),
@@ -482,13 +418,20 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
                     t('settings.backup.importedGroups', { count: bookmarkPreviewGroups.length, tabs: bookmarkPreviewTabCount })
                 );
             } else if (filePreview?.format === 'bluetab-backup') {
-                const result = await importBlueTabBackup(filePreview.backupData);
+                const result = await importBlueTabBackup(filePreview.backupData, sessionAction, { replaceMatching, restoreSettings });
                 onGroupsChange(result.updatedGroups);
                 if (result.updatedSettings) {
                     onSettingsChange(result.updatedSettings);
                 }
-                await CWSReviewPromptService.recordImportCompleted(result.tabCount);
-                ToastManager.getInstance().success(formatBlueTabBackupImportSuccess(result));
+                if (result.tabCount) await CWSReviewPromptService.recordImportCompleted(result.tabCount);
+                const toast = ToastManager.getInstance();
+                const success = [
+                    formatBlueTabBackupImportSuccess(result),
+                    result.sessionWindowsOpened ? t('dialogs.restoreBackup.openedInWindows') : '',
+                ].filter(Boolean).join(' ');
+                const warning = formatBackupRestoreWarning(result);
+                if (warning) toast.warning(`${success} ${warning}`);
+                else toast.success(success);
             } else {
                 if (!filePreview || filePreview.format === 'unsupported') return;
                 const groupsToImport = filePreview.groups || [];
@@ -550,10 +493,13 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
     return (
         <>
             <div>
-                <h3 className="text-base font-semibold text-text-strong flex items-center gap-2 mb-4">
-                    <Shield className="w-5 h-5" />
-                    {t('components.backupStatus.title')}
-                </h3>
+                <div className="flex items-center gap-2 mb-4">
+                    <h3 className="text-base font-semibold text-text-strong flex items-center gap-2">
+                        <Shield className="w-5 h-5" />
+                        {t('components.backupStatus.title')}
+                    </h3>
+                    <BackupExclusions />
+                </div>
 
                 <div className="flex flex-wrap gap-3">
                     <Button
@@ -676,6 +622,53 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
                                                         <ModalTemplateMetric label={t('settings.backup.groups')} value={<bdi dir="ltr">{importPreview.groupCount}</bdi>} />
                                                         <ModalTemplateMetric label={t('sidepanel.tabs')} value={<bdi dir="ltr">{importPreview.tabCount}</bdi>} />
                                                     </ModalTemplateMetricGrid>
+
+                                                    {importPreview.format === 'bluetab-backup' && (
+                                                        <>
+                                                            <p className="text-sm text-muted-foreground">{t('dataSafety.restoreSavedData')}</p>
+                                                            <BackupReplacementChoice checked={replaceMatching} onChange={setReplaceMatching} disabled={isImporting} />
+                                                            {hasBackupSettings((importPreview.backupData ?? {}) as BackupSavedData) && (
+                                                                <BackupSettingsChoice checked={restoreSettings} onChange={setRestoreSettings} disabled={isImporting} />
+                                                            )}
+                                                        </>
+                                                    )}
+
+                                                    {importPreview.session && (
+                                                        <fieldset className="space-y-2">
+                                                            <legend className="text-sm font-medium text-text-strong">
+                                                                {t('settings.backup.sessionTabs')}
+                                                            </legend>
+                                                            <ModalTemplateMetricGrid>
+                                                                <ModalTemplateMetric label={t('settings.backup.sessionWindows')} value={<bdi dir="ltr">{importPreview.session.windowCount}</bdi>} />
+                                                                <ModalTemplateMetric label={t('sidepanel.tabs')} value={<bdi dir="ltr">{importPreview.session.tabCount}</bdi>} />
+                                                            </ModalTemplateMetricGrid>
+                                                            <RadioGroup
+                                                                aria-label={t('settings.backup.sessionTabs')}
+                                                                value={sessionAction}
+                                                                onValueChange={(value: BackupSessionAction) => setSessionAction(value)}
+                                                                disabled={isImporting}
+                                                            >
+                                                                <div className="flex items-center gap-2">
+                                                                    <RadioGroupItem value="none" id="import-session-none" />
+                                                                    <Label htmlFor="import-session-none" className="cursor-pointer">
+                                                                        {t('settings.backup.sessionDoNotOpen')}
+                                                                    </Label>
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <RadioGroupItem value="group" id="import-session-group" />
+                                                                    <Label htmlFor="import-session-group" className="cursor-pointer">
+                                                                        {t('settings.backup.sessionSaveGroups')}
+                                                                    </Label>
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <RadioGroupItem value="window" id="import-session-window" />
+                                                                    <Label htmlFor="import-session-window" className="cursor-pointer">
+                                                                        {t('settings.backup.sessionOpenWindows')}
+                                                                    </Label>
+                                                                </div>
+                                                            </RadioGroup>
+                                                        </fieldset>
+                                                    )}
 
                                                     {importPreview.warnings.map((warning) => (
                                                         <p key={warning} dir="auto" className="text-xs text-text-muted">{warning}</p>

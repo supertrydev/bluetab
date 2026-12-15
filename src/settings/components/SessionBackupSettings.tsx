@@ -1,37 +1,17 @@
-/**
- * @module settings/components/SessionBackupSettings
- *
- * WHY:  Users need to configure automatic session backup: enable/disable,
- *       choose frequency, view backup history, and restore from snapshots.
- *       Without this UI, the backup service would run with no user control
- *       or visibility.
- *
- * WHAT: Settings section with enable/disable toggle, frequency selector
- *       (hourly/daily/weekly/monthly), "Last backup" indicator, and scrollable
- *       backup history with restore buttons.
- *
- * HOW:  - BackupService.getSettings() and BackupService.listSnapshots() on mount
- *       - Toggle calls BackupService.enable() or BackupService.disable()
- *       - Frequency buttons call BackupService.setFrequency(freq)
- *       - Restore button opens RestoreBackupDialog
- *       - Listens to chrome.storage.onChanged for 'backupSettings' and
- *         'sessionBackups' keys for reactive updates
- *       - Automatic backup is enabled monthly by default
- *
- * NOT:  Does not perform backups -- that is BackupService + service-worker.ts.
- *       Does not handle group creation from restore -- BackupService returns data.
- */
-
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isolateBidi } from '@/i18n/bidi';
 import { HardDrive, RotateCw } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { formatCompactPastTime, formatDateTime, formatNumber } from '@/i18n/format';
-import { BackupService, DEFAULT_BACKUP_SETTINGS } from '@/services/backup-service';
+import { BackupService, DEFAULT_BACKUP_SETTINGS, isCompleteBackup } from '@/services/backup-service';
+import { downloadBackupFile } from '@/services/backup-payload';
+import { formatBackupSections } from '@/services/bluetab-backup-import-service';
+import { Button } from '@/components/ui/button';
+import { BackupExclusions } from './BackupExclusions';
 import { RestoreBackupDialog } from '@/components/RestoreBackupDialog';
 import { ToastManager } from '@/components/Toast';
-import type { BackupSnapshot, BackupSettings } from '@/types/productivity';
+import type { BackupSnapshot, BackupSettings, BackupSection } from '@/types/productivity';
 
 type Frequency = BackupSettings['frequency'];
 
@@ -57,6 +37,7 @@ export function SessionBackupSettings() {
   const [settings, setSettings] = useState<BackupSettings>(DEFAULT_BACKUP_SETTINGS);
   const [snapshots, setSnapshots] = useState<BackupSnapshot[]>([]);
   const [restoreTarget, setRestoreTarget] = useState<BackupSnapshot | null>(null);
+  const [isCapturing, setIsCapturing] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [, refreshRelativeTime] = useState(0);
   useEffect(() => {
@@ -86,7 +67,7 @@ export function SessionBackupSettings() {
       }
       if (changes.sessionBackups) {
         const snaps: BackupSnapshot[] = changes.sessionBackups.newValue || [];
-        setSnapshots(snaps.sort((a, b) => b.timestamp - a.timestamp));
+        setSnapshots([...snaps].reverse().sort((a, b) => b.timestamp - a.timestamp));
       }
     };
     chrome.storage.local.onChanged.addListener(listener);
@@ -123,14 +104,47 @@ export function SessionBackupSettings() {
     }
   };
 
+  const handleCapture = async () => {
+    setIsCapturing(true);
+    const toast = ToastManager.getInstance();
+    try {
+      const response: { success: boolean; missingSections?: BackupSection[] } =
+        await chrome.runtime.sendMessage({ action: 'sessionBackup:capture' });
+      if (!response?.success) throw new Error('Capture failed');
+      if (response.missingSections?.length) {
+        toast.warning(t('settings.sessionBackup.capturePartial', { sections: formatBackupSections(response.missingSections) }));
+      } else {
+        toast.success(t('settings.sessionBackup.captureComplete'));
+      }
+    } catch {
+      toast.error(t('settings.sessionBackup.captureFailed'));
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
+  const handleDownload = (snapshot: BackupSnapshot) => {
+    try {
+      const missingSections: BackupSection[] = snapshot.missingSections ?? (snapshot.savedData && !isCompleteBackup(snapshot) ? ['rss'] : []);
+      downloadBackupFile(snapshot.savedData ?? {}, snapshot.timestamp, missingSections, {
+        capturedAt: snapshot.timestamp, windows: snapshot.windows,
+      });
+    } catch (error) {
+      ToastManager.getInstance().error(t('components.backupStatus.exportFailed', { message: isolateBidi((error as Error).message) }));
+    }
+  };
+
   const lastBackup = snapshots.length > 0 ? snapshots[0] : null;
 
   return (
     <div className="pt-4 border-t border-border">
-      <h3 className="text-base font-semibold text-text-strong flex items-center gap-2 mb-4">
-        <HardDrive className="w-5 h-5" />
-        {t('settings.sessionBackup.title')}
-      </h3>
+      <div className="flex items-center gap-2 mb-4">
+        <h3 className="text-base font-semibold text-text-strong flex items-center gap-2">
+          <HardDrive className="w-5 h-5" />
+          {t('settings.sessionBackup.title')}
+        </h3>
+        <BackupExclusions session />
+      </div>
 
       <div className="space-y-6">
         {/* Enable Toggle */}
@@ -177,6 +191,10 @@ export function SessionBackupSettings() {
           </div>
         </div>
 
+        <Button variant="secondary" onClick={handleCapture} disabled={isCapturing}>
+          {t(isCapturing ? 'settings.sessionBackup.capturing' : 'settings.sessionBackup.captureNow')}
+        </Button>
+
         {/* Last Backup Indicator */}
         {lastBackup ? (
           <div className="text-sm text-muted-foreground">
@@ -207,7 +225,7 @@ export function SessionBackupSettings() {
               {snapshots.map((snapshot) => (
                 <div
                   key={snapshot.id}
-                  className="flex items-center justify-between px-3 py-2.5 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm"
                 >
                   <div className="flex flex-col min-w-0 flex-1 me-3">
                     <time dir="ltr" className="text-foreground">
@@ -218,7 +236,13 @@ export function SessionBackupSettings() {
                       {t('settings.sessionBackup.groups', { count: snapshot.totalGroups })}{' '}
                       ({formatBytes(snapshot.sizeBytes)})
                     </span>
+                    {(Boolean(snapshot.missingSections?.length) || (snapshot.savedData && !isCompleteBackup(snapshot))) && (
+                      <span className="text-xs text-warning">{t('settings.sessionBackup.incomplete')}</span>
+                    )}
                   </div>
+                  <Button variant="outline" size="sm" onClick={() => handleDownload(snapshot)}>
+                    {t('common.download')}
+                  </Button>
                   <button
                     onClick={() => setRestoreTarget(snapshot)}
                     className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
@@ -235,6 +259,7 @@ export function SessionBackupSettings() {
 
       {/* Restore Dialog */}
       <RestoreBackupDialog
+        key={restoreTarget?.id}
         open={!!restoreTarget}
         onOpenChange={(open) => {
           if (!open) setRestoreTarget(null);
