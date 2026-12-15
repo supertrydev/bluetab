@@ -33,9 +33,10 @@ interface FloatingButtonTitles {
     summarizeProblem: string;
 }
 
-// Module-level flag: when user clicks dismiss, hide for current page session.
-// On actual page navigation the content script re-runs and resets this to false.
-let isHiddenByUser = false;
+const HIDDEN_ATTRIBUTE = 'data-bluetab-floating-button-hidden';
+const HOST_ID = 'bluetab-floating-button-host';
+const REPLACE_EVENT = 'bluetab:floating-button-replace';
+const lifecycle = new AbortController();
 
 // Store shadow root reference since mode: 'closed' makes host.shadowRoot null
 let closedShadowRoot: ShadowRoot | null = null;
@@ -43,6 +44,7 @@ let currentMainButton: HTMLButtonElement | null = null;
 let currentObservedUrl = location.href;
 let locationObserversInitialized = false;
 let siteMatchRequestVersion = 0;
+let rebuildVersion = 0;
 const EMPTY_BUTTON_TITLES: FloatingButtonTitles = {
     saveThisTab: '',
     matchingDump: '',
@@ -80,24 +82,41 @@ function rememberDumpMatch(response: { relatedDumpPreview?: unknown; relatedDump
     };
 }
 
-// Prevent multiple injections
-if (!(window as any).__BLUETAB_FLOATING_BUTTON_INJECTED__) {
-    (window as any).__BLUETAB_FLOATING_BUTTON_INJECTED__ = true;
-
-    // Don't inject in iframes
-    if (window.self === window.top) {
-        initFloatingButton();
+const page = window as Window & { __bluetabFloatingButton?: { version: string; alive: () => boolean } };
+const version = chrome.runtime.getManifest().version;
+if (window.self === window.top &&
+    !(page.__bluetabFloatingButton?.version === version && page.__bluetabFloatingButton.alive())) {
+    page.__bluetabFloatingButton = { version, alive: isCurrent };
+    // The DOM is shared with old isolated worlds. Let them detach before mounting.
+    document.dispatchEvent(new Event(REPLACE_EVENT));
+    document.getElementById(HOST_ID)?.remove();
+    if (!document.documentElement.hasAttribute(HIDDEN_ATTRIBUTE)) {
+        document.addEventListener(REPLACE_EVENT, stopFloatingButton, { signal: lifecycle.signal });
+        void initFloatingButton().catch(error => {
+            if (isCurrent()) console.warn('[BlueTab][FloatingButton] Failed to initialize', error);
+            stopFloatingButton();
+        });
     }
 }
 
-async function initFloatingButton() {
-    // If user dismissed the button on this page, don't show it
-    if (isHiddenByUser) return;
+function isCurrent(): boolean {
+    return !lifecycle.signal.aborted && Boolean(chrome.runtime?.id);
+}
 
+function stopFloatingButton() {
+    lifecycle.abort();
+    closedShadowRoot?.host.remove();
+    currentMainButton = null;
+    if (relatedDumpBubbleTimer !== null) clearTimeout(relatedDumpBubbleTimer);
+    if (summaryProblemTimer !== null) clearTimeout(summaryProblemTimer);
+}
+
+async function initFloatingButton() {
     let settings: FloatingButtonSettings;
     try {
         settings = await getSettings();
     } catch (error) {
+        if (!isCurrent()) return;
         console.warn('[BlueTab][FloatingButton] Failed to load settings, falling back to defaults', error);
         settings = {
             enabled: true,
@@ -110,6 +129,7 @@ async function initFloatingButton() {
                 titles: EMPTY_BUTTON_TITLES,
         };
     }
+    if (!isCurrent()) return;
 
     if (settings.enabled) {
         // Create and inject the floating button
@@ -117,7 +137,7 @@ async function initFloatingButton() {
     }
 
     // Listen for settings changes (only once, outside createFloatingButton)
-    chrome.runtime.onMessage.addListener((message) => {
+    const onMessage: Parameters<typeof chrome.runtime.onMessage.addListener>[0] = (message) => {
         if (message.type === 'FLOATING_BUTTON_SETTINGS_CHANGED') {
             void rebuildFloatingButton({
                 enabled: message.settings.floatingButtonEnabled ?? true,
@@ -138,15 +158,23 @@ async function initFloatingButton() {
                 typeof message.hasRelatedDump === 'boolean' ? message.hasRelatedDump : undefined,
             );
         }
-    });
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
 
-    chrome.storage.onChanged.addListener((changes, areaName) => {
+    const onStorageChange: Parameters<typeof chrome.storage.onChanged.addListener>[0] = (changes, areaName) => {
         if (areaName !== 'local') return;
         if (changes.settings) {
             showSidePanelInManager = changes.settings.newValue?.showSidePanelInManager === true;
         }
         if (changes.brain_dump_inbox || changes.brain_dump_prefs) void refreshMatchingDumpState();
-    });
+    };
+    chrome.storage.onChanged.addListener(onStorageChange);
+    lifecycle.signal.addEventListener('abort', () => {
+        // Chrome has already detached these events if the context was invalidated.
+        if (!chrome.runtime?.id) return;
+        chrome.runtime.onMessage.removeListener(onMessage);
+        chrome.storage.onChanged.removeListener(onStorageChange);
+    }, { once: true });
 
     setupLocationObservers();
 }
@@ -154,6 +182,7 @@ async function initFloatingButton() {
 async function getSettings(): Promise<FloatingButtonSettings> {
     const baseSettings = await new Promise<FloatingButtonSettings>((resolve) => {
         chrome.runtime.sendMessage({ type: 'GET_FLOATING_BUTTON_SETTINGS', pageUrl: location.href }, (response) => {
+            void chrome.runtime?.lastError;
             if (response) {
                 rememberDumpMatch(response);
                 showSidePanelInManager = response.showSidePanelInManager === true;
@@ -193,14 +222,18 @@ function findFaviconHref(): string | undefined {
 }
 
 async function requestRelatedDumpState(pageUrl: string = location.href): Promise<boolean> {
+    if (!isCurrent()) return false;
     try {
         const response = await new Promise<{ hasRelatedDump?: boolean; relatedDumpPreview?: string; relatedDumpCount?: number } | undefined>((resolve) => {
-            chrome.runtime.sendMessage({ type: 'GET_FLOATING_BUTTON_SITE_MATCH', pageUrl }, resolve);
+            chrome.runtime.sendMessage({ type: 'GET_FLOATING_BUTTON_SITE_MATCH', pageUrl }, response => {
+                void chrome.runtime?.lastError;
+                resolve(response);
+            });
         });
         if (location.href === pageUrl) rememberDumpMatch(response);
         return response?.hasRelatedDump === true;
     } catch (error) {
-        console.warn('[BlueTab][FloatingButton] Failed to resolve Brain Dump site indicator', error);
+        if (isCurrent()) console.warn('[BlueTab][FloatingButton] Failed to resolve Brain Dump site indicator', error);
         return false;
     }
 }
@@ -248,7 +281,7 @@ function maybeShowRelatedDumpBubble() {
             pendingBubbleVisibilityListener = null;
             if (currentMainButton?.classList.contains(MATCHING_DUMP_CLASS)) maybeShowRelatedDumpBubble();
         };
-        document.addEventListener('visibilitychange', pendingBubbleVisibilityListener);
+        document.addEventListener('visibilitychange', pendingBubbleVisibilityListener, { signal: lifecycle.signal });
         return;
     }
 
@@ -367,18 +400,16 @@ function syncObservedUrl(nextUrl: string, hasRelatedDump?: boolean) {
 async function rebuildFloatingButton(
     settings: Omit<FloatingButtonSettings, 'hasRelatedDump'>,
 ) {
-    const existingHost = document.getElementById('bluetab-floating-button-host');
-    existingHost?.remove();
+    const request = ++rebuildVersion;
+    closedShadowRoot?.host.remove();
     currentMainButton = null;
 
     if (!settings.enabled) {
         return;
     }
 
-    createFloatingButton({
-        ...settings,
-        hasRelatedDump: await hasRelatedDumpForCurrentSite(),
-    });
+    const hasRelatedDump = await hasRelatedDumpForCurrentSite();
+    if (request === rebuildVersion) createFloatingButton({ ...settings, hasRelatedDump });
 }
 
 function handleObservedUrlChange(nextUrl: string) {
@@ -398,39 +429,52 @@ function setupLocationObservers() {
     };
 
     const originalPushState = history.pushState;
-    history.pushState = function (this: History, ...args) {
+    const pushState: History['pushState'] = function (this: History, ...args) {
         const result = originalPushState.apply(this, args as Parameters<History['pushState']>);
         emitUrlChange();
         return result;
-    } as History['pushState'];
+    };
+    history.pushState = pushState;
 
     const originalReplaceState = history.replaceState;
-    history.replaceState = function (this: History, ...args) {
+    const replaceState: History['replaceState'] = function (this: History, ...args) {
         const result = originalReplaceState.apply(this, args as Parameters<History['replaceState']>);
         emitUrlChange();
         return result;
-    } as History['replaceState'];
+    };
+    history.replaceState = replaceState;
 
     const syncFromLocation = () => {
+        if (!isCurrent()) {
+            stopFloatingButton();
+            return;
+        }
         handleObservedUrlChange(location.href);
     };
 
     const navigationApi = (window as Window & {
-        navigation?: { addEventListener?: (type: string, listener: EventListener) => void };
+        navigation?: EventTarget;
     }).navigation;
 
-    window.addEventListener(URL_CHANGE_EVENT, syncFromLocation);
-    window.addEventListener('popstate', syncFromLocation);
-    window.addEventListener('hashchange', syncFromLocation);
-    navigationApi?.addEventListener?.('currententrychange', syncFromLocation as EventListener);
-    window.setInterval(syncFromLocation, 750);
+    const { signal } = lifecycle;
+    window.addEventListener(URL_CHANGE_EVENT, syncFromLocation, { signal });
+    window.addEventListener('popstate', syncFromLocation, { signal });
+    window.addEventListener('hashchange', syncFromLocation, { signal });
+    navigationApi?.addEventListener('currententrychange', syncFromLocation, { signal });
+    const poll = window.setInterval(syncFromLocation, 750);
+    signal.addEventListener('abort', () => {
+        clearInterval(poll);
+        if (history.pushState === pushState) history.pushState = originalPushState;
+        if (history.replaceState === replaceState) history.replaceState = originalReplaceState;
+    }, { once: true });
 }
 
 function createFloatingButton(settings: FloatingButtonSettings) {
+    if (!isCurrent() || document.documentElement.hasAttribute(HIDDEN_ATTRIBUTE)) return;
     currentButtonTitles = settings.titles;
     // Create shadow host for style isolation
     const host = document.createElement('div');
-    host.id = 'bluetab-floating-button-host';
+    host.id = HOST_ID;
     host.lang = settings.language;
     host.dir = settings.direction;
     const shadow = host.attachShadow({ mode: 'closed' });
@@ -524,8 +568,8 @@ function createFloatingButton(settings: FloatingButtonSettings) {
     dismissBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        isHiddenByUser = true;
-        host.remove();
+        document.documentElement.setAttribute(HIDDEN_ATTRIBUTE, '');
+        stopFloatingButton();
     });
 
     container.appendChild(row);
@@ -1060,32 +1104,38 @@ function getStyles(position: string, hasTopAction: boolean): string {
 }
 
 // Communication with service worker
-function saveCurrentTab() {
-    chrome.runtime.sendMessage({ type: 'FLOATING_BUTTON_SAVE_THIS_TAB' });
+function sendSave(type: string) {
+    if (!isCurrent()) return;
+    try {
+        void chrome.runtime.sendMessage({ type }).catch(() => {});
+    } catch {
+        // The extension can reload between the check and the call.
+    }
     showSaveAnimation();
+}
+
+function saveCurrentTab() {
+    sendSave('FLOATING_BUTTON_SAVE_THIS_TAB');
 }
 
 function saveTabsToLeft() {
-    chrome.runtime.sendMessage({ type: 'FLOATING_BUTTON_SAVE_TABS_LEFT' });
-    showSaveAnimation();
+    sendSave('FLOATING_BUTTON_SAVE_TABS_LEFT');
 }
 
 function saveTabsToRight() {
-    chrome.runtime.sendMessage({ type: 'FLOATING_BUTTON_SAVE_TABS_RIGHT' });
-    showSaveAnimation();
+    sendSave('FLOATING_BUTTON_SAVE_TABS_RIGHT');
 }
 
 function saveAllOtherTabs() {
-    chrome.runtime.sendMessage({ type: 'FLOATING_BUTTON_SAVE_ALL_OTHER' });
-    showSaveAnimation();
+    sendSave('FLOATING_BUTTON_SAVE_ALL_OTHER');
 }
 
 function saveAllTabs() {
-    chrome.runtime.sendMessage({ type: 'FLOATING_BUTTON_SAVE_ALL_TABS' });
-    showSaveAnimation();
+    sendSave('FLOATING_BUTTON_SAVE_ALL_TABS');
 }
 
 function summarizePageToDump(button: HTMLButtonElement) {
+    if (!isCurrent()) return;
     clearSummaryProblem(button);
     button.classList.add('loading');
     try {
@@ -1101,8 +1151,7 @@ function summarizePageToDump(button: HTMLButtonElement) {
             },
         }, (response?: { success?: boolean; error?: string }) => {
             button.classList.remove('loading');
-            if (chrome.runtime.lastError || !response?.success) {
-                void chrome.runtime.lastError;
+            if (chrome.runtime?.lastError || !response?.success) {
                 showSummaryProblem(button, response?.error);
                 return;
             }

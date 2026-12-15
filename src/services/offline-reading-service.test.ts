@@ -283,6 +283,9 @@ beforeEach(() => {
 // OFFL-05 — Atomic IDB write
 // ============================================================================
 
+/** Test files in one process share navigator, so the stub must not outlive its test. */
+const goOnline = () => Reflect.deleteProperty(navigator, 'onLine');
+
 describe('saveArticleAtomic', () => {
   it('persists article + hero blob in one call', async () => {
     const article = makeArticle();
@@ -1043,7 +1046,6 @@ describe('subscribeBatch — per-batch scoping', () => {
 
 describe('enqueueExtraction — offline guard', () => {
   let saveSpy: jest.SpyInstance;
-  let originalOnline: PropertyDescriptor | undefined;
 
   beforeEach(() => {
     const sendMessageMock = jest.fn(async () => ({
@@ -1070,22 +1072,12 @@ describe('enqueueExtraction — offline guard', () => {
     saveSpy = jest.spyOn(OfflineReadingService, 'saveArticleAtomic').mockResolvedValue(undefined);
 
     // Stub navigator.onLine = false so the offline guard kicks in.
-    originalOnline = Object.getOwnPropertyDescriptor(
-      Object.getPrototypeOf(navigator) ?? navigator,
-      'onLine',
-    );
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
   });
 
   afterEach(() => {
     saveSpy.mockRestore();
-    if (originalOnline) {
-      Object.defineProperty(
-        Object.getPrototypeOf(navigator) ?? navigator,
-        'onLine',
-        originalOnline,
-      );
-    }
+    goOnline();
   });
 
   it('treats network_error as terminal when offline — no retry setTimeout', async () => {
@@ -1116,7 +1108,6 @@ describe('enqueueExtraction — offline guard', () => {
 
 describe('retryFailed', () => {
   let enqueueSpy: jest.SpyInstance;
-  let originalOnline: PropertyDescriptor | undefined;
 
   beforeEach(() => {
     // Clear any in-memory failure state from prior tests so we start clean.
@@ -1124,23 +1115,13 @@ describe('retryFailed', () => {
     enqueueSpy = jest.spyOn(OfflineReadingService, 'enqueueExtraction').mockResolvedValue('batch-mock');
 
     // Force offline so processJob records terminal failures we can retry.
-    originalOnline = Object.getOwnPropertyDescriptor(
-      Object.getPrototypeOf(navigator) ?? navigator,
-      'onLine',
-    );
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
   });
 
   afterEach(() => {
     enqueueSpy.mockRestore();
     OfflineReadingService.clearFailures();
-    if (originalOnline) {
-      Object.defineProperty(
-        Object.getPrototypeOf(navigator) ?? navigator,
-        'onLine',
-        originalOnline,
-      );
-    }
+    goOnline();
   });
 
   it('re-enqueues from the transient failure map when a failure exists', async () => {
@@ -1274,14 +1255,9 @@ describe('concurrent enqueueExtraction — no double-processing', () => {
 });
 
 describe('clearFailures + getFailures', () => {
-  let originalOnline: PropertyDescriptor | undefined;
 
   beforeEach(() => {
     OfflineReadingService.clearFailures();
-    originalOnline = Object.getOwnPropertyDescriptor(
-      Object.getPrototypeOf(navigator) ?? navigator,
-      'onLine',
-    );
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
 
     const chromeMock = {
@@ -1310,13 +1286,7 @@ describe('clearFailures + getFailures', () => {
 
   afterEach(() => {
     OfflineReadingService.clearFailures();
-    if (originalOnline) {
-      Object.defineProperty(
-        Object.getPrototypeOf(navigator) ?? navigator,
-        'onLine',
-        originalOnline,
-      );
-    }
+    goOnline();
   });
 
   it('getFailures returns failure records produced by terminal failures', async () => {

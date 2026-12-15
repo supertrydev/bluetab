@@ -21,10 +21,14 @@
  */
 
 import type { RSSBackup } from './rss';
-import type { TabGroup, Tag, Project } from '@/types/models';
-import type { BrainDumpEntry } from '@/types/adhd';
-import type { ArchiveStorage } from '@/types/archive';
-import type { NotificationSound } from '@/types/rss';
+import type { TabGroup, Tag, Project, Settings, PinSettings } from '@/types/models';
+import type { ADHDSettings, BrainDumpEntry, BrainDumpPrefs } from '@/types/adhd';
+import type { ArchivedGroup, ArchiveStorage } from '@/types/archive';
+import type { NotificationSound, RSSSettings } from '@/types/rss';
+import type { AISettings } from '@/types/ai';
+import type { BluetSharedRef } from '@/types/bluet';
+import type { FlowSettings } from '@/types/flow';
+import type { TextSizeSettings } from '@/types/text-size';
 import type { GroupMemoryData } from '@/utils/group-memory-storage';
 
 // ---------------------------------------------------------------------------
@@ -151,15 +155,34 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
 // ---------------------------------------------------------------------------
 
 export interface BackupSavedData {
-  groups: TabGroup[];
-  tags: Tag[];
-  projects: Project[];
-  brain_dump_inbox: BrainDumpEntry[];
-  archivedGroups: ArchiveStorage | null;
+  groups?: TabGroup[];
+  tags?: Tag[];
+  projects?: Project[];
+  brain_dump_inbox?: BrainDumpEntry[];
+  reminders?: Reminder[];
+  archives?: Record<string, ArchivedGroup>;
+  /** Legacy session snapshots stored archives with their storage metadata. */
+  archivedGroups?: ArchiveStorage | null;
   groupMemory?: GroupMemoryData;
-  /** Absent in snapshots from before feeds were backed up. */
   rss?: RSSBackup;
+  flowSettings?: Partial<FlowSettings>;
+  pinSettings?: PinSettings;
+  collapsedGroups?: Record<string, boolean>;
+  layoutMode?: string;
+  settings?: Settings;
+  textSettings?: Partial<TextSizeSettings>;
+  adhd_settings?: ADHDSettings;
+  focusSettings?: FocusSettings;
+  pomodoroSettings?: PomodoroSettings;
+  reminderSettings?: ReminderSettings;
+  ai_settings?: Partial<AISettings>;
+  rssSettings?: RSSSettings;
+  brain_dump_prefs?: BrainDumpPrefs;
+  backupSettings?: BackupSettings;
+  bluet_shared_refs?: BluetSharedRef[];
 }
+
+export type BackupSection = Exclude<keyof BackupSavedData, 'archivedGroups'> | 'windows' | 'tabGroups';
 
 export interface BackupSnapshot {
   id: string;
@@ -167,6 +190,8 @@ export interface BackupSnapshot {
   windows: BackupWindow[];
   /** Absent in legacy, browser-only snapshots. Archive data stays encrypted. */
   savedData?: BackupSavedData;
+  /** An empty list marks a complete capture. Older snapshots predate this marker. */
+  missingSections?: BackupSection[];
   totalTabs: number;
   totalGroups: number;
   sizeBytes: number;
@@ -178,6 +203,13 @@ export interface BackupWindow {
   tabs: BackupTab[];
   tabGroups: BackupTabGroup[];
 }
+
+export interface BackupSession {
+  capturedAt: number;
+  windows: BackupWindow[];
+}
+
+export type BackupSessionAction = 'none' | 'group' | 'window';
 
 export interface BackupTab {
   url: string;

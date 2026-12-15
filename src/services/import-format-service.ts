@@ -1,3 +1,6 @@
+import { t } from '@/i18n';
+import { isNewerBackupFormat } from './backup-payload';
+import { parseBackupSession } from './backup-session';
 import type { Settings, TabGroup, TabItem } from '@/types/models';
 import {
   convertToTabGroups,
@@ -25,6 +28,7 @@ export interface ImportAnalysis extends ImportDetection {
   warnings: string[];
   groups?: TabGroup[];
   backupData?: unknown;
+  session?: { windowCount: number; tabCount: number };
   error?: string;
 }
 
@@ -66,7 +70,7 @@ export function detectImportFormat(fileName: string, content: string): ImportDet
   if (normalizedName.endsWith('.json') || trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       const parsed = JSON.parse(trimmed);
-      if (isBlueTabBackupPayload(parsed)) {
+      if (isNewerBackupFormat(parsed) || isBlueTabBackupPayload(parsed)) {
         return { format: 'bluetab-backup', label: FORMAT_LABELS['bluetab-backup'] };
       }
       if (countGenericJsonTabs(parsed) > 0) {
@@ -105,8 +109,12 @@ export function analyzeImportFile({
   if (detection.format === 'bluetab-backup') {
     try {
       const backupData = JSON.parse(content);
+      if (isNewerBackupFormat(backupData)) return unsupported(t('components.backupStatus.newerFormat'));
+      const session = 'session' in backupData ? parseBackupSession(backupData.session) : undefined;
+      if (session === null && !Array.isArray(backupData.groups)) return unsupported(t('components.backupStatus.invalidBackup'));
       const groups = getBackupGroups(backupData);
       const tabCount = groups.reduce((sum, group) => sum + getTabsArray(group).length, 0);
+      const windows = session?.session.windows.filter(window => window.tabs.length > 0);
 
       return {
         ...detection,
@@ -114,7 +122,14 @@ export function analyzeImportFile({
         tabCount,
         skippedInvalidUrls: [],
         skippedDuplicates: [],
-        warnings: [],
+        warnings: [
+          ...(session === null ? [t('components.backupStatus.invalidSession')] : []),
+          ...(session?.skippedTabs ? [t('components.backupStatus.skippedSessionTabs', { count: session.skippedTabs })] : []),
+        ],
+        session: windows?.length ? {
+          windowCount: windows.length,
+          tabCount: windows.reduce((sum, window) => sum + window.tabs.length, 0),
+        } : undefined,
         backupData,
       };
     } catch {
@@ -212,9 +227,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isBlueTabBackupPayload(value: unknown): boolean {
-  if (!isRecord(value) || !Array.isArray(value.groups)) return false;
+  if (!isRecord(value)) return false;
+  if ('session' in value && (typeof value.formatVersion === 'number' || isRecord(value.session))) return true;
+  if (!Array.isArray(value.groups)) return false;
 
-  return typeof value.version === 'string'
+  return typeof value.formatVersion === 'number'
+    || typeof value.version === 'string'
     || typeof value.exportedAt === 'number'
     || isRecord(value.settings)
     || isRecord(value.pinSettings)

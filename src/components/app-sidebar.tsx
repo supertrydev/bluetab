@@ -27,6 +27,8 @@ import {
 import type { Project } from '../types/models'
 import { useTranslation } from 'react-i18next'
 import { useDirection } from '@radix-ui/react-direction'
+import { IS_FIREFOX } from '@/platform/browser-target'
+import { UpdateNotice } from '@/options/components/UpdateNotice'
 
 export type ActivePage = "groups" | "flow" | "settings" | "account" | "statistics" | "help" | "feeds" | "wrapped" | "offline-reading"
 
@@ -114,6 +116,7 @@ const getNavData = (
 })
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
+    updateHash?: string
     onSaveAllTabs?: () => void
     onSaveSuspendedTabs?: () => void
     onOrganizeGroups?: () => void
@@ -132,6 +135,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 }
 
 export function AppSidebar({
+    updateHash,
     onSaveAllTabs,
     onSaveSuspendedTabs,
     onOrganizeGroups,
@@ -184,6 +188,7 @@ export function AppSidebar({
                 />
             </SidebarContent>
             <SidebarFooter>
+                {!IS_FIREFOX && updateHash !== undefined && <UpdateNotice hash={updateHash} />}
                 <NavUser />
             </SidebarFooter>
             <SidebarRail />

@@ -39,15 +39,15 @@ describe('Help changelog', () => {
   }
 
   it.each<[SupportedLanguage, string, string]>([
-    ['en', 'Previous versions', 'Browse archives on a timeline and filter them by date, protection or tag.'],
-    ['tr', '\u00d6nceki s\u00fcr\u00fcmler', 'Ar\u015fivlerini zaman \u00e7izelgesinde gez; tarihe, korumaya veya etikete g\u00f6re s\u00fcz.'],
-    ['es', 'Versiones anteriores', 'Explora los archivos en una línea de tiempo y fíltralos por fecha, protección o etiqueta.'],
-    ['pt-BR', 'Versões anteriores', 'Navegue pelos arquivos em uma linha do tempo e filtre por data, prote\u00e7ão ou etiqueta.'],
-    ['id', 'Versi sebelumnya', 'Jelajahi arsip dalam linimasa dan saring menurut tanggal, perlindungan, atau tag.'],
-    ['ar', 'الإصدارات السابقة', 'تصفّح الأرشيف على خط زمني وصفِّه حسب التاريخ أو الحماية أو الوسم.'],
+    ['en', 'Previous versions', 'Backups now include notes, reminders, protected archives and settings, and restoring one keeps everything you added since.'],
+    ['tr', '\u00d6nceki s\u00fcr\u00fcmler', 'Yedekler art\u0131k notlar\u0131n\u0131, hat\u0131rlat\u0131c\u0131lar\u0131n\u0131, parolal\u0131 ar\u015fivlerini ve ayarlar\u0131n\u0131 da i\u00e7erir; geri y\u00fckledi\u011finde sonradan eklediklerin silinmez.'],
+    ['es', 'Versiones anteriores', 'Las copias de seguridad ahora incluyen notas, recordatorios, archivos protegidos y ajustes, y al restaurarlas se conserva todo lo que añadiste después.'],
+    ['pt-BR', 'Versões anteriores', 'Os backups agora incluem notas, lembretes, arquivos protegidos e configura\u00e7ões, e a restaura\u00e7ão mantém tudo o que você adicionou depois.'],
+    ['id', 'Versi sebelumnya', 'Cadangan kini mencakup catatan, pengingat, arsip terlindungi, dan pengaturan, dan memulihkannya tetap menyimpan semua yang Anda tambahkan setelahnya.'],
+    ['ar', 'الإصدارات السابقة', 'تشمل النسخ الاحتياطية الآن الملاحظات والتذكيرات والأرشيفات المحمية والإعدادات، وتحافظ الاستعادة على كل ما أضفته بعدها.'],
   ])('shows the releases newest first and localized notes in %s', async (language, label, firstItem) => {
     const panel = await openChangelog(language);
-    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v2.2.0', 'v2.1.0', 'v2.0.0', 'v1.0.7']);
+    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v2.3.0', 'v2.2.0', 'v2.1.0', 'v2.0.0', 'v1.0.7']);
     expect(panel.textContent).toContain('2026-11');
     const items = Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent);
     expect(items).toHaveLength(4);
@@ -66,14 +66,14 @@ describe('Help changelog', () => {
   it('renders the user-facing notes of the newest release', async () => {
     const panel = await openChangelog('en');
     expect(Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent)).toEqual([
-      'Browse archives on a timeline and filter them by date, protection or tag.',
-      'Brain Dump keeps every note; it no longer removes the oldest after 200.',
-      'Changes from AI apps made while Bluetab was closed are applied the next time it opens.',
-      'Restoring a backup brings back what is missing and leaves everything else as it is.',
+      'Backups now include notes, reminders, protected archives and settings, and restoring one keeps everything you added since.',
+      'Cloud Sync (Pro) now covers feeds, starred articles and archives without a password.',
+      'Chrome and Brave apply updates without a restart and show Bluetab\'s notifications again.',
+      'Items you delete on one device stay deleted on the others, and Visible Tab Limit always takes effect at once.',
     ]);
   });
 
-  it.each(['2.2.0', '2.1.0', '2.0.0', '1.0.7'])('opens Changes and focuses version %s from the notification URL', async (version) => {
+  it.each(['2.3.0', '2.2.0', '2.1.0', '2.0.0', '1.0.7'])('opens Changes and focuses version %s from the notification URL', async (version) => {
     window.history.replaceState(null, '', `#help?tab=changelog&version=${version}`);
     await initI18n({ language: 'en' });
     await act(async () => root.render(<HelpPage sidebarTrigger={null} />));

@@ -9,9 +9,13 @@
  *       event page has DOM access) can run the same handlers directly.
  */
 
-import { handleOffscreenMessage } from './offscreen-handlers';
+import { handleOffscreenMessage, hasOffscreenWork } from './offscreen-handlers';
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'OFFSCREEN_UPDATE_BUSY') {
+    sendResponse(hasOffscreenWork());
+    return;
+  }
   const pending = handleOffscreenMessage(message);
   if (!pending) return;
   if (message?.type === 'PLAY_NOTIFICATION_DING') return;

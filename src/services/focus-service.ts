@@ -24,6 +24,7 @@
  *       Does not manage the Settings UI for configuring presets.
  */
 
+import { DEFAULT_FOCUS_STATE, getFocusState } from './focus-state';
 import {
   FOCUS_PRESETS,
   FOCUS_RULE_ID_START,
@@ -36,7 +37,7 @@ import { ADHDService } from '@/services/adhd-service';
 import type { FocusSettings, FocusState, PomodoroState } from '@/types/productivity';
 
 const LOG_PREFIX = '[BlueTab][FocusService]';
-const DEFAULT_FOCUS_STATE: FocusState = { isActive: false, activatedAt: 0 };
+
 
 function escapeForDnrRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -465,8 +466,7 @@ export class FocusService {
    * Returns default inactive state if nothing stored.
    */
   static async getState(): Promise<FocusState> {
-    const state = await Storage.get<FocusState>('focusState');
-    return state ?? DEFAULT_FOCUS_STATE;
+    return getFocusState();
   }
 
   /**

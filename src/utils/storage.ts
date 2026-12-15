@@ -14,7 +14,7 @@ export class Storage {
         });
     }
 
-    static async get<T>(key: string): Promise<T | null> {
+    static async get<T>(key: string, options?: { throwOnError?: boolean }): Promise<T | null> {
         try {
             const result = await this.withCallback<Record<string, T | undefined>>((resolve, reject) => {
                 try {
@@ -36,16 +36,21 @@ export class Storage {
             }
             return null;
         } catch (error) {
+            if (options?.throwOnError) throw error;
             console.error('Storage get error:', error);
             return null;
         }
     }
 
     static async set(key: string, value: any): Promise<void> {
+        await this.setMany({ [key]: value });
+    }
+
+    static async setMany(values: Record<string, unknown>): Promise<void> {
         try {
             await this.withCallback<void>((resolve, reject) => {
                 try {
-                    chrome.storage.local.set({ [key]: value }, () => {
+                    chrome.storage.local.set(values, () => {
                         const runtimeError = chrome.runtime?.lastError;
                         if (runtimeError) {
                             reject(new Error(runtimeError.message));
@@ -100,7 +105,8 @@ export class Storage {
     static async atomicUpdate<T>(
         key: string,
         updater: (current: T | null) => T | Promise<T>,
-        fallback: T | null = null
+        fallback: T | null = null,
+        options?: { skipUnchanged?: boolean; throwOnError?: boolean },
     ): Promise<T> {
         const previous = this.locks.get(key) || Promise.resolve();
         let release!: () => void;
@@ -112,9 +118,11 @@ export class Storage {
 
         await previous;
         try {
-            const current = await this.get<T>(key);
+            const current = options?.throwOnError
+                ? await this.get<T>(key, options)
+                : await this.get<T>(key);
             const next = await updater(current ?? fallback);
-            await this.set(key, next);
+            if (!options?.skipUnchanged || next !== (current ?? fallback)) await this.set(key, next);
             return next;
         } finally {
             release();

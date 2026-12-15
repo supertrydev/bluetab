@@ -20,6 +20,12 @@ import { Readability } from '@mozilla/readability';
 import DOMPurify from 'dompurify';
 import type { OfflineExtractionResult } from '@/types/offline-reading';
 
+let pendingWork = 0;
+
+export function hasOffscreenWork(): boolean {
+  return pendingWork > 0;
+}
+
 /**
  * Lifecycle serialization note:
  *
@@ -44,6 +50,7 @@ export function handleOffscreenMessage(message: unknown): Promise<unknown> | und
     return Promise.resolve(undefined);
   }
   if (msg?.type === 'EXTRACT_OFFLINE_ARTICLE') {
+    pendingWork++;
     return extractArticle(msg.url as string, msg.html as string | undefined).catch(
       (err: unknown) =>
         ({
@@ -51,7 +58,7 @@ export function handleOffscreenMessage(message: unknown): Promise<unknown> | und
           failureBucket: 'network_error',
           error: String(err),
         }) as OfflineExtractionResult,
-    );
+    ).finally(() => { pendingWork--; });
   }
   return undefined;
 }
@@ -60,7 +67,19 @@ export function playSound(name: string): void {
   const url = chrome.runtime.getURL(`src/assets/sounds/${name}.mp3`);
   const audio = new Audio(url);
   audio.volume = 0.5;
+  pendingWork++;
+  let playing = true;
+  const finished = () => {
+    if (!playing) return;
+    playing = false;
+    audio.removeEventListener('ended', finished);
+    audio.removeEventListener('error', finished);
+    pendingWork--;
+  };
+  audio.addEventListener('ended', finished);
+  audio.addEventListener('error', finished);
   audio.play().catch((err) => {
+    finished();
     console.error('[BlueTab][Offscreen] Failed to play sound:', err);
   });
 }

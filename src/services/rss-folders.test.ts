@@ -8,16 +8,17 @@ import { discoverFeedLinks } from './rss-discovery';
 import type { RSSArticle, RSSFeed, RSSFolder, RSSSettings } from '@/types/rss';
 
 const store = new Map<string, unknown>();
-jest.mock('@/utils/storage', () => ({
-  Storage: {
+jest.mock('@/utils/storage', () => {
+  const { Storage } = jest.requireActual<typeof import('@/utils/storage')>('@/utils/storage');
+  return { Storage: Object.assign(Storage, {
     get: jest.fn(async (key: string) => {
       const value = store.get(key);
       return value === undefined ? null : JSON.parse(JSON.stringify(value));
     }),
     set: jest.fn(async (key: string, value: unknown) => { store.set(key, JSON.parse(JSON.stringify(value))); }),
     remove: jest.fn(async (key: string) => { store.delete(key); }),
-  },
-}));
+  }) };
+});
 
 const feed = (id: string, over: Partial<RSSFeed> = {}): RSSFeed => ({
   id, url: `https://${id}.example/feed`, title: id, description: '', siteUrl: `https://${id}.example`, faviconUrl: '',

@@ -31,7 +31,8 @@
     "selected": "Seleccionado",
     "copy": "Copiar",
     "loading": "Cargando...",
-    "tabsCount": "{{count}} pestañas",
+    "tabsCount_one": "{{count}} pestaña",
+    "tabsCount_other": "{{count}} pestañas",
     "previewSound": "Previsualizar sonido",
     "minuteShort": "min",
     "sounds": {
@@ -47,7 +48,8 @@
       "breeze": "Brisa"
     },
     "unknownError": "error desconocido",
-    "version": "Versión {{version}}"
+    "version": "Versión {{version}}",
+    "download": "Descargar"
   },
   "document": {
     "sidepanelTitle": "Panel lateral de Bluetab",
@@ -430,6 +432,7 @@
       "importGroupButton_other": "Importar {{count}} grupos",
       "import": "Importar",
       "exportBackup": "Exportar copia de seguridad",
+      "encryptedArchives": "Las copias de seguridad locales incluyen los archivos protegidos con contraseña, que siguen cifrados y solo se pueden abrir con su contraseña.",
       "exportHtml": "Exportar HTML",
       "importBackup": "Importar copia de seguridad",
       "clearAllData": "Borrar todos los datos",
@@ -445,7 +448,41 @@
       "separateGroups": "Grupos separados",
       "oneGroupPerFolder": "Un grupo por carpeta",
       "mergeIntoOne": "Combinar en uno",
-      "flattenBookmarks": "Aplanar todos los marcadores"
+      "flattenBookmarks": "Aplanar todos los marcadores",
+      "exclusions": {
+        "title": "Qué se excluye de las copias",
+        "description": "Estos elementos quedan fuera de las copias de seguridad locales.",
+        "sessionDescription": "Las copias de sesión se guardan en este navegador y se borran al quitar la extensión. Descarga un archivo de copia para conservarlo en otro lugar. El archivo descargado incluye las ventanas, las pestañas y los grupos de pestañas de esa copia.",
+        "activity": {
+          "title": "Estadísticas, Wrapped e historial de Pomodoro",
+          "description": "Tus estadísticas de navegación, resúmenes de Wrapped y sesiones anteriores de Pomodoro se quedan en este navegador."
+        },
+        "chats": {
+          "title": "Chats de IA",
+          "description": "Tus conversaciones con la IA se quedan en este navegador."
+        },
+        "accounts": {
+          "title": "Integraciones e inicios de sesión",
+          "description": "Vuelve a conectar las integraciones y a iniciar sesión en el otro dispositivo."
+        },
+        "articles": {
+          "title": "Artículos sin estrella y copias sin conexión",
+          "description": "Las copias guardan los artículos destacados. Las copias sin conexión y los textos guardados en el lector se quedan en este navegador."
+        },
+        "openWindows": {
+          "title": "Ventanas y pestañas abiertas",
+          "description": "Usa la copia de sesión para guardar tus ventanas, pestañas y grupos de pestañas del navegador."
+        },
+        "privateWindows": {
+          "title": "Ventanas y pestañas privadas",
+          "description": "Las copias de sesión excluyen las ventanas abiertas en modo privado o de incógnito."
+        }
+      },
+      "sessionTabs": "Sesión del navegador",
+      "sessionWindows": "Ventanas",
+      "sessionDoNotOpen": "Omitir las pestañas",
+      "sessionSaveGroups": "Guardar como grupos",
+      "sessionOpenWindows": "Abrir en ventanas nuevas"
     },
     "mcp": {
       "title": "Apps de IA (MCP)",
@@ -835,12 +872,12 @@
     "sessionBackup": {
       "title": "Copia de seguridad de sesiones",
       "enableTitle": "Activar copia de seguridad automática de sesiones",
-      "enableDescription": "Guarda periódicamente tus grupos, etiquetas, proyectos, entradas de Brain Dump, archivos y ventanas abiertas del navegador. Los archivos protegidos con contraseña permanecen cifrados.",
+      "enableDescription": "Guarda periódicamente tus pestañas y ventanas abiertas, grupos guardados, etiquetas, proyectos, notas de Brain Dump, recordatorios, memoria de grupos, fuentes, archivos sin contraseña, reglas de Flow y ajustes. El archivo descargado incluye las ventanas, las pestañas y los grupos de pestañas de esa copia. Las ventanas privadas quedan fuera.",
       "frequency": "Frecuencia",
       "lastBackup": "Última copia: {{time}}",
       "history": "Historial de copias de seguridad",
       "emptyEnabled": "Aún no hay copias. La primera se ejecutará automáticamente.",
-      "emptyDisabled": "Aún no hay copias. Activa la copia de seguridad arriba para empezar.",
+      "emptyDisabled": "Todavía no hay copias. Haz una ahora o activa las copias automáticas.",
       "enabledToast": "Copia de seguridad de sesiones activada",
       "disabledToast": "Copia de seguridad de sesiones desactivada",
       "toggleError": "No se pudo cambiar la copia de seguridad",
@@ -856,7 +893,13 @@
       "tabs_other": "{{count}} pestañas",
       "groups_one": "{{count}} grupo",
       "groups_other": "{{count}} grupos",
-      "noBackupYet": "Aún no hay copias de seguridad"
+      "noBackupYet": "Aún no hay copias de seguridad",
+      "captureNow": "Hacer copia ahora",
+      "capturing": "Guardando copia…",
+      "captureComplete": "Copia de la sesión guardada",
+      "capturePartial": "Copia de la sesión guardada. Faltan estas secciones: {{sections}}.",
+      "captureFailed": "No se pudo guardar la copia de la sesión.",
+      "incomplete": "Copia incompleta"
     },
     "distractionScan": {
       "title": "Dominios sugeridos por IA",
@@ -1321,7 +1364,8 @@
     "searchPlaceholder": "Buscar grupos, pestañas o en la web...",
     "groupLabel": "Grupo",
     "tabLabel": "Pestaña",
-    "tabsCount": "{{count}} pestañas"
+    "tabsCount_one": "{{count}} pestaña",
+    "tabsCount_other": "{{count}} pestañas"
   },
   "popup": {
     "saveAllTabs": "Guardar todas las pestañas",
@@ -1334,7 +1378,8 @@
     "collapseGroup": "Contraer grupo",
     "expandGroupAria": "Expandir el grupo {{name}} con {{count}} pestañas",
     "collapseGroupAria": "Contraer el grupo {{name}} con {{count}} pestañas",
-    "tabsCount": "{{count}} pestañas",
+    "tabsCount_one": "{{count}} pestaña",
+    "tabsCount_other": "{{count}} pestañas",
     "moreTags": "+{{count}} más",
     "moreTabs": "+{{count}} pestañas más",
     "deleteGroupTitle": "Eliminar grupo",
@@ -1362,7 +1407,7 @@
       "passwordWarning": "Si olvidas la contraseña, no podrás recuperar los datos archivados.",
       "passwordLabel": "Contraseña",
       "passwordPlaceholder": "Introduce una contraseña segura",
-      "passwordHelp": "Usa 8 caracteres o más con mayúsculas, minúsculas, números y símbolos",
+      "passwordHelp": "Usa 12 caracteres o más con mayúsculas, minúsculas, números y símbolos",
       "confirmPasswordLabel": "Confirmar contraseña",
       "confirmPasswordPlaceholder": "Confirma tu contraseña",
       "passwordHintLabel": "Pista de contraseña",
@@ -1379,7 +1424,7 @@
       "errors": {
         "selectGroup": "Selecciona al menos un grupo para archivar",
         "passwordRequired": "La contraseña es obligatoria",
-        "passwordMin": "La contraseña debe tener al menos 8 caracteres",
+        "passwordMin": "La contraseña debe tener al menos 12 caracteres",
         "passwordMismatch": "Las contraseñas no coinciden",
         "submit": "No se pudo crear el archivo"
       }
@@ -1638,6 +1683,10 @@
         "featureButton": "Sugerir una función"
       },
       "changelog": {
+        "v2_3_0_1": "Las copias de seguridad ahora incluyen notas, recordatorios, archivos protegidos y ajustes, y al restaurarlas se conserva todo lo que añadiste después.",
+        "v2_3_0_2": "La sincronización en la nube (Pro) ahora incluye feeds, artículos destacados y archivos sin contraseña.",
+        "v2_3_0_3": "Chrome y Brave aplican las actualizaciones sin reiniciar y vuelven a mostrar las notificaciones de Bluetab.",
+        "v2_3_0_4": "Lo que eliminas en un dispositivo ya no vuelve a aparecer en los demás, y Límite de pestañas visibles siempre se aplica al momento.",
         "v2_2_0_1": "Explora los archivos en una línea de tiempo y fíltralos por fecha, protección o etiqueta.",
         "v2_2_0_2": "Brain Dump guarda todas las notas; ya no borra las más antiguas al pasar de 200.",
         "v2_2_0_3": "Los cambios de las apps de IA hechos con Bluetab cerrado se aplican la próxima vez que se abre.",
@@ -2782,7 +2831,8 @@
       "restoredCount_other": "Restaurado {{count}} veces",
       "archiveDate": "Fecha de archivo",
       "tabCount": "Número de pestañas",
-      "tabsCount": "{{count}} pestañas",
+      "tabsCount_one": "{{count}} pestaña",
+      "tabsCount_other": "{{count}} pestañas",
       "moreTabs": "+{{count}} pestañas más",
       "lastAccessed": "Último acceso: {{date}}",
       "viewArchive": "Ver archivo",
@@ -2847,7 +2897,11 @@
       "saveAsGroupTitle": "Guardar como grupo de Bluetab",
       "saveAsGroupDescription": "Guarda todas las pestañas como un grupo nuevo en tu colección de Bluetab",
       "openInWindowTitle": "Abrir en una ventana nueva",
-      "openInWindowDescription": "Abre todas las pestañas en ventanas nuevas del navegador y recrea los grupos"
+      "openInWindowDescription": "Abre todas las pestañas en ventanas nuevas del navegador y recrea los grupos",
+      "alsoSettings": "Restaurar también los ajustes",
+      "savedDataOnly": "Restaurar solo los datos guardados",
+      "savedDataRestored": "Datos guardados restaurados",
+      "alsoSettingsNote": "Se reemplazan tus ajustes actuales, como los sitios bloqueados y el tema."
     },
     "cwsReview": {
       "title": "¿Te gusta Bluetab?",
@@ -2890,6 +2944,10 @@
     }
   },
   "components": {
+    "extensionUpdate": {
+      "ready": "Bluetab {{version}} está listo",
+      "updateNow": "Actualizar ahora"
+    },
     "floatingButton": {
       "saveThisTab": "Guardar esta pestaña (mantén pulsado para guardar todas las pestañas)",
       "matchingDump": "Guardar esta pestaña (se encontró un Dump coincidente para este sitio)",
@@ -3062,7 +3120,7 @@
       "unknownError": "Error desconocido"
     },
     "sync": {
-      "tagline": "Sincroniza tus pestañas de forma segura entre dispositivos con cifrado de extremo a extremo.",
+      "tagline": "Sincroniza tus pestañas, fuentes RSS y archivos sin contraseña entre dispositivos con cifrado de extremo a extremo.",
       "proTitle": "La sincronización en la nube es una función de Bluetab Pro",
       "proDescription": "Conecta varios dispositivos, mantén tus grupos sincronizados automáticamente y recupera el acceso con tu contraseña de sincronización al iniciar sesión en un navegador nuevo.",
       "exclusions": "Exclusiones de sincronización",
@@ -3113,10 +3171,10 @@
       "exclusionsItems": {
         "integrationsTitle": "Tokens de integración y sesiones de cuenta",
         "integrationsDescription": "Los tokens OAuth, indicadores de reconexión, sesiones de proveedores y credenciales de cuentas de integración permanecen en el dispositivo.",
-        "rssTitle": "Suscripciones RSS y caché de artículos",
-        "rssDescription": "Las preferencias de notificación se sincronizan, pero las URL de las fuentes, los artículos obtenidos, el estado leído/destacado y el contenido en caché permanecen locales.",
-        "archiveTitle": "Almacenamiento de archivos y lecturas sin conexión",
-        "archiveDescription": "Los archivos a largo plazo, las cargas cifradas y los artículos guardados sin conexión no se copian entre dispositivos.",
+        "rssTitle": "Artículos sin destacar, estado de lectura y copias para el lector",
+        "rssDescription": "Los artículos que no has destacado, su estado de lectura y las copias guardadas para el lector se quedan en este dispositivo.",
+        "archiveTitle": "Archivos protegidos con contraseña y lecturas sin conexión",
+        "archiveDescription": "Los archivos con contraseña y los artículos que has guardado para leer sin conexión se quedan en este dispositivo.",
         "runtimeTitle": "Historial de ejecución y estado temporal",
         "runtimeDescription": "Las sesiones Pomodoro/Concentración activas, el historial de Pomodoro, las estadísticas, las capturas de Wrapped y las copias de sesiones permanecen locales.",
         "aiTitle": "Conversaciones de IA y cachés locales",
@@ -3203,7 +3261,7 @@
       "skippedInvalid_other": "Se omitieron {{count}} filas no válidas.",
       "skippedDuplicate_one": "Se omitió {{count}} URL duplicada.",
       "skippedDuplicate_other": "Se omitieron {{count}} URL duplicadas.",
-      "exportComplete": "Copia de seguridad completa exportada",
+      "exportComplete": "Copia de seguridad exportada",
       "exportFailed": "No se pudo exportar: {{message}}",
       "htmlComplete": "La exportación HTML se completó correctamente",
       "htmlFailed": "No se pudo exportar el HTML: {{message}}",
@@ -3212,7 +3270,64 @@
       "bookmarkPermissionRequired": "Se necesita permiso para importar los marcadores del navegador.",
       "bookmarksUnavailable": "No se pudo acceder a los marcadores del navegador.",
       "fileReadFailed": "No se pudo leer este archivo.",
-      "unsupported": "No compatible"
+      "unsupported": "No compatible",
+      "exportPartial": "Copia exportada. Faltan estas secciones: {{sections}}.",
+      "groupsUnavailable": "No se pudieron leer los grupos guardados.",
+      "newerFormat": "Esta copia se creó con una versión más reciente de Bluetab. Actualiza Bluetab primero.",
+      "invalidBackup": "Este archivo de copia de seguridad no contiene los grupos guardados.",
+      "imported": "Se importaron los siguientes elementos: {{items}}.",
+      "importComplete": "Copia de seguridad importada.",
+      "focusSettingsKept": "Se conservaron tus ajustes de concentración porque hay una sesión activa.",
+      "restorePartial": "No se pudieron restaurar estas secciones: {{sections}}.",
+      "sections": {
+        "groups": "grupos",
+        "tags": "etiquetas",
+        "projects": "proyectos",
+        "brain_dump_inbox": "notas de Brain Dump",
+        "reminders": "recordatorios",
+        "archives": "archivos",
+        "groupMemory": "memoria de grupos",
+        "rss": "fuentes",
+        "flowSettings": "reglas de Flow",
+        "pinSettings": "grupos fijados",
+        "collapsedGroups": "grupos contraídos",
+        "layoutMode": "diseño",
+        "settings": "ajustes generales",
+        "textSettings": "tamaño del texto",
+        "adhd_settings": "ajustes de TDAH",
+        "focusSettings": "ajustes de concentración",
+        "pomodoroSettings": "ajustes de Pomodoro",
+        "reminderSettings": "ajustes de recordatorios",
+        "ai_settings": "ajustes de IA",
+        "rssSettings": "ajustes de fuentes",
+        "brain_dump_prefs": "preferencias de Brain Dump",
+        "backupSettings": "ajustes de copias de seguridad",
+        "bluet_shared_refs": "enlaces compartidos en Bluet",
+        "windows": "ventanas abiertas",
+        "tabGroups": "grupos de pestañas del navegador"
+      },
+      "importCounts": {
+        "groups_one": "{{count}} grupo",
+        "groups_other": "{{count}} grupos",
+        "archives_one": "{{count}} archivo",
+        "archives_other": "{{count}} archivos",
+        "rules_one": "{{count}} regla de Flow",
+        "rules_other": "{{count}} reglas de Flow",
+        "memory_one": "{{count}} grupo recordado",
+        "memory_other": "{{count}} grupos recordados",
+        "projects_one": "{{count}} proyecto",
+        "projects_other": "{{count}} proyectos",
+        "feeds_one": "{{count}} fuente",
+        "feeds_other": "{{count}} fuentes",
+        "notes_one": "{{count}} nota de Brain Dump",
+        "notes_other": "{{count}} notas de Brain Dump",
+        "reminders_one": "{{count}} recordatorio",
+        "reminders_other": "{{count}} recordatorios"
+      },
+      "archivesSkipped_one": "No se pudo restaurar {{count}} archivo.",
+      "archivesSkipped_other": "No se pudieron restaurar {{count}} archivos.",
+      "invalidSession": "No se pudieron leer las pestañas abiertas de este archivo. Los datos guardados sí se pueden importar.",
+      "skippedSessionTabs": "Se omitieron las pestañas de sesión con direcciones que Bluetab no puede abrir ({{count}})."
     },
     "integrations": {
       "syncSetupTitle": "Configura la sincronización para conectar integraciones",
@@ -3394,7 +3509,9 @@
     "memoryNoticeTitle": "Tus pestañas siguen aquí",
     "memoryNoticeBody": "Tus pestañas están abiertas en el navegador. No se ha perdido nada. Guárdalas de nuevo con Alt+S para devolverlas al mismo grupo, con su nombre, color y etiquetas.",
     "closesIn": "Se cierra en {{count}} s",
-    "restoreSavedData": "Ambas opciones también restauran los datos guardados. Bluetab recupera los elementos que faltan y reemplaza los que coinciden por sus versiones de la copia de seguridad. Los demás elementos guardados se conservan tal como están."
+    "restoreSavedData": "Se añaden los elementos que faltan. Lo que tienes ahora se conserva.",
+    "replaceMatchingItems": "Restaurar los elementos coincidentes a la versión de la copia",
+    "replaceMatchingItemsWarning": "Si activas esta opción, se sobrescriben los cambios posteriores en los elementos coincidentes."
   },
   "managerWelcome": {
     "title": "Te damos la bienvenida a Bluetab",

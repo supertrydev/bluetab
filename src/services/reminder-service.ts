@@ -31,13 +31,92 @@ import { createUncountedTab } from '@/services/stats-service';
 import { IS_FIREFOX } from '@/platform/browser-target';
 import { ALARM_NAMES } from '@/config/alarms';
 import { initI18n, t as translate } from '@/i18n';
+import { getLocaleWeekInfo } from '@/i18n/format';
+import { computeNextRecurringFireAt } from '@/utils/reminder-recurrence';
+import { jsonEqual } from '@/utils/json-equal';
 import { Storage } from '@/utils/storage';
 import type { Reminder } from '@/types/productivity';
 
 const LOG_PREFIX = '[BlueTab][Reminder]';
 const MAX_REMINDERS = 50;
+const UPDATE_ALARMS_KEY = 'reminder_alarms_before_update';
 
 export class ReminderService {
+  static async saveAlarmsForUpdate(): Promise<void> {
+    const alarms = await chrome.alarms.getAll();
+    await Storage.set(UPDATE_ALARMS_KEY, Object.fromEntries(alarms
+      .filter(alarm => alarm.name.startsWith(ALARM_NAMES.REMINDER_PREFIX))
+      .map(alarm => [alarm.name, alarm.scheduledTime])));
+  }
+
+  static async clearUpdateAlarmSnapshot(): Promise<void> {
+    await chrome.storage.local.remove(UPDATE_ALARMS_KEY);
+  }
+
+  static async restoreAlarms(): Promise<void> {
+    const now = Date.now();
+    const pending = await Storage.get<Record<string, number>>(UPDATE_ALARMS_KEY);
+    for (const reminder of await this.getAll()) {
+      if (await chrome.alarms.get(reminder.alarmName)) continue;
+      if (reminder.fireAt > now || pending?.[reminder.alarmName] === reminder.fireAt) {
+        await chrome.alarms.create(reminder.alarmName, { when: Math.max(now, reminder.fireAt) });
+      } else if (reminder.recurring) {
+        // An overdue reminder without a pending alarm may already have opened its tabs.
+        await initI18n();
+        const next = computeNextRecurringFireAt(reminder, now, getLocaleWeekInfo().weekend);
+        if (next) await this.reschedule(reminder.id, next);
+      }
+    }
+    if (pending) await this.clearUpdateAlarmSnapshot();
+  }
+
+  /** Merge future schedules and repair missing alarms without delivering reminders. */
+  static async restoreBackup(
+    saved: Reminder[], { replaceMatching = false } = {},
+  ): Promise<{ restored: number; failed: number }> {
+    await initI18n();
+    const now = Date.now();
+    const restored = new Map<string, Reminder>();
+    for (const reminder of saved) {
+      if (!reminder || typeof reminder.id !== 'string' || !Number.isFinite(reminder.fireAt)) continue;
+      let fireAt = reminder.fireAt;
+      let snoozedFrom = reminder.snoozedFrom;
+      if (fireAt <= now) {
+        const next = computeNextRecurringFireAt(reminder, now, getLocaleWeekInfo().weekend);
+        if (!next) continue;
+        fireAt = next;
+        snoozedFrom = undefined;
+      }
+      restored.set(reminder.id, {
+        ...reminder, fireAt, snoozedFrom, alarmName: ALARM_NAMES.REMINDER_PREFIX + reminder.id,
+      });
+    }
+    if (!restored.size) return { restored: 0, failed: 0 };
+
+    let changed = 0;
+    const schedules = new Map<string, Reminder>();
+    await Storage.atomicUpdate<Reminder[]>('reminders', current => {
+      const previous = current ?? [];
+      const next = new Map(previous.map(reminder => [reminder.id, reminder]));
+      for (const [id, reminder] of restored) {
+        const existing = next.get(id);
+        const keep = existing && (!replaceMatching || jsonEqual(existing, reminder));
+        schedules.set(id, keep ? existing : reminder);
+        if (keep) continue;
+        next.set(id, reminder);
+        changed++;
+      }
+      return changed ? [...next.values()] : previous;
+    }, [], { skipUnchanged: true, throwOnError: true });
+
+    const results = await Promise.allSettled([...schedules.values()].map(async reminder => {
+      const alarm = await chrome.alarms.get(reminder.alarmName);
+      if (alarm?.scheduledTime === reminder.fireAt || reminder.fireAt <= Date.now()) return;
+      await chrome.alarms.create(reminder.alarmName, { when: reminder.fireAt });
+    }));
+    return { restored: changed, failed: results.filter(result => result.status === 'rejected').length };
+  }
+
   /**
    * Create a new reminder with a chrome alarm.
    * Generates a UUID, builds the alarm name, stores the reminder, and
@@ -130,7 +209,7 @@ export class ReminderService {
    * if buttons are unsupported), and opens all target URLs in
    * background tabs so the user gets their content immediately.
    */
-  static async handleFired(alarmName: string): Promise<void> {
+  static async handleFired(alarmName: string, scheduledTime?: number): Promise<boolean> {
     await initI18n();
     console.log(`${LOG_PREFIX} handleFired called for: ${alarmName}`);
 
@@ -142,7 +221,12 @@ export class ReminderService {
       console.warn(
         `${LOG_PREFIX} Alarm fired for unknown reminder: ${alarmName} (${reminders.length} reminders in storage)`,
       );
-      return;
+      return false;
+    }
+
+    // A queued alarm for the old schedule can arrive after a reminder was restored.
+    if (scheduledTime !== undefined && scheduledTime < reminder.fireAt && reminder.fireAt > Date.now()) {
+      return false;
     }
 
     const notificationId = `reminder-${reminderId}`;
@@ -196,7 +280,7 @@ export class ReminderService {
       console.log(
         `${LOG_PREFIX} Fired notification-only reminder "${reminder.targetName}"`,
       );
-      return;
+      return true;
     }
 
     // Open the target tabs directly so the user gets their content
@@ -212,6 +296,7 @@ export class ReminderService {
     console.log(
       `${LOG_PREFIX} Fired reminder "${reminder.targetName}" — opened ${reminder.targetUrls.length} tab(s)`,
     );
+    return true;
   }
 
   /**

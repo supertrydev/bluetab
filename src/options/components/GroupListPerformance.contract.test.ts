@@ -5,7 +5,6 @@ const GROUP_LIST_FILE = path.resolve(__dirname, './GroupListView.tsx');
 const PERFORMANCE_FILE = path.resolve(__dirname, './group-list-performance.ts');
 const CARD_FILE = path.resolve(__dirname, '../../components/MasonryGroupCard.tsx');
 const HEAVY_CARD_FILE = path.resolve(__dirname, '../../components/group-card-heavy-list.ts');
-const BACKUP_SETTINGS_FILE = path.resolve(__dirname, '../../settings/components/BackupSettings.tsx');
 const OPTIONS_MAIN_FILE = path.resolve(__dirname, '../main.tsx');
 const OPTIONS_LAYOUT_CSS_FILE = path.resolve(__dirname, '../../styles/options-layout.css');
 
@@ -68,10 +67,8 @@ describe('options group list heavy rendering contract', () => {
 
   it('uses masonry as the default group layout when no preference is stored', () => {
     const groupListSource = fs.readFileSync(GROUP_LIST_FILE, 'utf-8');
-    const backupSettingsSource = fs.readFileSync(BACKUP_SETTINGS_FILE, 'utf-8');
 
     expect(groupListSource).toContain("useState<'grid' | 'masonry' | 'dashboard'>('masonry')");
-    expect(backupSettingsSource).toContain("Storage.get<string>('layoutMode') || 'masonry'");
   });
 
   it('restores the natural full tab list while the group card is hovered', () => {

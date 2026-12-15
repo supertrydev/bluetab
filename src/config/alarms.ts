@@ -18,6 +18,7 @@
  */
 
 export const ALARM_NAMES = {
+  EXTENSION_UPDATE: 'bluetab-extension-update',
   // Phase 1 — existing alarms (migrated from local constants in service-worker.ts + sync-realtime.ts)
   AUTH_REFRESH: 'bluetab-auth-refresh',
   SUBSCRIPTION_CHECK: 'bluetab-subscription-check',

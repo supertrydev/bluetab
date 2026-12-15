@@ -23,9 +23,12 @@ const BROWSER_DEFINE = { __BLUETAB_BROWSER__: JSON.stringify(BROWSER) };
  * splits shared code (i18n) into chunks and emits `import ... from`, which
  * made the Brain Dump modal (Alt+Q) throw a SyntaxError and never open.
  * These entries are bundled separately by esbuild as self-contained IIFEs.
+ * The floating button can run twice in one page (registered and injected);
+ * without the IIFE its second run fails on the repeated top-level names.
  */
 const INJECTED_IIFE_SCRIPTS: Array<{ entry: string; outfile: string }> = [
   { entry: 'src/content/brain-dump-modal.ts', outfile: `${OUT_DIR}/src/content/brain-dump-modal.js` },
+  { entry: 'src/content/floating-button.ts', outfile: `${OUT_DIR}/src/content/floating-button.js` },
 ];
 
 /**
@@ -137,7 +140,6 @@ export default defineConfig(({ mode }) => ({
         // Chrome only: Firefox has no offscreen API (its background has DOM access).
         ...(BROWSER === 'chrome' ? { offscreen: resolve(__dirname, 'src/background/offscreen.html') } : {}),
         content: resolve(__dirname, 'src/content/content.ts'),
-        floatingButton: resolve(__dirname, 'src/content/floating-button.ts'),
         // Phase 9 — Safe Auto-Suspend content script (injected on-demand
         // via chrome.scripting.executeScript right before chrome.tabs.discard).
         faviconOverlay: resolve(__dirname, 'src/content/favicon-overlay.ts'),
@@ -149,7 +151,6 @@ export default defineConfig(({ mode }) => ({
           // Map entries to their correct locations
           if (chunkInfo.name === 'background') return 'src/background/service-worker.js';
           if (chunkInfo.name === 'content') return 'src/content/content.js';
-          if (chunkInfo.name === 'floatingButton') return 'src/content/floating-button.js';
           if (chunkInfo.name === 'faviconOverlay') return 'src/content/favicon-overlay.js';
           return 'assets/[name]-[hash].js';
         },

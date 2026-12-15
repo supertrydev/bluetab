@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ALARM_NAMES } from '@/config/alarms';
-import { pickupMCPWrites, replayLiveMCPWrite } from '../mcp-write-queue';
+import { markFirstMCPPickup, pickupMCPWrites, replayLiveMCPWrite } from '../mcp-write-queue';
 import { MCPServerService } from '../mcp-server-service';
 
 jest.mock('@/utils/auth-state', () => ({
@@ -73,6 +73,12 @@ describe('MCP write queue', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  /** MCP is already on and there is no ledger when the new version's worker loads. */
+  async function updateFromOldVersion() {
+    delete storage[LEDGER_KEY];
+    await markFirstMCPPickup();
+  }
+
   function postedResults() {
     return fetchMock.mock.calls.flatMap(([, init]) =>
       init?.method === 'POST' ? [JSON.parse(String(init.body)).results] : [],
@@ -80,7 +86,7 @@ describe('MCP write queue', () => {
   }
 
   it('marks first-pickup writes as skipped and applies new writes after a restart', async () => {
-    delete storage[LEDGER_KEY];
+    await updateFromOldVersion();
     const old = write(1);
     const newer = write(2);
     const skipped = { invocation_id: old.invocationId, outcome: 'lww-skipped' };
@@ -106,8 +112,29 @@ describe('MCP write queue', () => {
     expect(postedResults()).toEqual([[skipped], [skipped, { invocation_id: newer.invocationId, outcome: 'replayed' }]]);
   });
 
+  it('applies the waiting writes when MCP is first turned on', async () => {
+    storage = { bluetab_auth_token: storage.bluetab_auth_token };
+    await markFirstMCPPickup();
+    const item = write(1);
+    fetchMock.mockResolvedValueOnce(pending(item));
+    storage.mcp_server_enabled = true;
+    // The worker can restart between turning MCP on and the first pickup.
+    await markFirstMCPPickup();
+    await pickupMCPWrites();
+
+    expect(postedResults()).toEqual([[{ invocation_id: item.invocationId, outcome: 'replayed' }]]);
+  });
+
+  it('still applies writes after the stored ledger is cleared', async () => {
+    storage = { bluetab_auth_token: storage.bluetab_auth_token, mcp_server_enabled: true };
+    const item = write(1);
+    fetchMock.mockResolvedValueOnce(pending(item));
+    await pickupMCPWrites();
+    expect(postedResults()).toEqual([[{ invocation_id: item.invocationId, outcome: 'replayed' }]]);
+  });
+
   it('persists an empty first pickup and applies later live writes', async () => {
-    delete storage[LEDGER_KEY];
+    await updateFromOldVersion();
     fetchMock.mockResolvedValueOnce(pending());
     await pickupMCPWrites();
     expect(storage[LEDGER_KEY]).toEqual({});
@@ -122,7 +149,7 @@ describe('MCP write queue', () => {
 
   it('picks up pending writes on worker load and applies them oldest first', async () => {
     const worker = readFileSync(resolve(__dirname, '../../background/service-worker.ts'), 'utf8');
-    expect(worker).toMatch(/^void pickupMCPWrites\(\);$/m);
+    expect(worker).toMatch(/^void markFirstMCPPickup\(\);\nvoid pickupMCPWrites\(\);$/m);
     const older = write(1, NOW - 2000);
     const newer = write(2);
     fetchMock.mockResolvedValueOnce(pending(newer, older));
@@ -152,7 +179,7 @@ describe('MCP write queue', () => {
   });
 
   it('applies a write only once when live delivery races the first GET', async () => {
-    delete storage[LEDGER_KEY];
+    await updateFromOldVersion();
     const item = write(1);
     const old = write(2);
     let finishGet!: (response: Response) => void;
@@ -178,7 +205,7 @@ describe('MCP write queue', () => {
   });
 
   it('applies a live write delivered while first-pickup skips are being saved', async () => {
-    delete storage[LEDGER_KEY];
+    await updateFromOldVersion();
     const item = write(1);
     fetchMock.mockResolvedValueOnce(pending(item));
     let finishSave!: () => void;
@@ -202,7 +229,7 @@ describe('MCP write queue', () => {
   });
 
   it('keeps first-pickup behavior when live delivery creates the ledger before a restart', async () => {
-    delete storage[LEDGER_KEY];
+    await updateFromOldVersion();
     const item = write(1);
     const old = write(2);
     await live(item);

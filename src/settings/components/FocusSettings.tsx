@@ -30,8 +30,9 @@ import { ToastManager } from '@/components/Toast';
 import { Storage } from '@/utils/storage';
 import { FOCUS_PRESETS, DEFAULT_FOCUS_SETTINGS, normalizeFocusSettings } from '@/config/focus-presets';
 import { hasFocusSiteAccess, requestFocusSiteAccess } from '@/services/focus-site-access';
+import { getFocusState } from '@/services/focus-state';
 import { hasHistoryPermission, requestHistoryPermission } from '@/services/history-permission';
-import type { FocusSettings as FocusSettingsType, FocusState } from '@/types/productivity';
+import type { FocusSettings as FocusSettingsType } from '@/types/productivity';
 import { useAuth } from '@/components/auth/useAuth';
 import { ProBadge } from '@/components/auth/ProBadge';
 import { hasMinimumHistoryDays } from '@/services/history-aggregator';
@@ -70,8 +71,8 @@ export function FocusSettings() {
         setPhraseInput(normalized.blockedPhrases.join('\n'));
       }
     });
-    Storage.get<FocusState>('focusState').then((s) => {
-      setFocusActive(s?.isActive ?? false);
+    getFocusState().then((s) => {
+      setFocusActive(s.isActive);
     });
     void hasFocusSiteAccess().then(setFocusSiteAccess);
   }, []);

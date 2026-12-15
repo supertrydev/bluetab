@@ -23,7 +23,7 @@ async function announceUpdate(details: chrome.runtime.InstalledDetails): Promise
   await chrome.storage.local.set({ [ANNOUNCED_VERSIONS_KEY]: [...announcedVersions, version] });
   await chrome.notifications.create(`${NOTIFICATION_PREFIX}${version}`, {
     type: 'basic',
-    iconUrl: 'src/assets/icon48.png',
+    iconUrl: chrome.runtime.getURL('src/assets/icon48.png'),
     title: t('notifications.appTitle'),
     message: t('notifications.extensionUpdated', { version: displayedVersion }),
   });

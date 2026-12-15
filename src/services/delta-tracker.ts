@@ -25,8 +25,16 @@ import type {
   ObjectDeltaPayload,
   DeltaPayload,
   OutboundDelta,
+  ProjectedSyncKey,
 } from '@/types/sync'
 import { encryptDelta } from './sync-crypto'
+import { Storage } from '@/utils/storage'
+import { jsonEqual } from '@/utils/json-equal'
+import { PROJECTED_SYNC_KEYS } from '@/types/sync'
+import {
+  isPrivateEntityKey, projectedKeyForStorage, projectStorageValue, readFeedUrls, starId,
+  type ProjectedWrite,
+} from './sync-projection'
 
 // ============================================================================
 // Types
@@ -64,7 +72,7 @@ export type DeltaCallback = (deltas: GeneratedDelta[]) => void
 /**
  * Storage keys that contain arrays of entities with IDs.
  */
-const ARRAY_KEYS: SyncableKey[] = ['groups', 'projects', 'tags', 'bluet_shared_refs', 'brain_dump_inbox', 'reminders']
+const ARRAY_KEYS: SyncableKey[] = ['groups', 'projects', 'tags', 'bluet_shared_refs', 'brain_dump_inbox', 'reminders', ...PROJECTED_SYNC_KEYS]
 
 /**
  * Storage keys that contain single objects.
@@ -109,6 +117,72 @@ const deltaCallbacks: Set<DeltaCallback> = new Set()
  * causing echo deltas and suppressing real user changes.
  */
 const expectedSyncWrites: Map<SyncableKey, unknown> = new Map()
+type ExpectedProjectionChange = { delta: GeneratedDelta; before: IdentifiableEntity | undefined }
+const expectedProjectedChanges = new Map<ProjectedSyncKey, ExpectedProjectionChange[]>()
+let starChanges: Promise<void> = Promise.resolve()
+
+/** Suppress only the transitions made by this write, even if an event contains a local edit too. */
+export const writeSyncProjection: ProjectedWrite = async (changes) => {
+  const registrations = new Map<ProjectedSyncKey, ExpectedProjectionChange[]>()
+  for (const { key: storageKey, before, after } of changes) {
+    const key = projectedKeyForStorage(storageKey)
+    if (!key) continue
+    const previous = projectStorageValue(key, before)
+    const next = projectStorageValue(key, after)
+    const old = new Map(previous.map(entity => [entity.id, entity]))
+    const expected = generateArrayDeltas(key, previous, next, 0, jsonEqual)
+      .map(delta => ({ delta, before: old.get(delta.entityId!) }))
+    if (expected.length) {
+      registrations.set(key, expected)
+      expectedProjectedChanges.set(key, [...(expectedProjectedChanges.get(key) ?? []), ...expected])
+    }
+  }
+
+  try {
+    await Storage.setMany(Object.fromEntries(changes.map(({ key, after }) => [key, after])))
+  } catch (error) {
+    for (const [key, expected] of registrations) {
+      const remaining = (expectedProjectedChanges.get(key) ?? []).filter(change => !expected.includes(change))
+      if (remaining.length) expectedProjectedChanges.set(key, remaining)
+      else expectedProjectedChanges.delete(key)
+    }
+    throw error
+  }
+}
+
+function trackProjection(key: ProjectedSyncKey, before: unknown, after: unknown, timestamp: number) {
+  const previous = projectStorageValue(key, before)
+  const changes = generateArrayDeltas(key, previous, projectStorageValue(key, after), timestamp, jsonEqual)
+  const expected = expectedProjectedChanges.get(key)
+  if (!expected || !changes.length) return changes
+  const old = new Map(previous.map(entity => [entity.id, entity]))
+  const remaining = changes.filter(change => {
+    const index = expected.findIndex(entry => entry.delta.entityId === change.entityId
+      && jsonEqual(entry.before, old.get(change.entityId!)))
+    if (index < 0) return true
+    const [entry] = expected.splice(index, 1)
+    return !jsonEqual(entry.delta.payload, change.payload)
+  })
+  if (!expected.length) expectedProjectedChanges.delete(key)
+  return remaining
+}
+
+function trackStarChanges(changes: GeneratedDelta[]) {
+  if (!changes.length) return
+  // Resolve only changed stars. Keep separate storage events in toggle order.
+  starChanges = starChanges.then(async () => {
+    const urls = await readFeedUrls()
+    notifyCallbacks(changes.flatMap(change => {
+      const payload = change.payload as ArrayDeltaPayload
+      const [localFeed, guid] = JSON.parse(payload.entityId) as [string, string]
+      const feedUrl = urls.get(localFeed)
+      if (!feedUrl) return [] // Feed deletion also removes its stars remotely.
+      const entityId = starId(feedUrl, guid)
+      const data = payload.data ? { ...payload.data, id: entityId, feedUrl } : null
+      return [{ ...change, entityId, payload: { ...payload, entityId, data } }]
+    }))
+  }).catch(() => console.warn('[DeltaTracker] Could not read subscriptions for star changes'))
+}
 
 /** @deprecated Kept only for backward compatibility. Use expectedSyncWrites instead. */
 let isSyncApplying = false
@@ -190,7 +264,7 @@ export function setSyncApplying(applying: boolean): void {
  * @deprecated Use expectedSyncWrites tracking instead.
  */
 export function isSyncCurrentlyApplying(): boolean {
-  return isSyncApplying || expectedSyncWrites.size > 0
+  return isSyncApplying || expectedSyncWrites.size > 0 || expectedProjectedChanges.size > 0
 }
 
 // ============================================================================
@@ -211,7 +285,7 @@ export function processStorageChange(
   if (areaName !== 'local') return
 
   // Debug: Log all storage changes for syncable keys
-  const syncableChanges = Object.keys(changes).filter(k => ALL_SYNCABLE_KEYS.includes(k as SyncableKey))
+  const syncableChanges = Object.keys(changes).filter(k => !projectedKeyForStorage(k) && ALL_SYNCABLE_KEYS.includes(k as SyncableKey))
   if (syncableChanges.length > 0) {
     console.log(`[DeltaTracker] Storage change detected: keys=[${syncableChanges.join(', ')}], pendingSyncWrites=${expectedSyncWrites.size}`)
   }
@@ -220,6 +294,14 @@ export function processStorageChange(
   const timestamp = Date.now()
 
   for (const [key, change] of Object.entries(changes)) {
+    const projectedKey = projectedKeyForStorage(key)
+    if (projectedKey) {
+      const changes = trackProjection(projectedKey, change.oldValue, change.newValue, timestamp)
+      if (projectedKey === 'rssStarred') trackStarChanges(changes)
+      else deltas.push(...changes)
+      continue
+    }
+
     // Check if this is a syncable key
     if (!ALL_SYNCABLE_KEYS.includes(key as SyncableKey)) continue
 
@@ -285,7 +367,8 @@ function generateArrayDeltas(
   storageKey: SyncableKey,
   oldArray: IdentifiableEntity[],
   newArray: IdentifiableEntity[],
-  timestamp: number
+  timestamp: number,
+  equal = deepEqual
 ): GeneratedDelta[] {
   const deltas: GeneratedDelta[] = []
 
@@ -310,7 +393,7 @@ function generateArrayDeltas(
         } as ArrayDeltaPayload,
         clientTimestamp: timestamp,
       })
-    } else if (!deepEqual(oldItem, newItem)) {
+    } else if (!equal(oldItem, newItem)) {
       // Entity was updated - send the full entity (simpler than computing diff)
       deltas.push({
         storageKey,
@@ -410,7 +493,7 @@ export async function encryptGeneratedDelta(
 
   return {
     storageKey: delta.storageKey,
-    entityId: delta.entityId,
+    ...(!isPrivateEntityKey(delta.storageKey) && { entityId: delta.entityId }),
     entityOp: delta.entityOp,
     encryptedPayload: encrypted.encryptedData,
     payloadIv: encrypted.iv,

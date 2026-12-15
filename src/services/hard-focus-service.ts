@@ -51,6 +51,7 @@
  *   4. All rule IDs fall in [20000, 24999].
  */
 
+import { getHardFocusState, HARD_FOCUS_STATE_KEY } from './focus-state';
 import { StatsService } from '@/services/stats-service';
 import { Storage } from '@/utils/storage';
 import type { HardFocusState } from '@/types/productivity';
@@ -91,7 +92,7 @@ export const HARD_FOCUS_ALLOW_START = 20003;
 export const HARD_FOCUS_ALLOW_END = 24999;
 
 /** chrome.storage.local key for Hard Focus runtime state. */
-export const HARD_FOCUS_STATE_KEY = 'hardFocusState' as const;
+export { HARD_FOCUS_STATE_KEY } from './focus-state';
 
 // ---------------------------------------------------------------------------
 // Private helpers
@@ -376,8 +377,7 @@ export class HardFocusService {
    * Returns default inactive state if nothing is stored.
    */
   static async getState(): Promise<HardFocusState> {
-    const state = await Storage.get<HardFocusState>(HARD_FOCUS_STATE_KEY);
-    return state ?? { isActive: false, activatedAt: 0, domainMode: false };
+    return getHardFocusState();
   }
 
   /**

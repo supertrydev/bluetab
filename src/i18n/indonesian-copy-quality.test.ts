@@ -42,6 +42,7 @@ function protectedTokens(value: string): string[] {
 describe('Indonesian copy quality', () => {
   const intentionallyIdenticalKeys = [
     'archive.item.tabCount_one', // Tab is also the established Indonesian UI term.
+    'archive.item.tabsCount_one',
     'auth.account.proPlan',
     'auth.login.email',
     'brainDumpModal.title',
@@ -53,6 +54,7 @@ describe('Indonesian copy quality', () => {
     'common.indonesian',
     'common.sounds.blip',
     'common.sounds.ping',
+    'common.tabsCount_one',
     'common.turkish',
     'components.a11y.breadcrumb',
     'components.a11y.sidebar',
@@ -74,6 +76,7 @@ describe('Indonesian copy quality', () => {
     'flow.ruleCard.templateBadge',
     'navigation.menu',
     'newTab.tabLabel',
+    'newTab.tabsCount_one',
     'notifications.appTitle',
     'notifications.pomodoroTitle',
     'options.feeds.addShort',
@@ -88,6 +91,7 @@ describe('Indonesian copy quality', () => {
     'options.stats.sessionCount.flowtime_one',
     'options.stats.sessionCount.pomodoro_one',
     'popup.archiveModal.tabCount_one',
+    'popup.tabsCount_one',
     'settings.adhd.whitelistPlaceholder',
     'settings.about.browser', // Browser is also the established Indonesian UI term.
     'settings.about.copyright', // Copyright symbol, year, and company name are language-neutral.

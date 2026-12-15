@@ -98,3 +98,6 @@ export const config = {
 } as const
 
 export type PremiumFeature = typeof config.premium.features[number]
+
+export const WAITING_UPDATE_KEY = 'waiting_extension_update';
+export const UPDATE_FROM_MANAGER = 'UPDATE_FROM_MANAGER';

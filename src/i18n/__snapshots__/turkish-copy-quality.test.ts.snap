@@ -118,6 +118,14 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "english": "Search archives...",
     "turkish": "Arşivlerde ara...",
   },
+  "components.backupStatus.archivesSkipped_one": {
+    "english": "Could not restore {{count}} archive.",
+    "turkish": "{{count}} arşiv geri yüklenemedi.",
+  },
+  "components.backupStatus.archivesSkipped_other": {
+    "english": "Could not restore {{count}} archives.",
+    "turkish": "{{count}} arşiv geri yüklenemedi.",
+  },
   "components.backupStatus.bookmarkPermissionRequired": {
     "english": "Bookmark permission is required to import browser bookmarks.",
     "turkish": "Tarayıcı yer imlerini içe aktarmak için yer imi izni gerekli.",
@@ -135,16 +143,28 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "turkish": "Veriler temizlenemedi: {{message}}",
   },
   "components.backupStatus.exportComplete": {
-    "english": "Complete backup exported",
-    "turkish": "Tam yedek dışa aktarıldı",
+    "english": "Backup exported",
+    "turkish": "Yedek dışa aktarıldı",
   },
   "components.backupStatus.exportFailed": {
     "english": "Failed to export: {{message}}",
     "turkish": "Dışa aktarma başarısız: {{message}}",
   },
+  "components.backupStatus.exportPartial": {
+    "english": "Backup exported with missing sections: {{sections}}.",
+    "turkish": "Yedek dışa aktarıldı. Eksik bölümler: {{sections}}.",
+  },
   "components.backupStatus.fileReadFailed": {
     "english": "Could not read this file.",
     "turkish": "Bu dosya okunamadı.",
+  },
+  "components.backupStatus.focusSettingsKept": {
+    "english": "Your current focus settings were kept because a focus session is active.",
+    "turkish": "Odak oturumun açık olduğu için Odak ayarların korundu.",
+  },
+  "components.backupStatus.groupsUnavailable": {
+    "english": "Saved groups could not be read.",
+    "turkish": "Kayıtlı gruplar okunamadı.",
   },
   "components.backupStatus.htmlComplete": {
     "english": "HTML export completed successfully",
@@ -154,9 +174,197 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "english": "Failed to export HTML: {{message}}",
     "turkish": "HTML dışa aktarılamadı: {{message}}",
   },
+  "components.backupStatus.importComplete": {
+    "english": "Backup imported.",
+    "turkish": "Yedek içe aktarıldı.",
+  },
+  "components.backupStatus.importCounts.archives_one": {
+    "english": "{{count}} archive",
+    "turkish": "{{count}} arşiv",
+  },
+  "components.backupStatus.importCounts.archives_other": {
+    "english": "{{count}} archives",
+    "turkish": "{{count}} arşiv",
+  },
+  "components.backupStatus.importCounts.feeds_one": {
+    "english": "{{count}} feed",
+    "turkish": "{{count}} feed",
+  },
+  "components.backupStatus.importCounts.feeds_other": {
+    "english": "{{count}} feeds",
+    "turkish": "{{count}} feed",
+  },
+  "components.backupStatus.importCounts.groups_one": {
+    "english": "{{count}} group",
+    "turkish": "{{count}} grup",
+  },
+  "components.backupStatus.importCounts.groups_other": {
+    "english": "{{count}} groups",
+    "turkish": "{{count}} grup",
+  },
+  "components.backupStatus.importCounts.memory_one": {
+    "english": "{{count}} remembered group",
+    "turkish": "{{count}} hatırlanan grup",
+  },
+  "components.backupStatus.importCounts.memory_other": {
+    "english": "{{count}} remembered groups",
+    "turkish": "{{count}} hatırlanan grup",
+  },
+  "components.backupStatus.importCounts.notes_one": {
+    "english": "{{count}} Brain Dump note",
+    "turkish": "{{count}} Brain Dump notu",
+  },
+  "components.backupStatus.importCounts.notes_other": {
+    "english": "{{count}} Brain Dump notes",
+    "turkish": "{{count}} Brain Dump notu",
+  },
+  "components.backupStatus.importCounts.projects_one": {
+    "english": "{{count}} project",
+    "turkish": "{{count}} proje",
+  },
+  "components.backupStatus.importCounts.projects_other": {
+    "english": "{{count}} projects",
+    "turkish": "{{count}} proje",
+  },
+  "components.backupStatus.importCounts.reminders_one": {
+    "english": "{{count}} reminder",
+    "turkish": "{{count}} hatırlatıcı",
+  },
+  "components.backupStatus.importCounts.reminders_other": {
+    "english": "{{count}} reminders",
+    "turkish": "{{count}} hatırlatıcı",
+  },
+  "components.backupStatus.importCounts.rules_one": {
+    "english": "{{count}} Flow rule",
+    "turkish": "{{count}} Flow kuralı",
+  },
+  "components.backupStatus.importCounts.rules_other": {
+    "english": "{{count}} Flow rules",
+    "turkish": "{{count}} Flow kuralı",
+  },
+  "components.backupStatus.imported": {
+    "english": "Imported {{items}}.",
+    "turkish": "Şunlar içe aktarıldı: {{items}}.",
+  },
+  "components.backupStatus.invalidBackup": {
+    "english": "This backup file is missing saved groups.",
+    "turkish": "Bu yedek dosyasında kayıtlı grup verisi yok.",
+  },
+  "components.backupStatus.invalidSession": {
+    "english": "The open tabs in this file could not be read. Saved data can still be imported.",
+    "turkish": "Bu dosyadaki açık sekmeler okunamadı. Kayıtlı veriler yine de içe aktarılabilir.",
+  },
   "components.backupStatus.loadingBookmarks": {
     "english": "Loading browser bookmarks...",
     "turkish": "Tarayıcı yer imleri yükleniyor...",
+  },
+  "components.backupStatus.newerFormat": {
+    "english": "This backup was made by a newer version of Bluetab. Update Bluetab first.",
+    "turkish": "Bu yedek daha yeni bir Bluetab sürümüyle oluşturuldu. Önce Bluetab'i güncelle.",
+  },
+  "components.backupStatus.restorePartial": {
+    "english": "Could not restore: {{sections}}.",
+    "turkish": "Geri yüklenemeyen bölümler: {{sections}}.",
+  },
+  "components.backupStatus.sections.adhd_settings": {
+    "english": "ADHD settings",
+    "turkish": "ADHD Mode ayarları",
+  },
+  "components.backupStatus.sections.ai_settings": {
+    "english": "AI settings",
+    "turkish": "yapay zekâ ayarları",
+  },
+  "components.backupStatus.sections.archives": {
+    "english": "archives",
+    "turkish": "Arşiv",
+  },
+  "components.backupStatus.sections.backupSettings": {
+    "english": "backup settings",
+    "turkish": "yedekleme ayarları",
+  },
+  "components.backupStatus.sections.bluet_shared_refs": {
+    "english": "Bluet shared links",
+    "turkish": "Bluet paylaşım bağlantıları",
+  },
+  "components.backupStatus.sections.brain_dump_inbox": {
+    "english": "Brain Dump notes",
+    "turkish": "Brain Dump notları",
+  },
+  "components.backupStatus.sections.brain_dump_prefs": {
+    "english": "Brain Dump preferences",
+    "turkish": "Brain Dump tercihleri",
+  },
+  "components.backupStatus.sections.collapsedGroups": {
+    "english": "collapsed groups",
+    "turkish": "daraltılan gruplar",
+  },
+  "components.backupStatus.sections.flowSettings": {
+    "english": "Flow rules",
+    "turkish": "Flow kuralları",
+  },
+  "components.backupStatus.sections.focusSettings": {
+    "english": "Focus settings",
+    "turkish": "Odak ayarları",
+  },
+  "components.backupStatus.sections.groupMemory": {
+    "english": "Group Memory",
+    "turkish": "Grup Hafızası",
+  },
+  "components.backupStatus.sections.groups": {
+    "english": "groups",
+    "turkish": "gruplar",
+  },
+  "components.backupStatus.sections.layoutMode": {
+    "english": "layout",
+    "turkish": "düzen",
+  },
+  "components.backupStatus.sections.pinSettings": {
+    "english": "pinned groups",
+    "turkish": "sabitlenen gruplar",
+  },
+  "components.backupStatus.sections.pomodoroSettings": {
+    "english": "Pomodoro settings",
+    "turkish": "Pomodoro ayarları",
+  },
+  "components.backupStatus.sections.projects": {
+    "english": "projects",
+    "turkish": "projeler",
+  },
+  "components.backupStatus.sections.reminderSettings": {
+    "english": "reminder settings",
+    "turkish": "hatırlatıcı ayarları",
+  },
+  "components.backupStatus.sections.reminders": {
+    "english": "reminders",
+    "turkish": "hatırlatıcılar",
+  },
+  "components.backupStatus.sections.rss": {
+    "english": "feeds",
+    "turkish": "feed'ler",
+  },
+  "components.backupStatus.sections.rssSettings": {
+    "english": "feed settings",
+    "turkish": "feed ayarları",
+  },
+  "components.backupStatus.sections.settings": {
+    "english": "general settings",
+    "turkish": "genel ayarlar",
+  },
+  "components.backupStatus.sections.tabGroups": {
+    "english": "browser tab groups",
+    "turkish": "tarayıcı sekme grupları",
+  },
+  "components.backupStatus.sections.tags": {
+    "english": "tags",
+    "turkish": "etiketler",
+  },
+  "components.backupStatus.sections.textSettings": {
+    "english": "text size",
+    "turkish": "yazı boyutu",
+  },
+  "components.backupStatus.sections.windows": {
+    "english": "open windows",
+    "turkish": "açık pencereler",
   },
   "components.backupStatus.skippedDuplicate_one": {
     "english": "Skipped {{count}} duplicate URL.",
@@ -173,6 +381,10 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
   "components.backupStatus.skippedInvalid_other": {
     "english": "Skipped {{count}} invalid rows.",
     "turkish": "{{count}} geçersiz satır atlandı.",
+  },
+  "components.backupStatus.skippedSessionTabs": {
+    "english": "Session tabs with addresses Bluetab cannot open were skipped ({{count}}).",
+    "turkish": "Bulunan adresler Bluetab'de açılamadığı için bazı oturum sekmeleri atlandı ({{count}}).",
   },
   "components.backupStatus.title": {
     "english": "Backup",
@@ -517,6 +729,14 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
   "components.deleteConfirm.tagTitle": {
     "english": "Delete Tag",
     "turkish": "Etiketi Sil",
+  },
+  "components.extensionUpdate.ready": {
+    "english": "Bluetab {{version}} is ready",
+    "turkish": "Bluetab {{version}} hazır",
+  },
+  "components.extensionUpdate.updateNow": {
+    "english": "Update now",
+    "turkish": "Şimdi güncelle",
   },
   "components.feeds.documentTitle": {
     "english": "Bluetab Feeds",
@@ -1111,12 +1331,12 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "AI konuşmaları ve yerel önbellekler",
   },
   "components.sync.exclusionsItems.archiveDescription": {
-    "english": "Long-term archives, encrypted archive payloads, and saved offline articles are not copied between devices.",
-    "turkish": "Uzun süreli arşivler, şifreli arşiv verileri ve çevrimdışı makaleler cihazlar arasında kopyalanmaz.",
+    "english": "Archives with a password and articles saved for offline reading stay on this device.",
+    "turkish": "Parolalı arşivlerin ve çevrimdışı okumak için kaydettiğin makaleler bu cihazda kalır.",
   },
   "components.sync.exclusionsItems.archiveTitle": {
-    "english": "Archive storage and offline readings",
-    "turkish": "Arşiv depolaması ve çevrimdışı okumalar",
+    "english": "Password-protected archives and offline readings",
+    "turkish": "Parola korumalı arşivler ve çevrimdışı okumalar",
   },
   "components.sync.exclusionsItems.browserDescription": {
     "english": "Site access, history permission, onboarding flags, sidebar position, sync queues, and device setup metadata are per-device.",
@@ -1135,12 +1355,12 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "Entegrasyon tokenları ve hesap oturumları",
   },
   "components.sync.exclusionsItems.rssDescription": {
-    "english": "Notification preferences sync, but feed URLs, fetched articles, read/starred state, and cached reader content stay local.",
-    "turkish": "Bildirim tercihleri senkronize edilir; feed URL’leri, alınan makaleler, okundu/yıldızlı durumu ve önbellekteki içerik yerel kalır.",
+    "english": "Article read status and saved reader copies stay on this device, along with articles you haven’t starred.",
+    "turkish": "Yıldızlamadığın makaleler, makalelerin okundu durumu ve kayıtlı okuyucu kopyaları bu cihazda kalır.",
   },
   "components.sync.exclusionsItems.rssTitle": {
-    "english": "RSS feed subscriptions and article cache",
-    "turkish": "RSS abonelikleri ve makale önbelleği",
+    "english": "Unstarred articles, read state, and reader copies",
+    "turkish": "Yıldızsız makaleler, okundu durumu ve okuyucu kopyaları",
   },
   "components.sync.exclusionsItems.runtimeDescription": {
     "english": "Active Pomodoro/Focus sessions, Pomodoro history, statistics, Wrapped snapshots, and session backup snapshots stay local.",
@@ -1359,8 +1579,8 @@ Bu işlem, bu grup için oluşturulan tüm {{integration}} öğelerini silecek."
     "turkish": "Senkronizasyon kurulumu başarısız",
   },
   "components.sync.tagline": {
-    "english": "Sync your tabs securely across devices with end-to-end encryption.",
-    "turkish": "Sekmelerini uçtan uca şifrelemeyle cihazlar arasında güvenle senkronize et.",
+    "english": "Sync your tabs, RSS feeds, and unprotected archives across devices with end-to-end encryption.",
+    "turkish": "Uçtan uca şifreli senkronizasyonla sekmelerine, RSS aboneliklerine ve parolasız arşivlerine tüm cihazlarından eriş.",
   },
   "components.sync.thisDevice": {
     "english": "This device",

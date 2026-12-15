@@ -20,6 +20,7 @@
  */
 
 import { Storage } from '@/utils/storage'
+import { trackUpdateWork } from '@/utils/update-work'
 import { SyncTransport } from './sync-transport'
 import { SyncRealtime } from './sync-realtime'
 import { AuthService } from './auth-service'
@@ -40,12 +41,18 @@ import {
   initializeEncryption,
   encryptSnapshot,
   decryptSnapshot,
+  decryptDelta,
   autoRestoreKeyFromSession,
   clearAllSyncSession,
 } from './sync-crypto'
-import { applyDeltas, applySnapshot, setLocalDeviceId, getLocalDeviceId } from './delta-applier'
+import { applyDeltas, applySnapshot, setLocalDeviceId, getLocalDeviceId, resolvePendingStars } from './delta-applier'
+import {
+  PENDING_SYNC_STARS_KEY, SKIPPED_SYNC_ARCHIVES_KEY, isProjectedKey, ownWriteSequence, readSyncValue, snapshotEntities,
+  type ProjectedEntity, type ProjectedWriteSequences,
+} from './sync-projection'
 import {
   SYNCABLE_KEYS,
+  PROJECTED_SYNC_KEYS,
   isLegacySyncDevice,
   type SyncStatus,
   type SyncEngineState,
@@ -59,9 +66,10 @@ import {
   type SyncPushRequest,
   type SyncPushResponse,
   type SyncPullResponse,
-  type SyncDelta,
   type SyncableKey,
+  type ProjectedSyncKey,
   type SyncSnapshotResponse,
+  type SyncSnapshotUploadRequest,
   type SyncDevice,
   type ArrayDeltaPayload,
   type ObjectDeltaPayload,
@@ -96,6 +104,10 @@ const STORAGE_KEYS = {
   DEVICE_INFO: 'syncDeviceInfo',
   OUTBOUND_QUEUE: 'syncOutboundQueue',
   LAST_SEQ: 'syncLastSeq',
+  PROJECTED_BASELINE: 'syncProjectedBaseline',
+  PROJECTED_BASELINE_PENDING: 'syncProjectedBaselinePending',
+  SNAPSHOT_SEQUENCES: 'syncSnapshotSequences',
+  PROJECTED_WRITE_SEQUENCES: 'syncProjectedWriteSequences',
   STATE: 'syncState',
   PENDING_DEVICE_ID: 'syncPendingDeviceId',
   DEFERRED_PLAINTEXT_DELTAS: 'syncDeferredPlaintextDeltas',
@@ -110,6 +122,38 @@ const DEFAULT_OPTIONS: SyncEngineOptions = {
 }
 
 const SYNC_PUSH_BATCH_SIZE = 100
+const SYNC_REQUEST_BYTES = 8_000_000
+const requestEncoder = new TextEncoder()
+
+function requestBatch<T>(
+  entries: T[], deviceId: string, field: string, payload: (entry: T) => unknown, limit = Infinity,
+): T[] {
+  let bytes = requestEncoder.encode(JSON.stringify({ deviceId, [field]: [] })).length
+  let count = 0
+  for (const entry of entries) {
+    const entryBytes = requestEncoder.encode(JSON.stringify(payload(entry))).length
+    if (count > 0 && (count >= limit || bytes + 1 + entryBytes > SYNC_REQUEST_BYTES)) break
+    bytes += entryBytes + Number(count > 0)
+    count++
+  }
+  return entries.slice(0, count)
+}
+
+interface ProjectedBaseline {
+  deviceId: string
+  throughSeq: number
+}
+
+async function getProjectedBaseline(deviceId: string): Promise<ProjectedBaseline | undefined> {
+  const baseline = await Storage.get<ProjectedBaseline>(STORAGE_KEYS.PROJECTED_BASELINE)
+  return baseline?.deviceId === deviceId ? baseline : undefined
+}
+
+type SnapshotSequences = Partial<Record<SyncableKey, number>>
+const getSnapshotSequences = async (): Promise<SnapshotSequences> =>
+  await Storage.get<SnapshotSequences>(STORAGE_KEYS.SNAPSHOT_SEQUENCES) ?? {}
+
+const legacySyncKeys = SYNCABLE_KEYS.filter(key => !isProjectedKey(key))
 
 // ============================================================================
 // State
@@ -120,14 +164,23 @@ let isInitialized = false
 let currentStatus: SyncStatus = 'disconnected'
 let lastErrorMessage: string | null = null
 let pendingDeltas: GeneratedDelta[] = []
+export function hasPendingSyncDeltas(): boolean {
+  return pendingDeltas.length > 0
+}
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let unsubscribeDeltas: (() => void) | null = null
 
-/** Mutex to prevent concurrent push() calls from corrupting the outbound queue */
-let pushInProgress: Promise<{ success: boolean; pushed: number; error?: string }> | null = null
+// A pull must see acknowledgements for earlier local pushes before applying remote deltas.
+let syncOperation: Promise<unknown> = Promise.resolve()
+function withSyncOperation<T>(run: () => Promise<T>): Promise<T> {
+  const next = syncOperation.catch(() => {}).then(run)
+  syncOperation = next
+  return trackUpdateWork(() => next)
+}
 
 /** When true, sync operations are paused until the user re-authenticates */
 let authSuspended = false
+let pullInProgress: Promise<{ success: boolean; applied: number; error?: string }> | null = null
 
 /** When true, sync is paused (no delta generation, no push/pull, no SSE) */
 let syncPaused = false
@@ -240,35 +293,8 @@ async function queueBaselineStateDeltas(reason: string): Promise<{
     return { success: false, queued: 0, pushed: 0, error: 'Sync key not available.' }
   }
 
-  const timestamp = Date.now()
-  const generated: GeneratedDelta[] = []
-
-  for (const key of SYNCABLE_KEYS) {
-    const data = await Storage.get(key)
-    generated.push(...generateBaselineDeltasForKey(key, data, timestamp))
-  }
-
-  if (generated.length === 0) {
-    console.log(`[SyncEngine] Baseline seed skipped (${reason}): no local syncable data`)
-    return { success: true, queued: 0, pushed: 0 }
-  }
-
-  const encrypted = await encryptGeneratedDeltas(generated)
-  const entries: OutboundQueueEntry[] = encrypted.map((delta) => ({
-    id: generateId(),
-    delta,
-    createdAt: Date.now(),
-    retryCount: 0,
-  }))
-
-  await withQueueLock(async () => {
-    const queue = (await Storage.get<OutboundQueue>(STORAGE_KEYS.OUTBOUND_QUEUE)) || {
-      entries: [],
-      lastProcessedAt: 0,
-    }
-    queue.entries.push(...entries)
-    await Storage.set(STORAGE_KEYS.OUTBOUND_QUEUE, queue)
-  })
+  const generated = await readBaselineDeltas(legacySyncKeys)
+  await enqueueGeneratedDeltas(generated)
 
   console.log(`[SyncEngine] Queued ${generated.length} baseline delta(s) (${reason})`)
   const pushResult = await push()
@@ -281,12 +307,104 @@ async function queueBaselineStateDeltas(reason: string): Promise<{
   }
 }
 
+async function readBaselineDeltas(keys: readonly SyncableKey[]): Promise<GeneratedDelta[]> {
+  const timestamp = Date.now()
+  const generated: GeneratedDelta[] = []
+  for (const key of keys) {
+    generated.push(...generateBaselineDeltasForKey(key, await readSyncValue(key), timestamp))
+  }
+  return generated
+}
+
+/**
+ * Old clients may have advanced past these deltas without applying them.
+ * Replay from the snapshot checkpoints into memory before merging so stale
+ * snapshot entries deleted by later deltas never become baseline adds.
+ */
+async function prepareProjectedBaseline(deviceId: string, token: string): Promise<ProjectedBaseline> {
+  const snapshots = await downloadSnapshotsForVerification([...PROJECTED_SYNC_KEYS])
+  if (!snapshots) throw new Error('Could not read Cloud Sync snapshots for the upgrade.')
+  const states = new Map<ProjectedSyncKey, { seq: number; entities: Map<string, ProjectedEntity> }>(
+    PROJECTED_SYNC_KEYS.map(key => [key, { seq: 0, entities: new Map() }]),
+  )
+  for (const snapshot of snapshots) {
+    if (!isProjectedKey(snapshot.storageKey)) continue
+    const data = await decryptSnapshot(snapshot.encryptedData, snapshot.dataIv)
+    states.set(snapshot.storageKey, {
+      seq: snapshot.seq, entities: new Map(snapshotEntities(data).map(entity => [entity.id, entity])),
+    })
+  }
+
+  let since = Math.min(...[...states.values()].map(state => state.seq))
+  let throughSeq = since
+  for (;;) {
+    if (syncPaused || !isOnlineState || !isReady()) throw new Error('Cloud Sync upgrade interrupted.')
+    const { response, data } = await fetchPullPage(deviceId, token, since, SYNC_PUSH_BATCH_SIZE)
+    if (!response.ok || !data.success) throw new Error('Could not read Cloud Sync changes for the upgrade.')
+    const deltas = data.deltas ?? []
+    for (const delta of deltas) {
+      if (!isProjectedKey(delta.storageKey)) continue
+      const state = states.get(delta.storageKey)!
+      if (delta.seq <= state.seq) continue
+      const payload = await decryptDelta(delta.encryptedPayload, delta.payloadIv) as ArrayDeltaPayload
+      if (payload.entityOp === 'delete') {
+        state.entities.delete(payload.entityId)
+        if (delta.storageKey === 'rssFeeds') {
+          const stars = states.get('rssStarred')!
+          if (delta.seq > stars.seq) {
+            for (const [id, star] of stars.entities) {
+              if (star.feedUrl === payload.entityId) stars.entities.delete(id)
+            }
+          }
+        }
+      } else if (isIdentifiableBaselineEntity(payload.data) && payload.data.id === payload.entityId) {
+        const previous = state.entities.get(payload.entityId)
+        if (delta.storageKey === 'archivedGroups' && typeof previous?.modified === 'number'
+          && typeof payload.data.modified === 'number' && previous.modified > payload.data.modified) continue
+        state.entities.set(payload.entityId, payload.data)
+      }
+    }
+    since = deltas[deltas.length - 1]?.seq ?? since
+    throughSeq = Math.max(since, data.currentSeq ?? 0)
+    if (!data.hasMore) break
+    if (!deltas.length) throw new Error('Could not finish reading Cloud Sync changes for the upgrade.')
+  }
+
+  if (syncPaused || !isOnlineState || !isReady()) throw new Error('Cloud Sync upgrade interrupted.')
+  for (const [key, state] of states) {
+    if (state.entities.size) await applySnapshot(key, [...state.entities.values()], true, true)
+  }
+  await enqueueGeneratedDeltas(await readBaselineDeltas(PROJECTED_SYNC_KEYS))
+  return { deviceId, throughSeq }
+}
+
+/**
+ * Changes wait here while sync is locked, and for everyone who never sets it up. Keep only the
+ * last state of each item: the list was rewritten on every save and grew with every edit.
+ */
+export function compactDeferredDeltas(deltas: GeneratedDelta[]): GeneratedDelta[] {
+  const latest = new Map<string, GeneratedDelta>()
+  for (const delta of deltas) {
+    const id = JSON.stringify([delta.storageKey, delta.entityId ?? null])
+    const previous = latest.get(id)
+    // Settings deltas carry only the changed fields, so fold them together.
+    const next = previous && delta.entityId === undefined
+      ? { ...delta, payload: { data: {
+          ...(previous.payload as ObjectDeltaPayload).data, ...(delta.payload as ObjectDeltaPayload).data,
+        } } as ObjectDeltaPayload }
+      : delta
+    latest.delete(id)
+    latest.set(id, next)
+  }
+  return [...latest.values()]
+}
+
 async function stashGeneratedDeltasForLater(deltas: GeneratedDelta[]): Promise<void> {
   if (deltas.length === 0) return
 
   await Storage.atomicUpdate<GeneratedDelta[]>(
     STORAGE_KEYS.DEFERRED_PLAINTEXT_DELTAS,
-    (current) => ([...(current || []), ...deltas]),
+    (current) => compactDeferredDeltas([...(current || []), ...deltas]),
     []
   )
 }
@@ -894,6 +1012,12 @@ export async function autoSetup(
       await withQueueLock(async () => {
         await Storage.remove(STORAGE_KEYS.OUTBOUND_QUEUE)
       })
+      await Storage.remove(STORAGE_KEYS.PROJECTED_BASELINE)
+      await Storage.remove(STORAGE_KEYS.PROJECTED_BASELINE_PENDING)
+      await Storage.remove(STORAGE_KEYS.SNAPSHOT_SEQUENCES)
+      await Storage.remove(STORAGE_KEYS.PROJECTED_WRITE_SEQUENCES)
+      await Storage.remove(PENDING_SYNC_STARS_KEY)
+      await Storage.remove(SKIPPED_SYNC_ARCHIVES_KEY)
     }
 
     const shouldRestoreRemoteSnapshots = !data.isNewUser && data.isNewDevice && !hadExistingLocalDeviceInfo
@@ -909,7 +1033,7 @@ export async function autoSetup(
     // removed, preserve local data and seed it as the baseline instead.
     if (shouldRestoreRemoteSnapshots) {
       console.log('[SyncEngine] New device, downloading snapshots...')
-      const downloadResult = await downloadSnapshots(undefined, deviceId)
+      const downloadResult = await downloadSnapshots(undefined, deviceId, true)
       if (!downloadResult.success) {
         await releaseServerDeviceRegistration(deviceId, token)
         await Storage.remove(STORAGE_KEYS.PENDING_DEVICE_ID)
@@ -932,7 +1056,7 @@ export async function autoSetup(
     const initialLastSeq =
       shouldRestoreRemoteSnapshots
         ? (restoredRemoteSnapshotCount === 0 ? 0 : restoredSnapshotLastSeq)
-        : (!resetCloudData && hadExistingLocalDeviceInfo && data.isNewDevice
+        : (!resetCloudData && hadExistingLocalDeviceInfo
             ? previousLastSeq
             : (data.currentSeq || 0))
 
@@ -1021,6 +1145,7 @@ export async function getDevices(_authRetried = false): Promise<{
     return { success: false, error: 'Auth suspended. Please re-login.' }
   }
   try {
+    const localDevice = await Storage.get<LocalDeviceInfo>(STORAGE_KEYS.DEVICE_INFO)
     const token = await AuthState.getAccessToken()
     if (!token) {
       return { success: false, error: 'Not authenticated.' }
@@ -1042,6 +1167,13 @@ export async function getDevices(_authRetried = false): Promise<{
         return { success: false, error: 'Session expired. Please re-login.' }
       }
       return { success: false, error: data.error || 'Failed to get devices.' }
+    }
+
+    // The record belongs to the account that was signed in before, or was removed elsewhere.
+    // No sync password can revive it, so offer a normal setup instead.
+    if (localDevice && data.devices && currentStatus !== 'connecting' &&
+        !data.devices.some(device => device.deviceId === localDevice.deviceId)) {
+      await clearLocalSyncRegistration()
     }
 
     return {
@@ -1095,7 +1227,6 @@ async function clearLocalSyncRegistration(): Promise<void> {
   }
 
   pendingDeltas = []
-  pushInProgress = null
   syncPaused = false
   isInitialized = false
   lastSyncAtTimestamp = null
@@ -1104,11 +1235,18 @@ async function clearLocalSyncRegistration(): Promise<void> {
   clearCachedKey()
   await Storage.remove(STORAGE_KEYS.DEVICE_INFO)
   await Storage.remove(STORAGE_KEYS.LAST_SEQ)
+  await Storage.remove(STORAGE_KEYS.PROJECTED_BASELINE)
+  await Storage.remove(STORAGE_KEYS.PROJECTED_BASELINE_PENDING)
+  await Storage.remove(STORAGE_KEYS.SNAPSHOT_SEQUENCES)
+  await Storage.remove(STORAGE_KEYS.PROJECTED_WRITE_SEQUENCES)
+  await Storage.remove(PENDING_SYNC_STARS_KEY)
   await Storage.remove(STORAGE_KEYS.PENDING_DEVICE_ID)
   await Storage.remove(STORAGE_KEYS.OUTBOUND_QUEUE)
   await Storage.remove(STORAGE_KEYS.DEFERRED_PLAINTEXT_DELTAS)
   await Storage.remove('syncPaused')
-  await updateState({ status: 'disconnected' })
+  // Listen again, as for a browser without sync. Otherwise changes made after connecting
+  // it again are missed until the worker restarts.
+  await initialize(options)
 }
 
 /**
@@ -1255,34 +1393,56 @@ export function isReady(): boolean {
  * @returns Push result
  */
 export async function push(): Promise<{ success: boolean; pushed: number; error?: string }> {
-  // Mutex: if a push is already in progress, wait for it to finish then retry
-  if (pushInProgress) {
-    console.log('[SyncEngine] Push already in progress, waiting...')
-    try {
-      await pushInProgress
-    } catch {
-      // Previous push failed, continue with our attempt
+  return withSyncOperation(() => pushInternal())
+}
+
+const readOwnWrites = async (): Promise<ProjectedWriteSequences> =>
+  await Storage.get<ProjectedWriteSequences>(STORAGE_KEYS.PROJECTED_WRITE_SEQUENCES) ?? {}
+
+async function recordOwnProjectedWrites(entries: OutboundQueueEntry[], accepted: NonNullable<SyncPushResponse['accepted']>) {
+  const updates = await Promise.all(accepted.flatMap(({ index, seq }) => {
+    const delta = entries[index]?.delta
+    if (!delta || !isProjectedKey(delta.storageKey)) return []
+    const key = delta.storageKey
+    return [(async () => {
+      const { entityId } = await decryptDelta(delta.encryptedPayload, delta.payloadIv) as ArrayDeltaPayload
+      return { key, entityId, seq }
+    })()]
+  }))
+  if (updates.length === 0) return
+  const ownWrites = await readOwnWrites()
+  for (const key of PROJECTED_SYNC_KEYS) {
+    const versions = new Map(Object.entries(ownWrites[key] ?? {}))
+    for (const update of updates) {
+      if (update.key === key) versions.set(update.entityId, Math.max(versions.get(update.entityId) ?? 0, update.seq))
+    }
+    if (versions.size) ownWrites[key] = Object.fromEntries(versions)
+  }
+  await Storage.set(STORAGE_KEYS.PROJECTED_WRITE_SEQUENCES, ownWrites)
+}
+
+async function pruneOwnWrites(ownWrites: ProjectedWriteSequences, throughSeq: number): Promise<void> {
+  let changed = false
+  for (const key of PROJECTED_SYNC_KEYS) {
+    const versions = Object.entries(ownWrites[key] ?? {})
+    const remaining = versions.filter(([, seq]) => seq > throughSeq)
+    if (remaining.length !== versions.length) {
+      changed = true
+      if (remaining.length) ownWrites[key] = Object.fromEntries(remaining)
+      else delete ownWrites[key]
     }
   }
-
-  const pushPromise = pushInternal()
-  pushInProgress = pushPromise
-
-  try {
-    return await pushPromise
-  } finally {
-    // Clear mutex only if this is still the active push
-    if (pushInProgress === pushPromise) {
-      pushInProgress = null
-    }
-  }
+  if (changed) await Storage.set(STORAGE_KEYS.PROJECTED_WRITE_SEQUENCES, ownWrites)
 }
 
 /**
  * Internal push implementation (no mutex).
  * @param _authRetried - Internal flag to prevent infinite 401 retry loops
  */
-async function pushInternal(_authRetried = false): Promise<{ success: boolean; pushed: number; error?: string }> {
+async function pushInternal(_authRetried = false, upgrade?: ProjectedBaseline): Promise<{ success: boolean; pushed: number; error?: string }> {
+  if (syncPaused || !isOnlineState) {
+    return { success: false, pushed: 0, error: 'Cloud Sync is paused or offline.' }
+  }
   if (authSuspended) {
     return { success: false, pushed: 0, error: 'Auth suspended. Please re-login.' }
   }
@@ -1308,7 +1468,19 @@ async function pushInternal(_authRetried = false): Promise<{ success: boolean; p
       return { success: false, pushed: 0, error: 'Not authenticated.' }
     }
 
+    if (!upgrade && !await getProjectedBaseline(deviceId)) {
+      const pending = await Storage.get<ProjectedBaseline>(STORAGE_KEYS.PROJECTED_BASELINE_PENDING)
+      if (pending?.deviceId === deviceId) upgrade = pending
+      else {
+        upgrade = await prepareProjectedBaseline(deviceId, token)
+        await Storage.set(STORAGE_KEYS.PROJECTED_BASELINE_PENDING, upgrade)
+      }
+    }
+
     while (true) {
+      if (syncPaused || !isOnlineState) {
+        return { success: false, pushed: totalPushed, error: 'Cloud Sync is paused or offline.' }
+      }
       // Read queue under lock to get a consistent snapshot.
       const entries = await withQueueLock(async () => {
         const queue = await Storage.get<OutboundQueue>(STORAGE_KEYS.OUTBOUND_QUEUE)
@@ -1317,7 +1489,7 @@ async function pushInternal(_authRetried = false): Promise<{ success: boolean; p
 
       if (entries.length === 0) break
 
-      const entriesToPush = entries.slice(0, SYNC_PUSH_BATCH_SIZE)
+      const entriesToPush = requestBatch(entries, deviceId, 'deltas', entry => entry.delta, SYNC_PUSH_BATCH_SIZE)
       const deltas: OutboundDelta[] = entriesToPush.map((e) => e.delta)
       const request: SyncPushRequest = { deviceId, deltas }
 
@@ -1339,7 +1511,10 @@ async function pushInternal(_authRetried = false): Promise<{ success: boolean; p
         // On 401, try refreshing the token (only once to avoid infinite loop)
         if (response.status === 401 && !_authRetried) {
           const retryable = await handleAuthError()
-          if (retryable) return pushInternal(true)
+          if (retryable) {
+            const retried = await pushInternal(true, upgrade)
+            return { ...retried, pushed: totalPushed + retried.pushed }
+          }
           return { success: false, pushed: totalPushed, error: 'Session expired. Please re-login.' }
         }
         if (isDeviceRegistrationError(response.status, data.error)) {
@@ -1364,6 +1539,7 @@ async function pushInternal(_authRetried = false): Promise<{ success: boolean; p
       const pushedIds = new Set(entriesToPush.filter((_, i) => pushedIndices.has(i)).map((e) => e.id))
       let remainingCount = 0
 
+      await recordOwnProjectedWrites(entriesToPush, data.accepted ?? [])
       await withQueueLock(async () => {
         const currentQueue = await Storage.get<OutboundQueue>(STORAGE_KEYS.OUTBOUND_QUEUE)
         const remainingEntries = (currentQueue?.entries || []).filter((e) => !pushedIds.has(e.id))
@@ -1385,14 +1561,14 @@ async function pushInternal(_authRetried = false): Promise<{ success: boolean; p
       if (remainingCount === 0) break
     }
 
-    // Upload snapshot so other devices can verify against us.
-    // Awaited to ensure snapshot is on server before SSE triggers pull on other devices.
-    if (totalPushed > 0) {
-      try {
-        await uploadSnapshots()
-      } catch (err) {
-        console.error('[SyncEngine] Post-push snapshot upload failed:', err)
-      }
+    if (upgrade) {
+      await Storage.set(STORAGE_KEYS.PROJECTED_BASELINE, upgrade)
+      await Storage.remove(STORAGE_KEYS.PROJECTED_BASELINE_PENDING)
+    }
+
+    if (totalPushed > 0 || upgrade) {
+      const result = await uploadSnapshots()
+      if (!result.success) console.warn('[SyncEngine] Post-push snapshot upload failed:', result.error)
     }
 
     await updateState({ status: 'connected' })
@@ -1442,7 +1618,7 @@ async function restoreSnapshotForBacklog(deviceId: string): Promise<{
     }
   }
 
-  const catchUpResult = await pull(false, true)
+  const catchUpResult = await pullInternal(false, true)
   console.log('[SyncEngine] Snapshot backlog restore complete')
 
   return {
@@ -1452,11 +1628,34 @@ async function restoreSnapshotForBacklog(deviceId: string): Promise<{
   }
 }
 
-export async function pull(_authRetried = false, _snapshotRetried = false): Promise<{
+async function fetchPullPage(deviceId: string, token: string, since: number, limit = options.batchSize) {
+  const url = new URL(`${options.apiBaseUrl}/api/sync/pull`)
+  url.searchParams.set('since', since.toString())
+  url.searchParams.set('limit', limit.toString())
+  url.searchParams.set('deviceId', deviceId)
+  const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } })
+  return { response, data: await response.json() as SyncPullResponse }
+}
+
+export async function pull(): Promise<{ success: boolean; applied: number; error?: string }> {
+  if (pullInProgress) return pullInProgress
+  const attempt = withSyncOperation(() => pullInternal())
+  pullInProgress = attempt
+  try {
+    return await attempt
+  } finally {
+    pullInProgress = null
+  }
+}
+
+async function pullInternal(_authRetried = false, _snapshotRetried = false): Promise<{
   success: boolean
   applied: number
   error?: string
 }> {
+  if (syncPaused || !isOnlineState) {
+    return { success: false, applied: 0, error: 'Cloud Sync is paused or offline.' }
+  }
   if (authSuspended) {
     return { success: false, applied: 0, error: 'Auth suspended. Please re-login.' }
   }
@@ -1473,6 +1672,13 @@ export async function pull(_authRetried = false, _snapshotRetried = false): Prom
   try {
     await updateState({ status: 'syncing' })
 
+    let baseline = await getProjectedBaseline(deviceId)
+    if (!baseline) {
+      const result = await pushInternal()
+      if (!result.success) return { success: false, applied: 0, error: result.error }
+      baseline = await getProjectedBaseline(deviceId)
+    }
+
     // Get last sequence
     const lastSeq = (await Storage.get<number>(STORAGE_KEYS.LAST_SEQ)) || 0
 
@@ -1483,24 +1689,12 @@ export async function pull(_authRetried = false, _snapshotRetried = false): Prom
       return { success: false, applied: 0, error: 'Not authenticated.' }
     }
 
-    // Fetch deltas
-    const url = new URL(`${options.apiBaseUrl}/api/sync/pull`)
-    url.searchParams.set('since', lastSeq.toString())
-    url.searchParams.set('limit', options.batchSize.toString())
-    url.searchParams.set('deviceId', deviceId)
-
-    const response = await fetch(url.toString(), {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-
-    const data: SyncPullResponse = await response.json()
+    const { response, data } = await fetchPullPage(deviceId, token, lastSeq)
 
     if (!response.ok || !data.success) {
       if (response.status === 401 && !_authRetried) {
         const retryable = await handleAuthError()
-        if (retryable) return pull(true, _snapshotRetried)
+        if (retryable) return pullInternal(true, _snapshotRetried)
         return { success: false, applied: 0, error: 'Session expired. Please re-login.' }
       }
       if (isDeviceRegistrationError(response.status, data.error)) {
@@ -1515,32 +1709,39 @@ export async function pull(_authRetried = false, _snapshotRetried = false): Prom
 
     console.log(`[SyncEngine] Pull response: ${deltas.length} deltas, lastSeq=${lastSeq}`)
 
+    const ownWrites = await readOwnWrites()
+
     if (deltas.length === 0) {
-      console.log('[SyncEngine] No new deltas to apply')
+      if (!data.hasMore && (data.currentSeq ?? 0) > lastSeq) {
+        await Storage.set(STORAGE_KEYS.LAST_SEQ, data.currentSeq)
+        await pruneOwnWrites(ownWrites, data.currentSeq!)
+      }
       await updateState({ status: 'connected' })
       return { success: true, applied: 0 }
     }
 
     if (data.hasMore && !_snapshotRetried) {
       const snapshotResult = await restoreSnapshotForBacklog(deviceId)
-      if (snapshotResult.success) {
+      if (snapshotResult.success || snapshotResult.applied > 0) {
         return snapshotResult
       }
       console.warn('[SyncEngine] Snapshot backlog restore skipped:', snapshotResult.error)
     }
 
-    // Log delta details for debugging
-    deltas.forEach((d, i) => {
-      console.log(`[SyncEngine] Delta ${i}: key=${d.storageKey}, entityId=${d.entityId}, op=${d.entityOp}, seq=${d.seq}`)
-    })
-
-    // Apply deltas
-    const applyResult = await applyDeltas(deltas as SyncDelta[])
+    const snapshotSeqs = await getSnapshotSequences()
+    const applicable = deltas.filter(delta => delta.seq > Math.max(
+      snapshotSeqs[delta.storageKey] ?? 0,
+      isProjectedKey(delta.storageKey) ? baseline?.throughSeq ?? 0 : 0,
+    ))
+    const applyResult = await applyDeltas(applicable, ownWrites)
 
     console.log(`[SyncEngine] Pull complete: ${applyResult.applied} applied, ${applyResult.skipped} skipped, ${applyResult.failed} failed`)
+    if (applyResult.errors.some(error => error.error === 'Projected delta failed')) {
+      return { success: false, applied: applyResult.applied, error: 'Could not apply projected Cloud Sync changes.' }
+    }
 
     // Update last sequence
-    const maxSeq = Math.max(...deltas.map((d) => d.seq))
+    const maxSeq = Math.max(...deltas.map(d => d.seq), data.hasMore ? 0 : (data.currentSeq ?? 0))
     await Storage.set(STORAGE_KEYS.LAST_SEQ, maxSeq)
 
     // Update device info
@@ -1554,7 +1755,7 @@ export async function pull(_authRetried = false, _snapshotRetried = false): Prom
 
     // If there are more deltas, pull again
     if (data.hasMore) {
-      const moreResult = await pull(false, _snapshotRetried)
+      const moreResult = await pullInternal(false, _snapshotRetried)
       return {
         success: moreResult.success,
         applied: applyResult.applied + moreResult.applied,
@@ -1564,17 +1765,17 @@ export async function pull(_authRetried = false, _snapshotRetried = false): Prom
 
     // After applying deltas, check if we're missing anything from the remote device
     if (applyResult.applied > 0) {
-      addMissingFromSnapshot()
-        .then((result) => {
-          if (result.added > 0) {
-            console.log(`[SyncEngine] Added ${result.added} missing items from snapshot`)
-          }
-        })
-        .catch((err) => {
-          console.error('[SyncEngine] Missing data check failed:', err)
-        })
+      const keys = [...legacySyncKeys, ...PROJECTED_SYNC_KEYS.filter(
+        key => applicable.some(delta => delta.storageKey === key),
+      )]
+      try {
+        await addMissingFromSnapshot(keys, ownWrites)
+      } catch (error) {
+        console.error('[SyncEngine] Missing data check failed:', error)
+      }
     }
 
+    await pruneOwnWrites(ownWrites, maxSeq)
     return { success: true, applied: applyResult.applied }
   } catch (error) {
     console.error('[SyncEngine] Pull failed:', error)
@@ -1618,9 +1819,16 @@ export async function sync(): Promise<{
  * Handle newly generated deltas from storage changes.
  */
 async function handleGeneratedDeltas(deltas: GeneratedDelta[]): Promise<void> {
+  if (deltas.some(delta => delta.storageKey === 'rssFeeds' && delta.entityOp === 'add')) {
+    void Storage.get<unknown[]>(PENDING_SYNC_STARS_KEY).then(pending => {
+      if (pending?.length) return resolvePendingStars()
+    }).catch(() => console.warn('[SyncEngine] Could not apply pending RSS stars'))
+  }
   if (!isReady()) {
-    await stashGeneratedDeltasForLater(deltas)
-    await markRestoreRequired()
+    await trackUpdateWork(async () => {
+      await stashGeneratedDeltasForLater(deltas)
+      await markRestoreRequired()
+    })
     console.warn('[SyncEngine] Deltas generated but no key available — deferring plaintext deltas until key restore')
     return
   }
@@ -1635,8 +1843,8 @@ async function handleGeneratedDeltas(deltas: GeneratedDelta[]): Promise<void> {
 
   debounceTimer = setTimeout(async () => {
     await Promise.allSettled([
-      processPendingDeltas(),
-      pushAutoSyncDeltas(pendingDeltas),
+      trackUpdateWork(() => processPendingDeltas()),
+      trackUpdateWork(() => pushAutoSyncDeltas(pendingDeltas)),
     ])
   }, options.debounceMs)
 }
@@ -1723,7 +1931,7 @@ async function updateState(updates: Partial<SyncEngineState>): Promise<void> {
 // ============================================================================
 
 /** Track online/offline state */
-let isOnlineState = typeof navigator !== 'undefined' ? navigator.onLine : true
+let isOnlineState = globalThis.navigator?.onLine !== false
 let lastSyncAtTimestamp: number | null = null
 
 /**
@@ -1739,7 +1947,11 @@ export function isOnline(): boolean {
  *
  * @param force - Force sync even if already online (for initial sync)
  */
-export async function handleOnline(force = false): Promise<void> {
+export function handleOnline(force = false): Promise<void> {
+  return trackUpdateWork(() => syncAfterGoingOnline(force))
+}
+
+async function syncAfterGoingOnline(force: boolean): Promise<void> {
   const wasOffline = !isOnlineState
   isOnlineState = true
 
@@ -1759,6 +1971,9 @@ export async function handleOnline(force = false): Promise<void> {
     return
   }
 
+  if ((await Storage.get<unknown[]>(PENDING_SYNC_STARS_KEY))?.length) {
+    await resolvePendingStars().catch(() => console.warn('[SyncEngine] Could not apply pending RSS stars'))
+  }
   const deferredReplayResult = await processDeferredGeneratedDeltas()
   if (deferredReplayResult.error) {
     console.warn('[SyncEngine] Deferred delta replay failed:', deferredReplayResult.error)
@@ -1791,7 +2006,7 @@ export async function flushOutboundQueue(maxRetries = 3): Promise<{
   flushed: number
   failed: number
 }> {
-  if (!isReady() || !isOnlineState) {
+  if (!isReady() || !isOnlineState || syncPaused) {
     return { success: false, flushed: 0, failed: 0 }
   }
 
@@ -1800,6 +2015,13 @@ export async function flushOutboundQueue(maxRetries = 3): Promise<{
     const queue = await Storage.get<OutboundQueue>(STORAGE_KEYS.OUTBOUND_QUEUE)
     return queue?.entries || []
   })
+
+  const deviceId = getLocalDeviceId()
+  if (deviceId && (!await getProjectedBaseline(deviceId)
+    || entriesToFlush.some(entry => isProjectedKey(entry.delta.storageKey)))) {
+    const result = await push()
+    return { success: result.success, flushed: result.pushed, failed: Number(!result.success) }
+  }
 
   if (entriesToFlush.length === 0) {
     return { success: true, flushed: 0, failed: 0 }
@@ -1985,16 +2207,15 @@ export async function uploadSnapshots(): Promise<{
     return { success: false, uploaded: 0, error: 'Not authenticated' }
   }
 
+  let uploaded = 0
   try {
-    const snapshots: Array<{
-      storageKey: string
-      encryptedData: string
-      dataIv: string
-    }> = []
+    const appliedSeq = await Storage.get<number>(STORAGE_KEYS.LAST_SEQ) ?? 0
+    const snapshots: SyncSnapshotUploadRequest['snapshots'] = []
 
-    // Encrypt each syncable key
     for (const key of SYNCABLE_KEYS) {
-      const data = await Storage.get(key)
+      // A quota-limited device cannot replace the account's last complete archive snapshot.
+      if (key === 'archivedGroups' && (await Storage.get<string[]>(SKIPPED_SYNC_ARCHIVES_KEY, { throwOnError: true }))?.length) continue
+      const data = await readSyncValue(key)
       if (data === null || data === undefined) continue
 
       const encrypted = await encryptSnapshot(data)
@@ -2010,39 +2231,38 @@ export async function uploadSnapshots(): Promise<{
       })
     }
 
-    if (snapshots.length === 0) {
-      return { success: true, uploaded: 0 }
+    while (snapshots.length > 0) {
+      const batch = requestBatch(snapshots, deviceId, 'snapshots', snapshot => snapshot)
+      const request: SyncSnapshotUploadRequest = { deviceId, appliedSeq, snapshots: batch }
+      const response = await fetch(`${options.apiBaseUrl}/api/sync/snapshot`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(request),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        if (response.status === 401) await handleAuthError()
+        if (isDeviceRegistrationError(response.status, result.error)) {
+          return { success: false, uploaded, error: await handleDeviceRegistrationError() }
+        }
+        return { success: false, uploaded, error: result.error || `Upload failed (HTTP ${response.status})` }
+      }
+
+      uploaded += result.inserted
+      snapshots.splice(0, batch.length)
     }
 
-    const response = await fetch(`${options.apiBaseUrl}/api/sync/snapshot`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ deviceId, snapshots }),
-    })
-
-    const result = await response.json()
-
-    if (!response.ok || !result.success) {
-      if (response.status === 401) {
-        await handleAuthError()
-      }
-      if (isDeviceRegistrationError(response.status, result.error)) {
-        const error = await handleDeviceRegistrationError()
-        return { success: false, uploaded: 0, error }
-      }
-      return { success: false, uploaded: 0, error: result.error || 'Upload failed' }
-    }
-
-    console.log(`[SyncEngine] Uploaded ${result.inserted} snapshots`)
-    return { success: true, uploaded: result.inserted }
+    console.log(`[SyncEngine] Uploaded ${uploaded} snapshots`)
+    return { success: true, uploaded }
   } catch (error) {
     console.error('[SyncEngine] Snapshot upload failed:', error)
     return {
       success: false,
-      uploaded: 0,
+      uploaded,
       error: error instanceof Error ? error.message : 'Upload failed',
     }
   }
@@ -2054,7 +2274,9 @@ export async function uploadSnapshots(): Promise<{
  *
  * @param keys - Optional list of storage keys to restore (default: all)
  */
-export async function downloadSnapshots(keys?: SyncableKey[], deviceIdOverride?: string): Promise<{
+export async function downloadSnapshots(
+  keys?: SyncableKey[], deviceIdOverride?: string, verifyProjectedOnly = false,
+): Promise<{
   success: boolean
   restored: number
   error?: string
@@ -2100,7 +2322,11 @@ export async function downloadSnapshots(keys?: SyncableKey[], deviceIdOverride?:
     }
 
     const snapshots = result.snapshots || []
-    const restoredSnapshots: Array<{ key: SyncableKey; data: unknown }> = []
+    const lastSeq = await Storage.get<number>(STORAGE_KEYS.LAST_SEQ) ?? 0
+    const sequences = await getSnapshotSequences()
+    const baseline = await getProjectedBaseline(deviceId)
+    const ownWrites = await readOwnWrites()
+    const restoredSnapshots: Array<{ key: SyncableKey; data: unknown; seq: number }> = []
 
     // Decrypt every snapshot before applying any local writes. A wrong sync
     // password usually fails here; do not mark the device healthy on partial
@@ -2108,14 +2334,16 @@ export async function downloadSnapshots(keys?: SyncableKey[], deviceIdOverride?:
     for (const snapshot of snapshots) {
       // Old clients may still have uploaded keys that are no longer synced (e.g. the
       // device-local Bluet bridge token); never write those from the server.
-      if (!SYNCABLE_KEYS.includes(snapshot.storageKey as SyncableKey)) continue
+      const key = snapshot.storageKey
+      if (!SYNCABLE_KEYS.includes(key) || (keys?.length && !keys.includes(key))) continue
+      if (snapshot.seq < Math.max(lastSeq, sequences[key] ?? 0)) continue
+      if (isProjectedKey(key) && Object.values(ownWrites[key] ?? {}).some(seq => seq > snapshot.seq)) continue
       try {
         const data = await decryptSnapshot(snapshot.encryptedData, snapshot.dataIv)
         if (data === undefined) {
-          console.warn(`[SyncEngine] Failed to decrypt ${snapshot.storageKey}`)
-          continue
+          throw new Error('Invalid encrypted snapshot')
         }
-        restoredSnapshots.push({ key: snapshot.storageKey, data })
+        if (!verifyProjectedOnly || !isProjectedKey(key)) restoredSnapshots.push({ key, data, seq: snapshot.seq })
       } catch (error) {
         console.error(`[SyncEngine] Failed to restore ${snapshot.storageKey}:`, error)
         return {
@@ -2127,16 +2355,26 @@ export async function downloadSnapshots(keys?: SyncableKey[], deviceIdOverride?:
     }
 
     let restored = 0
-    for (const snapshot of restoredSnapshots) {
-      await applySnapshot(snapshot.key, snapshot.data)
+    // Folders and subscriptions must exist before stars are reconciled.
+    for (const key of SYNCABLE_KEYS) {
+      const snapshot = restoredSnapshots.find(entry => entry.key === key)
+      if (!snapshot) continue
+      await applySnapshot(key, snapshot.data, !baseline)
+      if (!isProjectedKey(key) || baseline) sequences[key] = snapshot.seq
       restored++
-      console.log(`[SyncEngine] Restored ${snapshot.key}`)
+      console.log(`[SyncEngine] Restored ${key}`)
     }
 
-    // Update last seq from snapshots
-    if (snapshots.length > 0) {
-      const maxSeq = Math.max(...snapshots.map((s) => s.seq))
-      await Storage.set(STORAGE_KEYS.LAST_SEQ, maxSeq)
+    if (restored > 0) {
+      await Storage.set(STORAGE_KEYS.SNAPSHOT_SEQUENCES, sequences)
+      // A newer snapshot for one key cannot cover deltas for an older or missing one.
+      // Replay from the oldest checkpoint and skip covered deltas.
+      const legacySeqs = restoredSnapshots.filter(s => !isProjectedKey(s.key)).map(s => s.seq)
+      const legacySeq = legacySeqs.length ? Math.max(lastSeq, Math.min(...legacySeqs)) : lastSeq
+      const projectedSeq = Math.min(...PROJECTED_SYNC_KEYS.map(key =>
+        Math.max(lastSeq, sequences[key] ?? 0, baseline?.throughSeq ?? 0)))
+      const nextSeq = verifyProjectedOnly ? legacySeq : Math.min(legacySeq, projectedSeq)
+      if (nextSeq > lastSeq) await Storage.set(STORAGE_KEYS.LAST_SEQ, nextSeq)
     }
 
     console.log(`[SyncEngine] Restored ${restored} snapshots`)
@@ -2154,11 +2392,15 @@ export async function downloadSnapshots(keys?: SyncableKey[], deviceIdOverride?:
 /**
  * Initialize online/offline listeners.
  */
+let connectivityListening = false
+
 function initializeConnectivityListeners(): void {
+  if (connectivityListening) return
   const target = (typeof globalThis !== 'undefined' && typeof (globalThis as EventTarget).addEventListener === 'function')
     ? (globalThis as EventTarget)
     : (typeof window !== 'undefined' ? window : null)
   if (!target) return
+  connectivityListening = true
 
   target.addEventListener('online', () => {
     handleOnline().catch((error) => {
@@ -2189,41 +2431,32 @@ interface IdentifiableEntity {
  *
  * Only ADDS missing data - never modifies or removes existing local data.
  */
-async function addMissingFromSnapshot(): Promise<{ added: number }> {
-  // Download latest snapshot from server
-  const snapshots = await downloadSnapshotsForVerification()
-  if (!snapshots) return { added: 0 }
+async function addMissingFromSnapshot(keys: SyncableKey[], ownWrites: ProjectedWriteSequences): Promise<void> {
+  const snapshots = await downloadSnapshotsForVerification(keys)
+  if (!snapshots) return
 
-  let totalAdded = 0
-
-  for (const snapshot of snapshots) {
-    const key = snapshot.storageKey as SyncableKey
-    if (!SYNCABLE_KEYS.includes(key)) continue
-    // Decrypt snapshot data
+  const lastSeq = await Storage.get<number>(STORAGE_KEYS.LAST_SEQ) ?? 0
+  const sequences = await getSnapshotSequences()
+  for (const key of keys) {
+    const snapshot = snapshots.find(entry => entry.storageKey === key)
+    if (!snapshot || snapshot.seq < Math.max(lastSeq, sequences[key] ?? 0)) continue
     const remoteData = await decryptSnapshot(snapshot.encryptedData, snapshot.dataIv)
     if (!remoteData) continue
 
-    // Read local data
-    const localData = await Storage.get(key)
-
-    if (isArrayKey(key)) {
-      const result = addMissingEntities(key, localData, remoteData)
-      if (result) {
-        await applySnapshot(key, result.data)
-        totalAdded += result.added
-        console.log(`[SyncEngine] Added ${result.added} missing items to ${key}`)
-      }
-    } else {
-      const result = addMissingFields(localData, remoteData)
-      if (result) {
-        await applySnapshot(key, result.data)
-        totalAdded += result.added
-        console.log(`[SyncEngine] Added ${result.added} missing fields to ${key}`)
-      }
+    if (isProjectedKey(key)) {
+      const entities = snapshotEntities(remoteData).filter(entity => snapshot.seq > ownWriteSequence(ownWrites, key, entity.id))
+      if (entities.length) await applySnapshot(key, entities, true)
+      continue
+    }
+    const localData = await readSyncValue(key)
+    const result = isArrayKey(key)
+      ? addMissingEntities(localData, remoteData)
+      : addMissingFields(localData, remoteData)
+    if (result) {
+      await applySnapshot(key, result.data)
+      console.log(`[SyncEngine] Added ${result.added} missing items to ${key}`)
     }
   }
-
-  return { added: totalAdded }
 }
 
 /**
@@ -2231,7 +2464,6 @@ async function addMissingFromSnapshot(): Promise<{ added: number }> {
  * Existing local entities are never touched.
  */
 function addMissingEntities(
-  _key: SyncableKey,
   local: unknown,
   remote: unknown
 ): { data: IdentifiableEntity[]; added: number } | null {
@@ -2276,7 +2508,7 @@ function addMissingFields(
  * Download snapshots from server for verification (without applying).
  * Returns raw snapshot data for comparison.
  */
-async function downloadSnapshotsForVerification(): Promise<
+async function downloadSnapshotsForVerification(keys: SyncableKey[]): Promise<
   Array<{ storageKey: string; encryptedData: string; dataIv: string; seq: number }> | null
 > {
   const token = await AuthState.getAccessToken()
@@ -2287,6 +2519,7 @@ async function downloadSnapshotsForVerification(): Promise<
   try {
     const url = new URL(`${options.apiBaseUrl}/api/sync/snapshot`)
     url.searchParams.set('deviceId', deviceId)
+    url.searchParams.set('keys', keys.join(','))
 
     const response = await fetch(url.toString(), {
       headers: { Authorization: `Bearer ${token}` },

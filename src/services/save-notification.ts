@@ -6,7 +6,7 @@ declare const __BLUETAB_BROWSER__: string | undefined;
 export async function showSaveNotification(message: string, freedMemory?: Promise<number | null>): Promise<void> {
   const id = `saved-tabs-${crypto.randomUUID()}`;
   await chrome.notifications.create(id, {
-    type: 'basic', iconUrl: 'src/assets/icon48.png', title: t('notifications.appTitle'), message,
+    type: 'basic', iconUrl: chrome.runtime.getURL('src/assets/icon48.png'), title: t('notifications.appTitle'), message,
   });
   // Firefox has no notifications.update (and never measures memory); dropped from that build.
   if (typeof __BLUETAB_BROWSER__ !== 'undefined' && __BLUETAB_BROWSER__ === 'firefox') return;

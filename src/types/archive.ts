@@ -14,6 +14,9 @@ export interface ArchiveMetadata {
   lastPasswordChange?: number;
 }
 
+/** For new archive passwords only. Archives made with a shorter one still open. */
+export const MIN_ARCHIVE_PASSWORD_LENGTH = 12;
+
 export interface PasswordProtection {
   passwordProtected: boolean;
   passwordHash?: string;

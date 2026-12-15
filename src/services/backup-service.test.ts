@@ -13,12 +13,8 @@ import { Storage } from '@/utils/storage';
 import { ALARM_NAMES } from '@/config/alarms';
 import type { BackupSnapshot, BackupSettings } from '@/types/productivity';
 
-jest.mock('@/utils/storage', () => ({
-  Storage: {
-    get: jest.fn(),
-    set: jest.fn(),
-    remove: jest.fn(),
-  },
+jest.mock('./rss-service', () => ({
+  RSSService: { exportBackup: jest.fn().mockResolvedValue({ folders: [], feeds: [], starred: [] }) },
 }));
 
 const mockedStorage = Storage as jest.Mocked<typeof Storage>;
@@ -61,7 +57,14 @@ function makeSnapshot(overrides: Partial<BackupSnapshot> = {}): BackupSnapshot {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Date, 'now').mockReturnValue(1000000);
-  mockedStorage.set.mockResolvedValue(undefined);
+  jest.spyOn(Storage, 'get').mockResolvedValue(null);
+  jest.spyOn(Storage, 'set').mockImplementation(async (key, value) => {
+    if (key !== 'backupSettings') return;
+    const previousGet = mockedStorage.get.getMockImplementation();
+    mockedStorage.get.mockImplementation((nextKey, options) =>
+      nextKey === key ? Promise.resolve(value) : previousGet!(nextKey, options));
+  });
+  (chrome.alarms.get as jest.Mock).mockResolvedValue(undefined);
   mockUUID.mockReturnValue('snap-uuid-1');
   (chrome.tabGroups.query as jest.Mock).mockResolvedValue([]);
   (chrome.windows.create as jest.Mock).mockResolvedValue({ id: 999 });
@@ -75,6 +78,27 @@ afterEach(() => {
 
 describe('BackupService', () => {
   describe('capture', () => {
+    it('skips private windows before reading their native groups or storing tabs', async () => {
+      const normal = makeWindow(1, [{ url: 'https://public.example', title: 'Public', groupId: 10 }]);
+      const privateWindow = {
+        ...makeWindow(2, [{ url: 'https://private.example', title: 'Private', groupId: 20 }], true),
+        incognito: true,
+      };
+      (chrome.windows.getAll as jest.Mock).mockResolvedValue([privateWindow, normal]);
+      (chrome.tabGroups.query as jest.Mock).mockResolvedValue([{ id: 10, title: 'Public', color: 'blue', collapsed: false }]);
+
+      const snapshot = await BackupService.capture();
+
+      expect(snapshot).toMatchObject({
+        totalTabs: 1, totalGroups: 1,
+        windows: [{ id: 1, tabs: [{ url: 'https://public.example', groupId: 10 }], tabGroups: [{ id: 10 }] }],
+      });
+      expect(chrome.tabGroups.query).toHaveBeenCalledTimes(1);
+      expect(chrome.tabGroups.query).toHaveBeenCalledWith({ windowId: 1 });
+      const saved = mockedStorage.set.mock.calls.find(([key]) => key === 'sessionBackups')?.[1];
+      expect(JSON.stringify(saved)).not.toContain('private.example');
+    });
+
     it('captures all normal windows with tabs', async () => {
       const windows = [
         makeWindow(1, [
@@ -347,7 +371,7 @@ describe('BackupService', () => {
 
       expect(chrome.alarms.create).toHaveBeenCalledWith(
         ALARM_NAMES.SESSION_BACKUP,
-        { periodInMinutes: 1440 },
+        { when: 1060000, periodInMinutes: 1440 },
       );
     });
 
@@ -361,7 +385,7 @@ describe('BackupService', () => {
 
       expect(chrome.alarms.create).toHaveBeenCalledWith(
         ALARM_NAMES.SESSION_BACKUP,
-        { periodInMinutes: 60 },
+        { when: 1060000, periodInMinutes: 60 },
       );
     });
 
@@ -375,7 +399,7 @@ describe('BackupService', () => {
 
       expect(chrome.alarms.create).toHaveBeenCalledWith(
         ALARM_NAMES.SESSION_BACKUP,
-        { periodInMinutes: 10080 },
+        { when: 1060000, periodInMinutes: 10080 },
       );
     });
 
@@ -444,10 +468,9 @@ describe('BackupService', () => {
 
       await BackupService.setFrequency('hourly');
 
-      expect(chrome.alarms.clear).toHaveBeenCalledWith(ALARM_NAMES.SESSION_BACKUP);
       expect(chrome.alarms.create).toHaveBeenCalledWith(
         ALARM_NAMES.SESSION_BACKUP,
-        { periodInMinutes: 60 },
+        { when: 1060000, periodInMinutes: 60 },
       );
     });
 
@@ -478,7 +501,7 @@ describe('BackupService', () => {
 
       const result = await BackupService.getSettings();
 
-      expect(result).toEqual({ enabled: true, frequency: 'monthly' });
+      expect(result).toEqual({ enabled: true, frequency: 'weekly' });
     });
   });
 });

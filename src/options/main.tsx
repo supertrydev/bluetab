@@ -1010,9 +1010,15 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
     if (sidebarOpen === null) return null;
 
+    const currentHash = window.location.hash;
+    const updateHash = wrappedOverlay ? '#wrapped'
+        : activePage === 'groups' && activeProjectId ? `#project=${activeProjectId}`
+        : currentHash.split('?')[0] === `#${activePage}` ? currentHash
+        : `#${activePage}`;
     const manager = (
         <SidebarProvider open={sidebarOpen} onOpenChange={handleSidebarOpenChange}>
             <AppSidebar
+                updateHash={updateHash}
                 activePage={activePage}
                 onSaveAllTabs={saveAllTabs}
                 onSaveSuspendedTabs={saveSuspendedTabs}

@@ -52,7 +52,7 @@ async function syncFloatingButtonIntoOpenTabs(): Promise<void> {
 
   const tabs = await chrome.tabs.query({});
   const injectableTabs = tabs.filter((tab) => {
-    if (typeof tab.id !== 'number') return false;
+    if (typeof tab.id !== 'number' || tab.discarded) return false;
     return isInjectableFloatingButtonUrl(tab.url ?? tab.pendingUrl);
   });
 

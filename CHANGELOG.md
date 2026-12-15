@@ -3,6 +3,71 @@
 All notable changes to Bluetab. Versions are the same in the Chrome Web Store
 and Firefox Add-ons.
 
+## 2.3.0
+
+### Updates
+
+- Chrome and Brave can apply Bluetab updates while you’re away. The manager also
+  shows an Update now button that brings you back to the same section.
+
+### Backups
+
+- Export Backup and the automatic session backup now save the same data. The
+  exported file gains Brain Dump notes, reminders and all settings; the session
+  backup gains reminders, Flow rules, pins and settings. Both screens list what
+  is left out.
+- Both local backups include password-protected archives. They stay encrypted
+  and open with their original password after restore. Restoring keeps a local
+  archive if its password changed after the backed-up version.
+- Restoring never removes anything. Missing items come back; tabs, note text and
+  blocked sites you added after the backup stay. Importing the same file twice
+  changes nothing. You can choose to return matching items to their backed-up
+  versions and to restore settings.
+- Every session backup can be downloaded as a file with its windows, tabs and
+  tab groups, and imported on another computer.
+- Back up now works at any time. Automatic backups run weekly unless you chose
+  another frequency, and the first one no longer waits a whole period. Private
+  windows are not saved.
+- A part that cannot be read no longer stops the export, and incomplete session
+  backups no longer push out the last complete ones.
+
+### Cloud Sync
+
+- Feed subscriptions, feed folders, starred articles and archives without a
+  password now sync across devices with end-to-end encryption.
+- Something you deleted on one device no longer comes back on another.
+- Signing in with another account no longer asks for the previous account's sync
+  password. The old device record is dropped and normal setup is offered.
+- Changes made right after reconnecting a device are synced. They were missed
+  until Bluetab's background worker restarted.
+- Without Cloud Sync, every edit was kept in a waiting list that kept growing
+  and was rewritten on each save. It now holds one entry per item.
+
+### Archive
+
+- New archive passwords need at least 12 characters. Archives made with a
+  shorter password still open with it.
+- The Password Protection circle in Create Archive now responds to a click.
+  Only its label did.
+
+### Notifications
+
+- Chrome and Brave now show the notifications for a new Bluetab version, saved
+  tabs and saved Brain Dump notes. They were rejected because the icon could
+  not be found. Firefox was not affected.
+
+### ADHD Mode and Brain Dump
+
+- Changing Visible Tab Limit always takes effect at once. The previous limit was
+  sometimes applied instead, and turning the feature on waited for the next tab
+  change.
+- The Brain Dump window is no longer washed out in the light theme.
+
+### MCP
+
+- Changes an AI app made before you first turned on MCP on a device are now
+  applied. They were marked as skipped and lost.
+
 ## 2.2.0
 
 ### Archive

@@ -55,6 +55,24 @@ afterEach(() => {
 });
 
 describe('ReminderService', () => {
+  it('restores missing alarms after an update, including a schedule that fell due during reload', async () => {
+    const future = makeReminder({ id: 'future', alarmName: `${ALARM_NAMES.REMINDER_PREFIX}future`, fireAt: 1100000 });
+    const crossed = makeReminder({ id: 'crossed', alarmName: `${ALARM_NAMES.REMINDER_PREFIX}crossed`, fireAt: 999990 });
+    const past = makeReminder({ id: 'past', alarmName: `${ALARM_NAMES.REMINDER_PREFIX}past`, fireAt: 990000 });
+    jest.mocked(chrome.alarms.getAll).mockResolvedValue([{ name: crossed.alarmName, scheduledTime: crossed.fireAt }]);
+    (chrome.alarms.get as jest.Mock).mockResolvedValue(undefined);
+
+    await ReminderService.saveAlarmsForUpdate();
+    const [snapshotKey, snapshot] = mockedStorage.set.mock.lastCall!;
+    mockedStorage.get.mockImplementation(async key => key === snapshotKey ? snapshot : [future, crossed, past]);
+    await ReminderService.restoreAlarms();
+
+    expect(chrome.alarms.create).toHaveBeenCalledTimes(2);
+    expect(chrome.alarms.create).toHaveBeenCalledWith(future.alarmName, { when: future.fireAt });
+    expect(chrome.alarms.create).toHaveBeenCalledWith(crossed.alarmName, { when: 1000000 });
+    expect(chrome.storage.local.remove).toHaveBeenCalledWith(snapshotKey);
+  });
+
   describe('create', () => {
     it('stores a reminder with generated UUID and alarmName', async () => {
       mockUUID.mockReturnValue('gen-uuid-abc');

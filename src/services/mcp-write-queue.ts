@@ -11,6 +11,7 @@ import { config } from '@/config/config';
 import type { StoredAuthData } from '@/types/auth';
 import { MCPReplayEventSchema, type MCPReplayEvent } from '@/types/sync';
 import { getAccessToken } from '@/utils/auth-state';
+import { trackUpdateWork } from '@/utils/update-work';
 import { MCPServerService, type ReplayOutcome } from './mcp-server-service';
 
 const LEDGER_KEY = 'mcp_write_replay_ledger';
@@ -49,7 +50,7 @@ function enqueue(task: () => Promise<void>): Promise<void> {
     console.warn('[MCPWriteQueue] Replay or reporting failed:', error);
     chrome.alarms.create(ALARM_NAMES.MCP_WRITE_RETRY, { delayInMinutes: 5 });
   });
-  return replayTasks;
+  return trackUpdateWork(() => replayTasks);
 }
 
 async function getReplaySession(): Promise<ReplaySession | null> {
@@ -78,6 +79,19 @@ async function requestWrites(token: string, results?: ReplayResult[]): Promise<R
   return response;
 }
 
+/**
+ * Versions before 2.2.0 applied live writes without a ledger, so Supertry may still list writes
+ * this device already has. MCP turned on without a ledger is the trace they leave. Decide once,
+ * when the worker loads: on a new device MCP is still off then, and nothing may be skipped.
+ */
+export function markFirstMCPPickup(): Promise<void> {
+  return enqueue(async () => {
+    const stored = await chrome.storage.local.get([LEDGER_KEY, FIRST_PICKUP_PENDING_KEY, 'mcp_server_enabled']);
+    if (stored[LEDGER_KEY] !== undefined || stored[FIRST_PICKUP_PENDING_KEY] !== undefined) return;
+    await chrome.storage.local.set({ [FIRST_PICKUP_PENDING_KEY]: stored.mcp_server_enabled === true });
+  });
+}
+
 function saveLedger(ledger: Ledger, firstPickupPending?: boolean): Promise<void> {
   return chrome.storage.local.set({
     [LEDGER_KEY]: ledger,
@@ -88,7 +102,7 @@ function saveLedger(ledger: Ledger, firstPickupPending?: boolean): Promise<void>
 async function loadLedger(): Promise<{ ledger: Ledger; firstPickup: boolean }> {
   const stored = await chrome.storage.local.get([LEDGER_KEY, FIRST_PICKUP_PENDING_KEY]);
   const ledger: Ledger = stored[LEDGER_KEY] ?? {};
-  const firstPickup = stored[LEDGER_KEY] === undefined || stored[FIRST_PICKUP_PENDING_KEY] === true;
+  const firstPickup = stored[FIRST_PICKUP_PENDING_KEY] === true;
   const now = Date.now();
   const expired = Object.keys(ledger).filter((id) => !ledger[id].result && ledger[id].expiresAt <= now);
   if (expired.length > 0) {
@@ -105,11 +119,11 @@ function parseReplay(rawEvent: unknown): MCPReplayEvent | null {
 }
 
 async function applyReplay(
-  event: MCPReplayEvent, userId: string, ledger: Ledger, live?: { firstPickup: boolean; skips?: Set<string> },
+  event: MCPReplayEvent, userId: string, ledger: Ledger, skips?: Set<string>,
 ): Promise<void> {
   const id = event.invocationId;
   const expiresAt = event.queuedAt + QUEUE_LIFETIME_MS;
-  if (expiresAt <= Date.now() || (ledger[id] && !live?.skips?.has(id))) return;
+  if (expiresAt <= Date.now() || (ledger[id] && !skips?.has(id))) return;
 
   // Claim before calling the handler. If the worker stops mid-write, the next
   // run reports the interruption because the handler may already have mutated data.
@@ -118,9 +132,8 @@ async function applyReplay(
     expiresAt,
     result: { invocation_id: id, outcome: 'failed', error_message: 'Replay interrupted' },
   };
-  // Keep the first pickup pending when a live write creates the ledger early.
-  await saveLedger({ ...ledger, [id]: record }, live?.firstPickup || undefined);
-  live?.skips?.delete(id);
+  await saveLedger({ ...ledger, [id]: record });
+  skips?.delete(id);
   ledger[id] = record;
 
   let result: ReplayOutcome;
@@ -171,7 +184,7 @@ export function pickupMCPWrites(): Promise<void> {
         const current = await getReplaySession();
         if (current?.userId !== session.userId || current.token !== session.token) return;
 
-        // Supertry may still list writes handled by the previous version.
+        // Supertry may still list writes handled by a version before 2.2.0.
         // Live deliveries already waiting in this worker take precedence.
         const liveIds = liveInvocationIds(session.token);
         const updatedLedger = { ...ledger };
@@ -220,8 +233,8 @@ export function replayLiveMCPWrite(rawEvent: unknown, streamToken: string): Prom
     pendingLiveWrites.delete(delivery);
     const session = await getReplaySession();
     if (!session || session.token !== streamToken) return;
-    const { ledger, firstPickup } = await loadLedger();
-    await applyReplay(event, session.userId, ledger, { firstPickup, skips });
+    const { ledger } = await loadLedger();
+    await applyReplay(event, session.userId, ledger, skips);
     await reportResults(session, ledger);
   });
 }
