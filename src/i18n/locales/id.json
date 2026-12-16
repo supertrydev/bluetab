@@ -297,7 +297,7 @@
       "saveBehavior": {
         "title": "Perilaku Penyimpanan",
         "openAfterSaveLabel": "Buka Bluetab setelah menyimpan",
-        "openAfterSaveDescription": "Jika aktif, pengelola Bluetab terbuka otomatis setelah tab disimpan. Jika nonaktif, hanya notifikasi yang ditampilkan."
+        "openAfterSaveDescription": "Jika aktif, pengelola Bluetab terbuka otomatis setelah tab disimpan. Jika nonaktif, browser berpindah ke tab berikutnya. Jika tidak ada tab lain di jendela, Bluetab terbuka."
       },
       "tabUrlDisplay": {
         "title": "Tampilan URL Tab",

@@ -297,7 +297,7 @@
       "saveBehavior": {
         "title": "Comportamiento al guardar",
         "openAfterSaveLabel": "Abrir Bluetab después de guardar",
-        "openAfterSaveDescription": "Cuando está activado, el administrador de Bluetab se abre automáticamente después de guardar pestañas. Cuando está desactivado, solo se muestra una notificación."
+        "openAfterSaveDescription": "Cuando está activado, el administrador de Bluetab se abre automáticamente después de guardar pestañas. Cuando está desactivado, el navegador pasa a la siguiente pestaña. Si no queda ninguna otra pestaña en la ventana, se abre Bluetab."
       },
       "tabUrlDisplay": {
         "title": "Visualización de URL de pestañas",

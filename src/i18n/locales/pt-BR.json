@@ -297,7 +297,7 @@
       "saveBehavior": {
         "title": "Comportamento ao salvar",
         "openAfterSaveLabel": "Abrir o Bluetab após salvar",
-        "openAfterSaveDescription": "Quando ativado, o gerenciador do Bluetab abre automaticamente após salvar as abas. Quando desativado, somente uma notificação é exibida."
+        "openAfterSaveDescription": "Quando ativado, o gerenciador do Bluetab abre automaticamente após salvar as abas. Quando desativado, o navegador passa para a próxima aba. Se não restar outra aba na janela, o Bluetab abre."
       },
       "tabUrlDisplay": {
         "title": "Exibição da URL da aba",

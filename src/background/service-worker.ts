@@ -3149,7 +3149,7 @@ async function openBlueTabManager(): Promise<void> {
  */
 async function openBlueTabManagerIfEnabled(): Promise<void> {
     const settings = await Storage.getSettings();
-    if (settings.openManagerAfterSave !== false) {
+    if (settings.openManagerAfterSave) {
         await openBlueTabPage(OPTIONS_PAGE, { countAsOpen: false });
     }
 }

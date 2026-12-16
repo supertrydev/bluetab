@@ -301,7 +301,7 @@
       "saveBehavior": {
         "title": "سلوك الحفظ",
         "openAfterSaveLabel": "فتح Bluetab بعد الحفظ",
-        "openAfterSaveDescription": "عند التفعيل، يفتح مدير Bluetab تلقائيًا بعد حفظ علامات التبويب. وعند التعطيل، يظهر إشعار فقط."
+        "openAfterSaveDescription": "عند التفعيل، يفتح مدير Bluetab تلقائيًا بعد حفظ علامات التبويب. وعند التعطيل، ينتقل المتصفح إلى علامة التبويب التالية. وإذا لم تبقَ علامة تبويب أخرى في النافذة، يفتح Bluetab."
       },
       "tabUrlDisplay": {
         "title": "عرض عنوان URL لعلامة التبويب",

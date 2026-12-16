@@ -297,7 +297,7 @@
       "saveBehavior": {
         "title": "Kaydetme Davranışı",
         "openAfterSaveLabel": "Kaydettikten sonra Bluetab'i aç",
-        "openAfterSaveDescription": "Açıkken sekmeler kaydedildikten sonra Bluetab yöneticisi otomatik açılır. Kapalıyken yalnızca bildirim gösterilir."
+        "openAfterSaveDescription": "Açıkken sekmeler kaydedildikten sonra Bluetab yöneticisi otomatik açılır. Kapalıyken sıradaki sekmeye geçilir. Pencerede başka sekme kalmazsa Bluetab açılır."
       },
       "tabUrlDisplay": {
         "title": "Sekme URL Görünümü",

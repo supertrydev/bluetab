@@ -191,7 +191,7 @@ function App() {
 
             // Open BlueTab manager if enabled (single tab enforcement)
             const currentSettings = await Storage.getSettings();
-            if (currentSettings.openManagerAfterSave !== false) {
+            if (currentSettings.openManagerAfterSave) {
                 await chrome.runtime.sendMessage({ type: 'OPEN_BLUETAB_PAGE', pagePath: 'src/options/index.html' });
             }
 

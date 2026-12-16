@@ -298,7 +298,7 @@ export const EN_RESOURCES = {
       "saveBehavior": {
         "title": "Save Behavior",
         "openAfterSaveLabel": "Open Bluetab after saving",
-        "openAfterSaveDescription": "When enabled, the Bluetab manager opens automatically after saving tabs. When disabled, only a notification is shown."
+        "openAfterSaveDescription": "When enabled, the Bluetab manager opens automatically after saving tabs. When disabled, the browser moves to the next tab. If no other tab is left in the window, Bluetab opens."
       },
       "tabUrlDisplay": {
         "title": "Tab URL Display",
