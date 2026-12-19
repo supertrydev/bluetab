@@ -1,5 +1,5 @@
 import type { TabGroup, TabItem } from '../types/models';
-import { tryOpenSavedAddress, type AddressFailure } from '../platform/open-saved-address';
+import { isSupportedSavedAddress, tryOpenSavedAddress, type AddressFailure } from '../platform/open-saved-address';
 import { createUncountedTab, createUncountedWindow } from './stats-service';
 
 const defaultApis = { createTab: createUncountedTab, createWindow: createUncountedWindow };
@@ -16,6 +16,7 @@ export async function restoreBrowserTabs(tabs: TabItem[], {
     windowId,
     incognito,
     apis = defaultApis,
+    supportedOnly = false,
 }: {
     newWindow?: boolean;
     focused?: boolean;
@@ -23,6 +24,7 @@ export async function restoreBrowserTabs(tabs: TabItem[], {
     windowId?: number;
     incognito?: boolean;
     apis?: RestoreBrowserTabsApis;
+    supportedOnly?: boolean;
 } = {}) {
     const createdTabIds: number[] = [];
     const restoredIds = new Set<string>();
@@ -31,6 +33,10 @@ export async function restoreBrowserTabs(tabs: TabItem[], {
     let windowCreated = false;
 
     for (const tab of tabs) {
+        if (supportedOnly && !isSupportedSavedAddress(tab.url)) {
+            failures.push({ url: tab.url, reason: 'address' });
+            continue;
+        }
         const result = await tryOpenSavedAddress(tab.url, async () => {
             if (newWindow && !windowCreated) {
                 const window = await apis.createWindow({ url: tab.url, focused, ...(incognito && { incognito }) });

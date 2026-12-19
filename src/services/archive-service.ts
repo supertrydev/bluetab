@@ -35,6 +35,7 @@ export interface ArchiveRestoreOptions {
   password?: string;
   targetWindowId?: number;
   removeAfterRestore?: boolean;
+  copyOnly?: boolean;
 }
 
 export interface ArchiveRestoreResult {
@@ -247,6 +248,8 @@ export class ArchiveService {
           error: archiveError.userMessage || archiveError.message
         };
       }
+
+      if (options.copyOnly) return { success: true, restoredGroup, tabsRestored: restoredGroup.tabs.length };
 
       // Update restore metadata
       archive.metadata.restoredCount = (archive.metadata.restoredCount || 0) + 1;

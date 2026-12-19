@@ -330,6 +330,10 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "english": "projects",
     "turkish": "projeler",
   },
+  "components.backupStatus.sections.quickSearchSettings": {
+    "english": "quick search",
+    "turkish": "hızlı arama",
+  },
   "components.backupStatus.sections.reminderSettings": {
     "english": "reminder settings",
     "turkish": "hatırlatıcı ayarları",

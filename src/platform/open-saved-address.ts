@@ -8,6 +8,14 @@ export interface AddressFailure {
     reason: AddressFailureReason;
 }
 
+export function isSupportedSavedAddress(url: string): boolean {
+    try {
+        return ['http:', 'https:', 'file:'].includes(new URL(url).protocol);
+    } catch {
+        return false;
+    }
+}
+
 export async function tryOpenSavedAddress<T>(
     url: string,
     open: () => Promise<T>,

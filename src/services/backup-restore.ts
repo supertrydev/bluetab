@@ -1,3 +1,4 @@
+import { QUICK_SEARCH_SETTINGS_KEY, validateQuickSearchSettings, type QuickSearchSettings } from '@/quick-search/preferences';
 import type { BackupSavedData, BackupSection } from '@/types/productivity';
 import type { PinSettings, Settings, TabGroup, TabItem, Tag } from '@/types/models';
 import type { FlowSettings } from '@/types/flow';
@@ -355,6 +356,12 @@ export async function restoreBackupPayload(
           const legacy = await chrome.storage.sync.get(storageKey);
           if (!jsonEqual(legacy[storageKey], next)) await chrome.storage.sync.set({ [storageKey]: next });
         }
+        return;
+      }
+      if (key === QUICK_SEARCH_SETTINGS_KEY) {
+        const preferences = validateQuickSearchSettings(value);
+        if (!preferences) throw new Error('Invalid Quick Search settings');
+        await Storage.atomicUpdate<QuickSearchSettings>(key, current => current && jsonEqual(current, preferences) ? current : preferences, null, UPDATE_OPTIONS);
         return;
       }
       if (key === 'layoutMode') {

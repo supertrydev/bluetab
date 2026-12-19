@@ -121,7 +121,7 @@ export class Storage {
     // The worker and extension pages have separate JS queues. Share these locks
     // across contexts, including the combined groups + memory write in Flow.
     static async withKeyLock<T>(key: string, write: () => Promise<T>): Promise<T> {
-        if (['flowSettings', 'groups', 'groupMemory'].includes(key) && globalThis.navigator?.locks) {
+        if (['flowSettings', 'groups', 'groupMemory', 'quickSearchSettings', 'quickSearchOrder'].includes(key) && globalThis.navigator?.locks) {
             return navigator.locks.request(`bluetab:${key}`, write);
         }
         const previous = this.locks.get(key) || Promise.resolve();

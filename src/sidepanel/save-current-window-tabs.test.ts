@@ -218,6 +218,7 @@ describe('saveBrowserTabsSelection', () => {
 
     expect(mockTabsCreate).toHaveBeenCalledWith({
       url: 'chrome-extension://test-extension-id/src/options/index.html',
+      windowId: 1,
     });
   });
 });

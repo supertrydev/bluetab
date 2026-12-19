@@ -26,6 +26,7 @@ type FirefoxSidebarAction = {
 
 type FirefoxExtras = {
   sidebarAction?: FirefoxSidebarAction;
+  search?: { query: (input: { text: string; tabId: number }) => Promise<void> };
   commands?: { openShortcutSettings?: () => Promise<void> };
   permissions?: {
     request: (permissions: { data_collection?: string[] }) => Promise<boolean>;
@@ -131,6 +132,16 @@ export function openShortcutSettings(): void {
   }
   // chrome:// pages cannot be opened from an <a href>; tabs.create is allowed.
   void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+}
+
+export async function searchWithDefaultEngine(text: string, tabId: number): Promise<void> {
+  if (IS_FIREFOX) {
+    const search = firefoxApi().search;
+    if (!search) throw new Error('Browser search unavailable');
+    await search.query({ text, tabId });
+    return;
+  }
+  await chrome.search.query({ text, tabId });
 }
 
 // ---------------------------------------------------------------------------

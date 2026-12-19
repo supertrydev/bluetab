@@ -1,3 +1,4 @@
+import { defaultQuickSearchSettings, QUICK_SEARCH_ORDER_KEY } from '@/quick-search/preferences';
 import { createHash, randomUUID } from 'node:crypto';
 import { initI18n } from '@/i18n';
 import { CryptoService } from '@/utils/crypto-service';
@@ -579,4 +580,24 @@ it('continues a window restore after file access is denied and returns the skipp
   } finally {
     Reflect.deleteProperty(chrome, 'extension');
   }
+});
+
+it('restores launcher preferences only when restoring settings and leaves local learning alone', async () => {
+  const quickSearchSettings = { ...defaultQuickSearchSettings(), links: [], history: true };
+  const learned = { rows: [{ key: 'learned', count: 1, last: 5 }], queries: [] };
+  data[QUICK_SEARCH_ORDER_KEY] = learned;
+  await importBlueTabBackup({ groups: [], quickSearchSettings }, 'none', { restoreSettings: false });
+  expect(data.quickSearchSettings).toBeUndefined();
+  await importBlueTabBackup({ groups: [], quickSearchSettings, [QUICK_SEARCH_ORDER_KEY]: {} });
+  expect(data.quickSearchSettings).toEqual(quickSearchSettings);
+  expect(data[QUICK_SEARCH_ORDER_KEY]).toBe(learned);
+});
+
+it('rejects unsafe Quick Search links inside otherwise valid backups', async () => {
+  const defaults = defaultQuickSearchSettings();
+  const result = await importBlueTabBackup({ groups: [], quickSearchSettings: {
+    ...defaults, links: [{ ...defaults.links[0], template: 'javascript:{query}' }],
+  } });
+  expect(result.failedSections).toContain('quickSearchSettings');
+  expect(data.quickSearchSettings).toBeUndefined();
 });

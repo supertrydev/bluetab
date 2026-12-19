@@ -103,6 +103,7 @@ input::placeholder { color: var(--text-muted); }
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
+.plain-option[role="option"] { grid-template-columns: minmax(0, 1fr); }
 [role="option"][aria-selected="true"] {
   background: var(--fill-accent);
   border-color: var(--field);

@@ -69,6 +69,15 @@ describe('toFirefoxManifest', () => {
     expect(firefox.web_accessible_resources.every((entry: Record<string, unknown>) => !entry.use_dynamic_url)).toBe(true);
   });
 
+  it('declares browser-default search on both targets and keeps personal browser sources optional', () => {
+    for (const manifest of [chromeManifest, firefox]) {
+      expect(manifest.permissions).toContain('search');
+      expect(manifest.optional_permissions).toEqual(['history', 'bookmarks']);
+      expect(manifest.permissions).not.toContain('history');
+      expect(manifest.permissions).not.toContain('bookmarks');
+    }
+  });
+
   it('adds bluet.in access so Share works without CORS (Firefox origin is random per install)', () => {
     expect(firefox.host_permissions).toEqual([...chromeManifest.host_permissions, 'https://bluet.in/*']);
   });

@@ -30,14 +30,15 @@ export class ArchiveStorageService {
   /**
    * Get all archived groups
    */
-  static async getArchives(): Promise<ArchiveStorage> {
+  static async getArchives(options?: { throwOnError: boolean }): Promise<ArchiveStorage> {
     try {
-      const archives = await Storage.get<ArchiveStorage>(this.ARCHIVES_KEY);
+      const archives = await Storage.get<ArchiveStorage>(this.ARCHIVES_KEY, options);
       if (!archives) {
         return this.createEmptyArchiveStorage();
       }
       return archives;
     } catch (error) {
+      if (options?.throwOnError) throw error;
       console.error('Failed to get archives:', error);
       return this.createEmptyArchiveStorage();
     }

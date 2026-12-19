@@ -1,3 +1,4 @@
+import type { QuickSearchSettings } from '@/quick-search/preferences';
 /**
  * @module types/productivity
  *
@@ -169,6 +170,7 @@ export interface BackupSavedData {
   pinSettings?: PinSettings;
   collapsedGroups?: Record<string, boolean>;
   layoutMode?: string;
+  quickSearchSettings?: QuickSearchSettings;
   settings?: Settings;
   textSettings?: Partial<TextSizeSettings>;
   adhd_settings?: ADHDSettings;

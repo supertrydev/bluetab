@@ -19,9 +19,10 @@ interface ArchiveModalProps {
     isOpen: boolean;
     onClose: () => void;
     returnFocus?: () => void;
+    initialArchiveId?: string;
 }
 
-export function ArchiveModal({ isOpen, onClose, returnFocus }: ArchiveModalProps) {
+export function ArchiveModal({ isOpen, onClose, returnFocus, initialArchiveId }: ArchiveModalProps) {
     const { t } = useTranslation();
     const [data, setData] = useState<{ archives: ArchivedGroup[]; tags: Tag[] }>();
     const [refreshKey, setRefreshKey] = useState(0);
@@ -43,6 +44,12 @@ export function ArchiveModal({ isOpen, onClose, returnFocus }: ArchiveModalProps
         });
         return () => { active = false; };
     }, [isOpen, refreshKey]);
+
+    useEffect(() => {
+        if (!isOpen || !data || !initialArchiveId) return;
+        const archive = data.archives.find(item => item.id === initialArchiveId && !item.protection.passwordProtected);
+        if (archive) setAction({ kind: 'view', archive });
+    }, [isOpen, data, initialArchiveId]);
 
     const entries = useMemo<ArchiveEntry[]>(() => {
         if (!data) return [];

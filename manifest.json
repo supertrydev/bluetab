@@ -24,7 +24,8 @@
     "favicon",
     "clipboardWrite",
     "offscreen",
-    "scripting"
+    "scripting",
+    "search"
   ],
   "side_panel": {
     "default_path": "src/sidepanel/index.html"

@@ -37,14 +37,50 @@ it('folds Turkish i and accents and finds words across titles and metadata in an
 
 it('deduplicates an open and saved copy and activates the open tab for a custom saved title', () => {
   const rows = [
-    row('open', 'News', { url: 'https://site.test/', tabId: 4 }),
-    row('saved', 'News research', { url: 'https://site.test/#section' }),
+    row('open', 'News', { url: 'https://site.test/', index: 4 }),
+    row('saved', 'News research', { url: 'https://site.test/' }),
   ];
   const index = indexQuickSearch(rows);
   expect(searchQuickRows(index, 'news')).toHaveLength(1);
-  expect(searchQuickRows(index, 'research')).toMatchObject([{ index: 0, row: { kind: 'open', tabId: 4, title: 'News research' } }]);
+  expect(searchQuickRows(index, 'research')).toMatchObject([{ index: 4, row: { kind: 'open', index: 4, title: 'News research' } }]);
 });
 
 it('caps matches in a large library', () => {
   expect(results(Array.from({ length: 3000 }, (_, id) => row('saved', 'Tab ' + id)), 'tab')).toHaveLength(RESULT_LIMIT);
+});
+
+it('prioritizes a calculator result, exact short name, same-query choice, and host prefix', () => {
+  const index = indexQuickSearch([
+    row('open', 'Other', { index: 7, url: 'https://github.com' }),
+    row('saved', 'Git', { index: 8 }),
+    row('saved', 'Git notes', { index: 9 }),
+    row('group', 'Project', { index: 10, shortName: 'git' }),
+    row('calculator', '123', { index: 11 }),
+  ]);
+  expect(searchQuickRows(index, 'git', undefined, 9).map(({ index }) => index)).toEqual([11, 10, 9, 7, 8]);
+});
+
+it('shows favourites first, applies filters, and appends fallback rows only to short result lists', () => {
+  const index = indexQuickSearch([
+    row('group', 'Group'), row('saved', 'Tab', { favorite: true }), row('open', 'Tab open'),
+    row('web', 'Search'), row('capture', 'Note'), row('address', 'Address', { label: 'address' }),
+  ]);
+  expect(searchQuickRows(index, '').map(({ row }) => row.kind)).toEqual(['saved', 'open', 'group']);
+  expect(searchQuickRows(index, 'tab', 'saved').map(({ row }) => row.kind)).toEqual(['saved', 'web', 'capture', 'address']);
+  expect(searchQuickRows(index, 'missing').map(({ row }) => row.kind)).toEqual(['web', 'capture', 'address']);
+});
+
+it('keeps results for different fragments and uses learned frequency and recency', () => {
+  const index = indexQuickSearch([
+    row('saved', 'Page chapter', { url: 'https://site.test/#chapter' }),
+    row('open', 'Page home', { url: 'https://site.test/' }),
+    row('group', 'Page links', { usage: { count: 20, last: 100 } }),
+  ]);
+  expect(searchQuickRows(index, 'page', undefined, undefined, 110).map(({ row }) => row.title))
+    .toEqual(['Page links', 'Page home', 'Page chapter']);
+});
+
+it('reaches a favourite address by its short name after its live tab has closed', () => {
+  const index = indexQuickSearch([row('address', 'Bikes', { favorite: true, shortName: 'bike-shop', url: 'https://bikes.test/' })]);
+  expect(searchQuickRows(index, 'bike-shop')[0].row.title).toBe('Bikes');
 });

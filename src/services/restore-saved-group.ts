@@ -8,9 +8,11 @@ import { linkRestoredBrowserGroup } from './browser-tab-groups-for-save';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from './group-memory-notice';
 import { removeRestoredTabs, restoreBrowserTabs } from './restore-browser-tabs';
 
-export async function restoreSavedGroup(group: TabGroup, { windowId, incognito, memoryNotice = true }: {
+export async function restoreSavedGroup(group: TabGroup, { windowId, incognito, memoryNotice = true, keepSaved = false, supportedOnly = false }: {
   windowId?: number;
   incognito?: boolean;
+  keepSaved?: boolean;
+  supportedOnly?: boolean;
   /** False where the one-time Group Memory explanation cannot be shown, such as the background. */
   memoryNotice?: boolean;
 } = {}) {
@@ -23,7 +25,7 @@ export async function restoreSavedGroup(group: TabGroup, { windowId, incognito, 
   ));
 
   const { createdTabIds, restoredIds, failures, targetWindowId } = await restoreBrowserTabs(group.tabs, {
-    newWindow, focused: !showNotice, active: false, windowId, incognito,
+    newWindow, supportedOnly, focused: !showNotice, active: false, windowId, incognito,
   });
   let groupingFailed = false;
   let updatedGroups: TabGroup[] | undefined;
@@ -46,7 +48,7 @@ export async function restoreSavedGroup(group: TabGroup, { windowId, incognito, 
       }
     }
     void recordGroupActivity(group.id);
-    if ((settings.restoreBehavior || 'removeFromList') === 'removeFromList') {
+    if (!keepSaved && (settings.restoreBehavior || 'removeFromList') === 'removeFromList') {
       if (settings.groupMemoryEnabled !== false && settings.groupMemoryAutoRemember !== false) {
         await GroupMemoryStorageService.rememberGroup(group);
       }

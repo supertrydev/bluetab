@@ -70,7 +70,7 @@ export async function ensureManagerTabOpenBeforeClosing(
     .filter((tabId): tabId is number => typeof tabId === 'number');
 
   if (!hasManager && savableTabs.length >= nonManagerIds.length) {
-    await createUncountedTab({ url: managerUrl });
+    await createUncountedTab({ url: managerUrl, windowId: currentWindowTabs[0]?.windowId });
   }
 }
 

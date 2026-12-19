@@ -35,3 +35,16 @@ export function filterDuplicatesBySettings(newTabs: TabItem[], existingGroups: T
         return !existingUrls.has(normalizedUrl);
     });
 }
+
+/** Live tabs use the browser's complete address, including the fragment. */
+export function getDuplicateBrowserTabs<T extends { url?: string; pinned?: boolean; active?: boolean; lastAccessed?: number }>(tabs: T[]): T[] {
+    const seen = new Set<string>();
+    return [...tabs].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+        || Number(Boolean(b.active)) - Number(Boolean(a.active))
+        || (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0)).filter(tab => {
+        if (!tab.url) return false;
+        if (seen.has(tab.url)) return true;
+        seen.add(tab.url);
+        return false;
+    });
+}

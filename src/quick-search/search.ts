@@ -1,62 +1,115 @@
 import { normalizeUrl } from '@/utils/normalize';
 import { normalizeForSearch } from '@/utils/search-text';
-import type { SearchRow } from './protocol';
+import { FILTERS, type Filter } from './query';
+import type { SearchKind, SearchRow } from './protocol';
 
 export const RESULT_LIMIT = 30;
+const FALLBACK_LIMIT = 5;
+const DAY = 86_400_000;
+
+function addressKey(url: string) {
+  return normalizeUrl(url) + (url.includes('#') ? url.slice(url.indexOf('#')) : '');
+}
+
+function hostname(address: string | undefined): string {
+  try { return new URL(address ?? '').hostname.replace(/^www\./, ''); } catch { return ''; }
+}
 
 export function indexQuickSearch(rows: SearchRow[]) {
-  const openByAddress = new Map<string, { row: SearchRow; index: number }>();
-  rows.forEach((row, index) => {
-    if (row.kind !== 'open' || !row.url) return;
-    const key = normalizeUrl(row.url);
-    const previous = openByAddress.get(key);
-    if (!previous || row.recent > previous.row.recent) openByAddress.set(key, { row, index });
-  });
-  return rows.map((row, index) => ({
-    row, index,
-    title: normalizeForSearch(row.title),
-    other: normalizeForSearch(row.url ?? row.extra ?? ''),
-    open: row.kind === 'saved' && row.url ? openByAddress.get(normalizeUrl(row.url)) : undefined,
+  let openByAddress: Map<string, { row: SearchRow; index: number }> | undefined;
+  function findOpen(url: string) {
+    if (!openByAddress) {
+      openByAddress = new Map();
+      rows.forEach((row, index) => {
+        if (row.kind !== 'open' || !row.url) return;
+        const key = addressKey(row.url);
+        const previous = openByAddress!.get(key);
+        if (!previous || row.recent > previous.row.recent) openByAddress!.set(key, { row, index: row.index ?? index });
+      });
+    }
+    return openByAddress.get(addressKey(url));
+  }
+  return rows.map((row, position) => ({
+    row, index: row.index ?? position,
+    searchable: undefined as {
+      title: string; other: string; host: string; alias: string; open?: { row: SearchRow; index: number };
+    } | undefined,
+    read() {
+      return this.searchable ??= {
+        title: normalizeForSearch(row.title),
+        other: normalizeForSearch([row.url, row.extra, row.detail, row.shortName].filter(Boolean).join(' ')),
+        host: normalizeForSearch(hostname(row.url)),
+        alias: normalizeForSearch(row.shortName ?? ''),
+        open: row.kind === 'saved' && row.url ? findOpen(row.url) : undefined,
+      };
+    },
   }));
 }
 
 type SearchIndex = ReturnType<typeof indexQuickSearch>;
+const isFallback = (row: SearchRow) => row.kind === 'web' || row.kind === 'capture'
+  || row.kind === 'address' && row.label === 'address';
 
-export function searchQuickRows(index: SearchIndex, query: string) {
-  const words = normalizeForSearch(query).split(' ').filter(Boolean);
+function usage(row: SearchRow, now: number): number {
+  if (!row.usage) return 0;
+  return Math.log2(1 + row.usage.count) * 0.33 + 2 / (1 + Math.max(0, now - row.usage.last) / DAY);
+}
+
+export function searchQuickRows(index: SearchIndex, query: string, filter?: Filter, lastIndex?: number, now = Date.now()) {
+  const normalized = normalizeForSearch(query);
+  const words = normalized.split(' ').filter(Boolean);
+  const kinds: readonly SearchKind[] | undefined = filter && FILTERS[filter];
+  const available = kinds ? index.filter(entry => kinds.includes(entry.row.kind)) : index;
   if (!words.length) {
-    return (['open', 'group'] as const).flatMap(kind => index
-      .filter(entry => entry.row.kind === kind && !entry.row.current)
+    const favorites = available.filter(entry => entry.row.favorite)
+      .sort((a, b) => usage(b.row, now) - usage(a.row, now) || b.row.recent - a.row.recent)
+      .slice(0, RESULT_LIMIT);
+    if (filter) {
+      return [...favorites, ...available.filter(entry => !entry.row.favorite).sort((a, b) => b.row.recent - a.row.recent)]
+        .slice(0, RESULT_LIMIT);
+    }
+    const seen = new Set(favorites.flatMap(({ row }) => row.kind === 'open' && row.url ? [row.url] : []));
+    return [...favorites, ...(['open', 'group'] as const).flatMap(kind => available
+      .filter(entry => entry.row.kind === kind && !entry.row.current && !entry.row.favorite
+        && !(kind === 'open' && entry.row.url && seen.has(entry.row.url)))
       .sort((a, b) => b.row.recent - a.row.recent)
-      .slice(0, 6));
+      .slice(0, 6))].slice(0, RESULT_LIMIT);
   }
 
-  const matches = index.flatMap(entry => {
+  const matches = available.flatMap(entry => {
+    if (isFallback(entry.row)) return [];
+    if (entry.row.kind === 'calculator') return [{ ...entry, rank: -300, open: undefined }];
+    const { alias, host, title, other, open } = entry.read();
+    if (alias === normalized) return [{ ...entry, rank: -200, open }];
+    if (entry.index === lastIndex) return [{ ...entry, rank: -100, open }];
+    if (entry.row.kind === 'link' && entry.row.extra === query) return [{ ...entry, rank: -150, open }];
+    if (words.length === 1 && host.startsWith(words[0])) return [{ ...entry, rank: -3 - usage(entry.row, now), open }];
     let rank = 0;
     for (const word of words) {
-      const start = entry.title.indexOf(word);
+      const start = title.indexOf(word);
       if (start === 0) continue;
       if (start >= 0) {
         let at = start;
-        while (at > 0 && /[\p{L}\p{N}]/u.test(entry.title[at - 1])) at = entry.title.indexOf(word, at + 1);
+        while (at > 0 && /[\p{L}\p{N}]/u.test(title[at - 1])) at = title.indexOf(word, at + 1);
         rank += at > 0 ? 1 : 2;
-      } else if (entry.other.includes(word)) rank += 3;
+      } else if (other.includes(word)) rank += 3;
       else return [];
     }
-    return [{ ...entry, rank }];
+    return [{ ...entry, rank: rank - usage(entry.row, now), open }];
   }).sort((a, b) => a.rank - b.rank
     || Number(b.row.kind === 'open' || Boolean(b.open)) - Number(a.row.kind === 'open' || Boolean(a.open))
     || b.row.recent - a.row.recent);
-  const results = [];
+  const results: SearchIndex = [];
   const used = new Set<number>();
   for (const entry of matches) {
-    const target = entry.open ?? entry;
+    const target = (!filter && !entry.row.shortName && !entry.row.favorite && entry.index !== lastIndex && entry.open) || entry;
     if (used.has(target.index)) continue;
     used.add(target.index);
-    results.push(entry.open ? {
+    results.push(target !== entry ? {
       ...entry, index: target.index, row: { ...target.row, title: entry.row.title },
     } : entry);
     if (results.length === RESULT_LIMIT) break;
   }
+  if (results.length < FALLBACK_LIMIT) results.push(...index.filter(entry => isFallback(entry.row)));
   return results;
 }

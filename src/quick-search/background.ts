@@ -1,14 +1,10 @@
-import { createUncountedTab } from '@/services/stats-service';
-import { restoreSavedTabWithBehavior } from '@/services/saved-tab-actions';
-import { restoreSavedGroup } from '@/services/restore-saved-group';
-import { isBrowserNewTabUrl, RESTRICTED_STORE_HOSTS } from '@/platform/extension-platform';
-import type { Project, TabGroup, Tag } from '@/types/models';
-import { GROUP_ACTIVITY_KEY, recordGroupActivity, type GroupActivityMap } from '@/utils/group-activity';
-import { getGroupSearchMetadata } from '@/utils/group-search';
-import { Storage } from '@/utils/storage';
+import { RESTRICTED_STORE_HOSTS } from '@/platform/extension-platform';
+import type { QuickSearchProductActions } from './choices';
+import { createQuickSearchSession } from './session';
+import { undoClose } from './tab-actions';
 import { mountQuickSearch } from './overlay';
 import {
-  QUICK_SEARCH_HOST, QUICK_SEARCH_OPEN, QUICK_SEARCH_PAGE, QUICK_SEARCH_VIEW, type SearchResponse, type SearchRow,
+  QUICK_SEARCH_HOST, QUICK_SEARCH_OPEN, QUICK_SEARCH_PAGE, QUICK_SEARCH_VIEW, type SearchResponse,
 } from './protocol';
 
 interface Opening {
@@ -18,6 +14,7 @@ interface Opening {
   host?: chrome.runtime.Port;
   view?: chrome.runtime.Port;
   choosing?: boolean;
+  session?: ReturnType<typeof createQuickSearchSession>;
   ready: () => void;
 }
 
@@ -34,6 +31,7 @@ function closeQuickSearch(target: Opening) {
   if (opening !== target) return;
   opening = undefined;
   target.ready();
+  target.session?.dispose();
   target.host?.disconnect();
   target.view?.disconnect();
   if (target.popupWindowId !== undefined) void chrome.windows.remove(target.popupWindowId).catch(() => {});
@@ -111,86 +109,16 @@ export async function toggleQuickSearch(tab?: chrome.tabs.Tab, popupOnly = false
   }
 }
 
-async function loadSearchRows(source: chrome.tabs.Tab): Promise<SearchRow[]> {
-  const [tabs, groups, tags, projects, activity] = await Promise.all([
-    chrome.tabs.query({}),
-    Storage.get<TabGroup[]>('groups', { throwOnError: true }),
-    Storage.get<Tag[]>('tags'),
-    Storage.get<Project[]>('projects'),
-    Storage.get<GroupActivityMap>(GROUP_ACTIVITY_KEY),
-  ]);
-  const searchPages = new Set(Object.values(quickSearchUrls()));
-  const open = tabs.flatMap((tab): SearchRow[] => {
-    if (tab.id === undefined || !tab.url || Boolean(tab.incognito) !== Boolean(source.incognito)
-      || tab.url === 'about:blank' || isBrowserNewTabUrl(tab.url) || searchPages.has(tab.url.split('#')[0])) return [];
-    return [{
-      kind: 'open', tabId: tab.id, title: tab.title || tab.url, detail: tab.url, url: tab.url,
-      favicon: tab.favIconUrl, recent: (tab as chrome.tabs.Tab & { lastAccessed?: number }).lastAccessed ?? 0,
-      current: tab.id === source.id,
-    }];
+export function registerQuickSearch(trackWork: (work: () => Promise<void>) => unknown, product: QuickSearchProductActions) {
+  chrome.permissions.onRemoved.addListener(permissions => {
+    if (permissions.permissions?.some(permission => permission === 'bookmarks' || permission === 'history')) {
+      opening?.session?.permissionRemoved();
+    }
   });
-  const tagNames = new Map(tags?.map(tag => [tag.id, tag.name]));
-  const projectNames = new Map(projects?.map(project => [project.id, project.name]));
-  return [
-    ...open,
-    ...(groups ?? []).flatMap((group): SearchRow[] => [{
-      kind: 'group', groupId: group.id, title: group.name, detail: projectNames.get(group.projectId ?? '') ?? '',
-      extra: getGroupSearchMetadata(group, tagNames).join(' '), recent: Math.max(activity?.[group.id] ?? 0, group.modified ?? group.created),
-    }, ...(!group.locked ? group.tabs.map((tab): SearchRow => ({
-      kind: 'saved', groupId: group.id, savedId: tab.id, title: tab.title || tab.url, detail: group.name,
-      url: tab.url, favicon: tab.favicon, recent: tab.timestamp,
-    })) : [])]),
-    ...(projects ?? []).map((project): SearchRow => ({
-      kind: 'project', projectId: project.id, title: project.name, detail: '', recent: project.modified,
-    })),
-  ];
-}
+  chrome.notifications.onClicked?.addListener(id => {
+    if (id.startsWith('quick-search-undo:')) void trackWork(async () => { await undoClose(id); });
+  });
 
-async function choose(row: SearchRow, restoreGroup: boolean, source: chrome.tabs.Tab): Promise<SearchResponse | undefined> {
-  if (row.kind === 'open' && row.tabId !== undefined) {
-    const tab = await chrome.tabs.get(row.tabId);
-    if (Boolean(tab.incognito) !== Boolean(source.incognito)) return { type: 'failed' };
-    await chrome.tabs.update(row.tabId, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true });
-    return;
-  }
-
-  const groups = row.groupId ? await Storage.get<TabGroup[]>('groups', { throwOnError: true }) ?? [] : [];
-  const group = groups.find(candidate => candidate.id === row.groupId);
-  if (row.kind === 'saved' && group && !group.locked) {
-    const tab = group.tabs.find(candidate => candidate.id === row.savedId);
-    if (tab) {
-      const result = await restoreSavedTabWithBehavior({
-        url: tab.url, tabId: tab.id, groupId: group.id, groups, windowId: source.windowId, memoryNotice: false,
-      });
-      if (result.failure) return { type: 'addresses', failures: [result.failure] };
-      await chrome.windows.update(source.windowId, { focused: true });
-      return;
-    }
-  }
-  if (row.kind === 'group' && restoreGroup && group && !group.locked) {
-    const result = await restoreSavedGroup(group, {
-      windowId: source.windowId, incognito: source.incognito, memoryNotice: false,
-    });
-    if (result.failures.length) return { type: 'addresses', failures: result.failures, groupingFailed: result.groupingFailed };
-    if (result.groupingFailed) return { type: 'groupingFailed' };
-    return;
-  }
-  if ((row.kind === 'group' && group && !restoreGroup) || row.kind === 'project') {
-    const url = new URL(chrome.runtime.getURL('src/options/index.html'));
-    if (group) {
-      url.searchParams.set('group', group.id);
-      void recordGroupActivity(group.id);
-    }
-    if (row.projectId) url.hash = 'project=' + encodeURIComponent(row.projectId);
-    await createUncountedTab({ windowId: source.windowId, url: url.href, active: true });
-    await chrome.windows.update(source.windowId, { focused: true });
-    return;
-  }
-  return { type: 'failed' };
-}
-
-export function registerQuickSearch(trackWork: (work: () => Promise<void>) => unknown) {
   chrome.runtime.onMessage.addListener((message, sender) => {
     // Help opens from its own top-level extension page.
     if (message?.action !== QUICK_SEARCH_OPEN || sender.id !== chrome.runtime.id || sender.frameId !== 0
@@ -242,37 +170,16 @@ export function registerQuickSearch(trackWork: (work: () => Promise<void>) => un
     target.ready();
     port.onDisconnect.addListener(() => closeQuickSearch(target));
     const send = (message: SearchResponse) => {
-      if (opening === target) port.postMessage(message);
+      if (opening !== target) return;
+      try { port.postMessage(message); } catch { closeQuickSearch(target); }
     };
     send({ type: 'ready', sourceWindowId: target.source.windowId });
-    let rows: SearchRow[] = [];
-    void trackWork(async () => {
-      try {
-        const [loaded, commands] = await Promise.all([loadSearchRows(target.source), chrome.commands.getAll()]);
-        rows = loaded;
-        send({ type: 'rows', rows, shortcut: commands.find(command => command.name === 'quick-search')?.shortcut ?? '' });
-      } catch {
-        send({ type: 'failed' });
-      }
+    const session = createQuickSearchSession({
+      source: target.source, send, active: () => opening === target, close: () => closeQuickSearch(target),
+      busy: value => { target.choosing = value; }, trackWork, product,
     });
-
-    port.onMessage.addListener(message => {
-      if (message?.type === 'close') {
-        closeQuickSearch(target);
-      } else if (message?.type === 'choose' && Number.isInteger(message.index) && rows[message.index] && !target.choosing && opening === target) {
-        target.choosing = true;
-        void trackWork(async () => {
-          try {
-            const response = await choose(rows[message.index], message.restoreGroup === true, target.source);
-            if (response) send(response);
-            else closeQuickSearch(target);
-          } catch {
-            send({ type: 'failed' });
-          } finally {
-            target.choosing = false;
-          }
-        });
-      }
-    });
+    target.session = session;
+    port.onMessage.addListener(session.receive);
+    session.refresh();
   });
 }

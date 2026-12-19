@@ -25,6 +25,7 @@ export interface RestoreSavedTabOptions {
     groups: TabGroup[];
     active?: boolean;
     windowId?: number;
+    keepSaved?: boolean;
     /** False where the one-time Group Memory explanation cannot be shown, such as the background. */
     memoryNotice?: boolean;
     settingsFallback?: Partial<Settings>;
@@ -94,10 +95,6 @@ export async function addTabToExistingGroup(
 ): Promise<AddTabToExistingGroupResult | null> {
     if (!isSavableUrl(currentTab.url)) return null;
 
-    const groups = await Storage.get<TabGroup[]>('groups') || [];
-    const targetGroup = groups.find((group) => group.id === groupId);
-    if (!targetGroup) return null;
-
     const storedSettings = await Storage.get<Settings>('settings');
     const settings = { ...getDefaultSettings(), ...(storedSettings || {}) };
     const normalizedUrl = normalizeUrl(currentTab.url);
@@ -115,21 +112,17 @@ export async function addTabToExistingGroup(
         pinned: currentTab.pinned || false,
     };
 
-    if (
-        settings.duplicateHandling === 'reject'
-        && targetGroup.tabs.some((tab) => normalizeUrl(tab.url) === newTabItem.url)
-    ) {
-        return null;
-    }
-
-    const updatedGroups = groups.map((group) => (
-        group.id === groupId
-            ? { ...group, tabs: [...group.tabs, newTabItem], modified: now }
-            : group
-    ));
-    await Storage.set('groups', updatedGroups);
-
-    return { addedTab: newTabItem, targetGroup, updatedGroups };
+    let targetGroup: TabGroup | undefined;
+    const updatedGroups = await Storage.atomicUpdate<TabGroup[]>('groups', current => {
+        const groups = current ?? [];
+        const group = groups.find(candidate => candidate.id === groupId);
+        if (!group || group.locked || (settings.duplicateHandling === 'reject'
+            && group.tabs.some(tab => normalizeUrl(tab.url) === newTabItem.url))) return groups;
+        targetGroup = group;
+        return groups.map(candidate => candidate === group
+            ? { ...group, tabs: [...group.tabs, newTabItem], modified: now } : candidate);
+    }, [], { skipUnchanged: true, throwOnError: true });
+    return targetGroup ? { addedTab: newTabItem, targetGroup, updatedGroups } : null;
 }
 
 function appendNewGroup(
@@ -209,6 +202,7 @@ export async function restoreSavedTabWithBehavior({
     active = true,
     windowId,
     memoryNotice = true,
+    keepSaved = false,
     settingsFallback = {},
 }: RestoreSavedTabOptions): Promise<RestoreSavedTabResult> {
     const storedSettings = await Storage.get<Settings>('settings');
@@ -219,7 +213,7 @@ export async function restoreSavedTabWithBehavior({
     const openedTab = result.opened;
     await recordGroupActivity(groupId);
 
-    if (settings.restoreBehavior !== 'removeFromList') {
+    if (keepSaved || settings.restoreBehavior !== 'removeFromList') {
         return {
             updatedGroups: groups,
             removedFromList: false,

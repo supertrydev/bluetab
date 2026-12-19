@@ -240,8 +240,8 @@ export class BrainDumpService {
   }
 
   /** Read the Inbox. Returns [] when storage is unset. */
-  static async list(): Promise<BrainDumpEntry[]> {
-    const stored = await Storage.get<BrainDumpEntry[]>(BRAIN_DUMP_INBOX_KEY);
+  static async list(options?: { throwOnError: boolean }): Promise<BrainDumpEntry[]> {
+    const stored = await Storage.get<BrainDumpEntry[]>(BRAIN_DUMP_INBOX_KEY, options);
     return stored ?? [];
   }
 

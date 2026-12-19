@@ -1613,7 +1613,24 @@ async function saveSelectedTextToBrainDump(
     }
 }
 
-registerQuickSearch(trackUpdateWork);
+registerQuickSearch(trackUpdateWork, {
+    saveAll: saveAllTabsInWindow,
+    saveTab: tab => saveThisTab(tab, true),
+    saveLeft: tab => saveTabsToLeft(tab, true),
+    saveRight: tab => saveTabsToRight(tab, true),
+    saveOthers: tab => saveAllOtherTabs(tab, true),
+    saveToGroup: (tab, groupId) => addCurrentTabToExistingGroup(tab, groupId, true),
+    saveLink: saveLinkToNewGroup,
+    restoreLast: restoreLastGroup,
+    capture: async (text, tab) => {
+        const prefs = await BrainDumpService.getPrefs();
+        if (!prefs.enabled || tab.incognito) throw new Error('Brain Dump unavailable');
+        const tabContext = prefs.tabContextDefault && tab.url && !isBrainDumpRestricted(tab.url)
+            ? { url: tab.url, title: tab.title || tab.url, favicon: tab.favIconUrl }
+            : undefined;
+        await saveBrainDumpEntryWithRouting({ text, tabContext });
+    },
+});
 
 chrome.commands.onCommand.addListener((command, tab) => trackUpdateWork(async () => {
     switch (command) {
@@ -2857,7 +2874,7 @@ async function saveAllTabsInWindow(windowId?: number): Promise<void> {
     const result = await saveCurrentWindowTabs({ now: Date.now(), windowId });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(windowId);
 
     const parts: string[] = [];
     if (result.memoryRestoredCount > 0) {
@@ -2924,23 +2941,26 @@ async function notifySaveResult(
     }
 }
 
-async function restoreLastGroup(): Promise<void> {
+async function restoreLastGroup(source?: chrome.tabs.Tab): Promise<void> {
     const groups = await Storage.get<TabGroup[]>('groups') || [];
     if (groups.length === 0) return;
 
     const lastGroup = groups[groups.length - 1];
-    const { failures } = await restoreBrowserTabs(lastGroup.tabs);
-    if (failures.length) await showBackgroundRestoreFailures(failures);
+    if (lastGroup.locked) return;
+    const { failures } = await restoreBrowserTabs(lastGroup.tabs, source ? {
+        windowId: source.windowId, incognito: source.incognito, supportedOnly: true,
+    } : {});
+    if (failures.length) await showBackgroundRestoreFailures(failures, source?.windowId);
 }
 
-async function showBackgroundRestoreFailures(failures: AddressFailure[]): Promise<void> {
+async function showBackgroundRestoreFailures(failures: AddressFailure[], windowId?: number): Promise<void> {
     const id = crypto.randomUUID();
     const key = RESTORE_FAILURE_KEY_PREFIX + id;
     const url = new URL(chrome.runtime.getURL(OPTIONS_PAGE));
     url.searchParams.set('restore', id);
     try {
         await chrome.storage.session.set({ [key]: failures });
-        await createUncountedTab({ url: url.href });
+        await createUncountedTab({ url: url.href, windowId });
     } catch {
         await chrome.storage.session.remove(key).catch(() => {});
         await initI18n();
@@ -2948,7 +2968,7 @@ async function showBackgroundRestoreFailures(failures: AddressFailure[]): Promis
     }
 }
 
-async function saveThisTab(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveThisTab(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
     const groupName = translate('contextMenu.generatedGroups.singleTab', {
         title: String(currentTab.title),
@@ -2963,13 +2983,13 @@ async function saveThisTab(currentTab: chrome.tabs.Tab): Promise<void> {
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result, translate('notifications.savedOneTab'));
 }
 
-async function saveTabsToRight(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveTabsToRight(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const allTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const currentIndex = currentTab.index;
     const tabsToRight = allTabs.filter(tab => tab.index > currentIndex);
     const groupName = translate('contextMenu.generatedGroups.tabsRight', {
@@ -2984,13 +3004,13 @@ async function saveTabsToRight(currentTab: chrome.tabs.Tab): Promise<void> {
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result);
 }
 
-async function saveTabsToLeft(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveTabsToLeft(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const allTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const currentIndex = currentTab.index;
     const tabsToLeft = allTabs.filter(tab => tab.index < currentIndex);
     const groupName = translate('contextMenu.generatedGroups.tabsLeft', {
@@ -3005,13 +3025,13 @@ async function saveTabsToLeft(currentTab: chrome.tabs.Tab): Promise<void> {
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result);
 }
 
-async function saveAllOtherTabs(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveAllOtherTabs(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const allTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const otherTabs = allTabs.filter(tab => tab.id !== currentTab.id);
     const groupName = translate('contextMenu.generatedGroups.allOtherTabs', {
         count: otherTabs.length,
@@ -3025,25 +3045,27 @@ async function saveAllOtherTabs(currentTab: chrome.tabs.Tab): Promise<void> {
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result);
 }
 
-async function addCurrentTabToExistingGroup(currentTab: chrome.tabs.Tab, groupId: string): Promise<void> {
+async function addCurrentTabToExistingGroup(currentTab: chrome.tabs.Tab, groupId: string, useSourceWindow = false): Promise<void> {
     try {
+        const settings = await Storage.getSettings();
+        if (useSourceWindow && currentTab.pinned && settings.pinnedTabsMode === 'exclude') return;
         const result = await addTabToExistingGroup(currentTab, groupId);
         if (!result) return;
 
         if (await shouldCloseTabsAfterSaving()) {
-            const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
+            const currentWindowTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
             await ensureManagerTabOpenBeforeClosing(currentWindowTabs, [currentTab]);
-            if (currentTab.id) {
+            if (currentTab.id && (!useSourceWindow || !currentTab.pinned || settings.pinnedTabsMode === 'include')) {
                 await chrome.tabs.remove(currentTab.id);
             }
         }
 
         // Open BlueTab manager if enabled
-        await openBlueTabManagerIfEnabled();
+        await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
 
         // Show notification
         try {
@@ -3173,14 +3195,21 @@ async function openBlueTabManager(): Promise<void> {
  * Opens BlueTab manager only if the setting is enabled.
  * Used after save operations to respect user preference.
  */
-async function openBlueTabManagerIfEnabled(): Promise<void> {
+async function openBlueTabManagerIfEnabled(windowId?: number): Promise<void> {
     const settings = await Storage.getSettings();
-    if (settings.openManagerAfterSave) {
+    if (!settings.openManagerAfterSave) return;
+    if (windowId === undefined) {
         await openBlueTabPage(OPTIONS_PAGE, { countAsOpen: false });
+        return;
     }
+    const url = chrome.runtime.getURL(OPTIONS_PAGE);
+    const existing = (await chrome.tabs.query({ windowId })).find(tab => (tab.pendingUrl ?? tab.url)?.split(/[?#]/)[0] === url);
+    if (existing?.id !== undefined) await chrome.tabs.update(existing.id, { active: true });
+    else await createUncountedTab({ url, windowId });
+    await chrome.windows.update(windowId, { focused: true });
 }
 
-async function saveLinkToNewGroup(linkUrl: string, linkText: string): Promise<void> {
+async function saveLinkToNewGroup(linkUrl: string, linkText: string, windowId?: number): Promise<void> {
     try {
         // Validate URL
         if (!isValidTabUrl(linkUrl)) {
@@ -3194,7 +3223,7 @@ async function saveLinkToNewGroup(linkUrl: string, linkText: string): Promise<vo
         });
         if (!result || result.processedCount === 0) return;
 
-        await openBlueTabManagerIfEnabled();
+        await openBlueTabManagerIfEnabled(windowId);
         await notifySaveResult(result, translate('notifications.savedLink'));
     } catch (error) {
         console.error('Error saving link:', error);
