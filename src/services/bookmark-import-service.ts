@@ -35,7 +35,12 @@ export function parseBookmarkHTML(html: string, onSkipped?: (url: string) => voi
     const doc = parser.parseFromString(html, 'text/html');
     const rootDL = doc.querySelector('dl');
     if (!rootDL) return [];
-    return parseDL(rootDL, onSkipped);
+    const nodes = parseDL(rootDL, onSkipped);
+    // Firefox writes the links of its bookmarks menu outside any folder.
+    const loose = nodes.filter(node => node.url);
+    if (!loose.length) return nodes;
+    const title = doc.querySelector('h1')?.textContent?.trim() || 'Bookmarks';
+    return [{ id: crypto.randomUUID(), title, children: loose }, ...nodes.filter(node => !node.url)];
 }
 
 function parseDL(dl: Element, onSkipped?: (url: string) => void): BookmarkNode[] {
@@ -47,18 +52,17 @@ function parseDL(dl: Element, onSkipped?: (url: string) => void): BookmarkNode[]
         const el = children[i];
 
         if (el.tagName === 'DT') {
-            const h3 = el.querySelector('h3');
-            const a = el.querySelector('a');
+            const h3 = el.querySelector(':scope > h3');
+            const a = el.querySelector(':scope > a');
 
             if (h3) {
-                // Folder: find next DL sibling (sub-folder contents)
-                let subDL: Element | null = null;
-                let j = i + 1;
-                while (j < children.length && children[j].tagName !== 'DL') j++;
-                if (j < children.length && children[j].tagName === 'DL') {
-                    subDL = children[j];
-                    i = j; // skip the DL on next iteration
-                }
+                // The file leaves <DT> open, so browsers parse the folder's list as a
+                // child of it, or of the folder's <DD> description. Files that close
+                // the tag have the list right after it.
+                const next = children[i + 1];
+                let subDL = el.querySelector(':scope > dl');
+                if (!subDL && next?.tagName === 'DD') subDL = next.querySelector(':scope > dl');
+                if (!subDL && next?.tagName === 'DL') subDL = children[++i];
 
                 nodes.push({
                     id: crypto.randomUUID(),
