@@ -57,8 +57,13 @@ describe('project tints', () => {
       expect(text('warning-text', bg)).toBeGreaterThanOrEqual(4.5);
       expect(text('success-text', hovered)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(hex(tint.text), theme.page)).toBeGreaterThanOrEqual(4.5);
-      // Clearly a different surface than a plain card.
-      expect(contrast(bg, hex(tint.border))).toBeGreaterThanOrEqual(1.5);
+      const borderContrast = contrast(bg, hex(tint.border));
+      expect(borderContrast).toBeGreaterThanOrEqual(1.5);
+      if (name === 'dark') {
+        // Keep large fills close to a plain card and dividers quieter than text.
+        expect(contrast(bg, theme.card)).toBeLessThanOrEqual(1.1);
+        expect(borderContrast).toBeLessThanOrEqual(1.8);
+      }
     });
   });
 });

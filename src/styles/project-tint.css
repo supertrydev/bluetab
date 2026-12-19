@@ -3,8 +3,8 @@
    least 4.5:1 (see project-tints.test.ts). */
 
 .project-tint {
-    /* Half of the project color over the card surface. */
-    --tint-bg: color-mix(in srgb, var(--tint-dark-bg) 50%, var(--bg-1));
+    /* Keep large dark surfaces quiet. Match the mix in settings/html-export.ts. */
+    --tint-bg: color-mix(in srgb, var(--tint-dark-bg) 15%, var(--bg-1));
     --tint-text: var(--tint-dark-text);
     --border: var(--tint-dark-border);
     --text-strong: hsl(220 14% 96%);

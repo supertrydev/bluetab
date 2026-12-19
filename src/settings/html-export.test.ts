@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { buildHtmlExport, type HtmlExportInput } from './html-export';
 import type { Project, TabGroup, Tag } from '@/types/models';
 
@@ -26,6 +28,16 @@ describe('HTML export', () => {
     expect(html).toContain('Launch');
     expect(html).toContain('Design');
     expect(html).toContain('Check prices');
+  });
+
+  it('uses the same project color mix as the app in both themes', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../styles/project-tint.css'), 'utf-8');
+    const mixes = [...css.matchAll(/--tint-bg: (color-mix[^;]+);/g)];
+    expect(mixes).toHaveLength(2);
+    const screenStyles = build().split('@media print')[0];
+    for (const [, mix] of mixes) {
+      expect(screenStyles).toContain(mix.replace('var(--bg-1)', 'var(--card)'));
+    }
   });
 
   it('escapes text and attribute values', () => {
