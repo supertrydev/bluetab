@@ -11,6 +11,11 @@ jest.mock('../utils/storage', () => ({
     remove: jest.fn(async (key: string) => {
       delete localStore[key];
     }),
+    atomicUpdate: jest.fn(async (key: string, update: (current: unknown) => Promise<unknown>, fallback: unknown) => {
+      const next = await update(localStore[key] ?? fallback);
+      localStore[key] = next;
+      return next;
+    }),
     getProjects: jest.fn(async () => []),
   },
 }));

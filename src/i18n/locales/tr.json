@@ -1228,6 +1228,15 @@
     }
   },
   "feedback": {
+    "savedAddress": {
+      "address": "Bu adres açılamadı. Kendin açmak için adresi kopyala.",
+      "fileAccess": "Dosya açılamadı. Bluetab’in uzantı ayarlarında “Dosya URL’lerine erişime izin ver” seçeneğini aç.",
+      "fileFirefox": "Bluetab bu dosyayı Firefox’ta açamıyor. Kendin açmak için adresi kopyala.",
+      "copy": "Adresi kopyala",
+      "extensionSettings": "Uzantı ayarlarını aç",
+      "copyFailed": "Adres kopyalanamadı.",
+      "settingsFailed": "Uzantı ayarları açılamadı."
+    },
     "noTabsToSave": "Kaydedilecek sekme yok",
     "failedToSaveTabs": "Sekmeler kaydedilemedi: {{message}}",
     "failedToRestoreTabs": "Sekmeler geri yüklenemedi: {{message}}",

@@ -192,7 +192,9 @@ it.each(['none', 'group', 'window'] as const)('downloads a session and imports i
   }
   if (action === 'group') {
     expect(data.groups).toMatchObject([{ id: group.id }, {
-      tabs: [{ title: 'Pinned', pinned: true }, { title: 'Second', pinned: false }, { title: 'Third', pinned: false }],
+      tabs: [{ title: 'Pinned', pinned: true }],
+    }, {
+      name: 'Research', tabs: [{ title: 'Second', pinned: false }, { title: 'Third', pinned: false }],
     }]);
     const before = JSON.stringify(data.groups);
     await importBlueTabBackup(payload, 'group');
@@ -216,7 +218,7 @@ it('downloads a windows-only older row with an empty saved groups array for olde
   const preview = analyzeImportFile({ content, fileName: 'backup.json', existingGroups: [], duplicateHandling: 'allow' });
   expect(preview).toMatchObject({ format: 'bluetab-backup', groupCount: 0, session: { windowCount: 1, tabCount: 3 } });
   await importBlueTabBackup(preview.backupData, 'group');
-  expect(data.groups).toHaveLength(2);
+  expect(data.groups).toMatchObject([{ id: group.id }, { tabs: [{}] }, { name: 'Research', tabs: [{}, {}] }]);
 });
 
 it('allows an on-demand capture when off, and disables the button until it finishes', async () => {

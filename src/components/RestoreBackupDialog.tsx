@@ -1,3 +1,4 @@
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 import { useState } from 'react';
 import { FolderPlus, ExternalLink, HardDrive, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +52,8 @@ export function RestoreBackupDialog({
       const toast = ToastManager.getInstance();
       const warning = restored.restoreResult && formatBackupRestoreWarning(restored.restoreResult);
       if (warning) toast.warning(`${actionLabel} ${warning}`);
-      else toast.success(actionLabel);
+      else if (!restored.addressFailures?.length) toast.success(actionLabel);
+      showSavedAddressFailures(restored.addressFailures ?? []);
       onOpenChange(false);
     } catch (error) {
       ToastManager.getInstance().error(

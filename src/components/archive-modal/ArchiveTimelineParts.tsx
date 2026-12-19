@@ -1,3 +1,4 @@
+import { savedAddressLinkHandlers } from '@/components/saved-address-feedback';
 import { useEffect, useRef } from 'react';
 import { ChevronDown, Globe, Lock, RotateCcw, Trash2, Unlock, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -66,9 +67,12 @@ export function ArchiveTagBadges({ tags, limit }: { tags: Tag[]; limit?: number 
     );
 }
 
+export const ARCHIVE_TIMELINE_TOASTER = 'archive-timeline';
+
 function ArchiveTabLink({ tab }: { tab: TabItem }) {
     return (
         <a href={tab.url} target="_blank" rel="noopener noreferrer" title={tab.url}
+            {...savedAddressLinkHandlers(tab.url, ARCHIVE_TIMELINE_TOASTER)}
             className="flex min-h-10 min-w-0 items-center gap-3 rounded-sm px-2.5 py-1.5 transition-colors duration-fast hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
             {tab.favicon ? (
                 <img src={tab.favicon} alt="" loading="lazy" className="size-4 shrink-0 rounded-xs" onError={event => {

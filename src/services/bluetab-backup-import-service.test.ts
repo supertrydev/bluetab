@@ -544,3 +544,39 @@ describe('nothing added after the backup is lost', () => {
     expect((data.groups as { projectId?: string }[]).map(item => item.projectId)).toEqual([undefined, project.id]);
   });
 });
+
+it('keeps snapshot browser groups separate when saving tabs as Bluetab groups', async () => {
+  const grouped = { ...sessionTab, title: 'Grouped', url: 'https://grouped.test', groupId: 3, index: 1 };
+  const hidden = { ...sessionTab, title: 'Hidden', url: 'https://hidden.test', groupId: 4, index: 2 };
+  const file = sessionFile([{
+    ...sessionWindow, tabs: [sessionTab, grouped, hidden],
+    tabGroups: [
+      { id: 3, title: 'Work', collapsed: false, color: 'blue' },
+      { id: 4, title: 'Hidden', collapsed: true, color: 'grey' },
+    ],
+  }]);
+  expect(await importBlueTabBackup(file, 'group')).toMatchObject({ groupsImported: 2, tabCount: 3 });
+  const groups = data.groups as Array<{ name: string; tabs: Array<{ url: string }> }>;
+  expect(groups[0].tabs.map(tab => tab.url)).toEqual([sessionTab.url, hidden.url]);
+  expect(groups[1]).toMatchObject({ name: 'Work', tabs: [{ url: grouped.url }] });
+  expect(await importBlueTabBackup(file, 'group')).toMatchObject({ groupsImported: 0 });
+});
+
+it('continues a window restore after file access is denied and returns the skipped address', async () => {
+  const url = 'file:///tmp/notes.txt';
+  const file = sessionFile([{ ...sessionWindow, tabs: [{ ...sessionTab, url }, { ...sessionTab, index: 1 }] }]);
+  Object.assign(chrome, {
+    extension: { isAllowedFileSchemeAccess: (callback: (allowed: boolean) => void) => callback(false) },
+  });
+  try {
+    (chrome.windows.create as jest.Mock).mockResolvedValue({ id: 30, tabs: [] });
+    (chrome.tabs.create as jest.Mock).mockResolvedValue({ id: 31 });
+    expect(await importBlueTabBackup(file, 'window')).toMatchObject({
+      sessionWindowsOpened: 1, addressFailures: [{ url, reason: 'fileAccess' }],
+    });
+    expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+    expect(chrome.tabs.create).toHaveBeenCalledWith(expect.objectContaining({ url: sessionTab.url, active: true, index: 0 }));
+  } finally {
+    Reflect.deleteProperty(chrome, 'extension');
+  }
+});

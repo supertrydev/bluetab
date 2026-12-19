@@ -1229,6 +1229,15 @@ export const EN_RESOURCES = {
     }
   },
   "feedback": {
+    "savedAddress": {
+      "address": "This address didn\u2019t open. Copy it to open it yourself.",
+      "fileAccess": "The file didn\u2019t open. In Bluetab\u2019s extension settings, turn on \u201cAllow access to file URLs\u201d.",
+      "fileFirefox": "Bluetab can\u2019t open this file in Firefox. Copy its address to open it yourself.",
+      "copy": "Copy address",
+      "extensionSettings": "Open extension settings",
+      "copyFailed": "Couldn\u2019t copy the address.",
+      "settingsFailed": "Couldn\u2019t open extension settings."
+    },
     "noTabsToSave": "No tabs to save",
     "failedToSaveTabs": "Failed to save tabs: {{message}}",
     "failedToRestoreTabs": "Failed to restore tabs: {{message}}",

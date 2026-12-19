@@ -1228,6 +1228,15 @@
     }
   },
   "feedback": {
+    "savedAddress": {
+      "address": "Alamat ini tidak bisa dibuka. Salin alamat untuk membukanya sendiri.",
+      "fileAccess": "File tidak bisa dibuka. Aktifkan “Izinkan akses ke URL file” di setelan ekstensi Bluetab.",
+      "fileFirefox": "Bluetab tidak bisa membuka file ini di Firefox. Salin alamat untuk membukanya sendiri.",
+      "copy": "Salin alamat",
+      "extensionSettings": "Buka setelan ekstensi",
+      "copyFailed": "Alamat tidak bisa disalin.",
+      "settingsFailed": "Setelan ekstensi tidak bisa dibuka."
+    },
     "noTabsToSave": "Tidak ada tab untuk disimpan",
     "failedToSaveTabs": "Gagal menyimpan tab: {{message}}",
     "failedToRestoreTabs": "Gagal memulihkan tab: {{message}}",

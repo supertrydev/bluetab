@@ -1316,6 +1316,15 @@
     }
   },
   "feedback": {
+    "savedAddress": {
+      "address": "تعذّر فتح هذا العنوان. انسخه لفتحه بنفسك.",
+      "fileAccess": "تعذّر فتح الملف. فعّل «السماح بالوصول إلى عناوين URL للملفات» في إعدادات إضافة Bluetab.",
+      "fileFirefox": "لا يمكن لـ Bluetab فتح هذا الملف في Firefox. انسخ عنوانه لفتحه بنفسك.",
+      "copy": "نسخ العنوان",
+      "extensionSettings": "فتح إعدادات الإضافة",
+      "copyFailed": "تعذّر نسخ العنوان.",
+      "settingsFailed": "تعذّر فتح إعدادات الإضافة."
+    },
     "noTabsToSave": "لا توجد علامات تبويب لحفظها",
     "failedToSaveTabs": "تعذر حفظ علامات التبويب: {{message}}",
     "failedToRestoreTabs": "تعذرت استعادة علامات التبويب: {{message}}",

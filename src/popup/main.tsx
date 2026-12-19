@@ -1,4 +1,5 @@
-import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
+import { removeRestoredTabs, restoreBrowserTabs } from '@/services/restore-browser-tabs';
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
@@ -232,29 +233,13 @@ function App() {
             }
 
             const showNotice = await shouldShowGroupMemoryNotice(settings);
-            if (shouldCreateNewWindow) {
-                // Create new window with first tab
-                if (group.tabs.length > 0) {
-                    const newWindow = await createUncountedWindow({
-                        url: group.tabs[0].url,
-                        focused: !showNotice
-                    });
-
-                    // Add remaining tabs to the new window
-                    for (let i = 1; i < group.tabs.length; i++) {
-                        await createUncountedTab({
-                            url: group.tabs[i].url,
-                            active: !showNotice,
-                            windowId: newWindow.id
-                        });
-                    }
-                }
-            } else {
-                // Add tabs to current window
-                for (const tab of group.tabs) {
-                    await createUncountedTab({ url: tab.url, active: !showNotice });
-                }
-            }
+            const { failures, restoredIds } = await restoreBrowserTabs(group.tabs, {
+                newWindow: shouldCreateNewWindow,
+                focused: !showNotice,
+                active: !showNotice,
+            });
+            showSavedAddressFailures(failures);
+            if (!restoredIds.size) return;
 
             // Handle restore behavior (remove from list or keep in list)
             const restoreBehavior = settings.restoreBehavior || 'removeFromList';
@@ -266,13 +251,13 @@ function App() {
                 }
 
                 // Remove the group from the list
-                const updatedGroups = groups.filter(g => g.id !== group.id);
+                const updatedGroups = removeRestoredTabs(groups, group.id, restoredIds);
                 await Storage.set('groups', updatedGroups);
                 setGroups(updatedGroups);
             }
 
             // Close popup after restoring
-            if (!(await showGroupMemoryNotice(settings))) window.close();
+            if (!failures.length && !(await showGroupMemoryNotice(settings))) window.close();
         } catch (error) {
             ToastManager.getInstance().error({
                 key: 'feedback.failedToRestoreTabs',

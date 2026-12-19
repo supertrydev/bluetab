@@ -1228,6 +1228,15 @@
     }
   },
   "feedback": {
+    "savedAddress": {
+      "address": "This address didn’t open. Copy it to open it yourself.",
+      "fileAccess": "The file didn’t open. In Bluetab’s extension settings, turn on “Allow access to file URLs”.",
+      "fileFirefox": "Bluetab can’t open this file in Firefox. Copy its address to open it yourself.",
+      "copy": "Copy address",
+      "extensionSettings": "Open extension settings",
+      "copyFailed": "Couldn’t copy the address.",
+      "settingsFailed": "Couldn’t open extension settings."
+    },
     "noTabsToSave": "No tabs to save",
     "failedToSaveTabs": "Failed to save tabs: {{message}}",
     "failedToRestoreTabs": "Failed to restore tabs: {{message}}",

@@ -1,4 +1,7 @@
-import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
+import { linkRestoredBrowserGroup } from '@/services/browser-tab-groups-for-save';
+import { RESTORE_FAILURE_KEY_PREFIX, type AddressFailure } from '@/platform/open-saved-address';
+import { removeRestoredTabs, restoreBrowserTabs } from '@/services/restore-browser-tabs';
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import { consumeManagerWelcome } from '@/services/manager-welcome';
 import { ManagerWelcome } from './components/ManagerWelcome';
@@ -140,6 +143,20 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
         const raw = params.get('articleUrl');
         return raw ? decodeURIComponent(raw) : null;
     })();
+
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        const id = url.searchParams.get('restore');
+        if (!id) return;
+        url.searchParams.delete('restore');
+        history.replaceState(null, '', url.href);
+        const key = RESTORE_FAILURE_KEY_PREFIX + id;
+        void chrome.storage.session.get(key).then(async (stored) => {
+            await chrome.storage.session.remove(key);
+            const failures = stored[key] as AddressFailure[] | undefined;
+            if (failures?.length) showSavedAddressFailures(failures);
+        }).catch(() => {});
+    }, []);
 
     useEffect(() => {
         if (activePage === 'feeds') {
@@ -769,26 +786,13 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                 }
             }
 
-            let createdTabIds: number[] = [];
-            let targetWindowId: number | undefined;
-
-            if (shouldCreateNewWindow) {
-                if (group.tabs.length > 0) {
-                    const newWindow = await createUncountedWindow({ url: group.tabs[0].url, focused: !showNotice });
-                    targetWindowId = newWindow.id;
-                    if (newWindow.tabs && newWindow.tabs[0].id) createdTabIds.push(newWindow.tabs[0].id);
-
-                    for (let i = 1; i < group.tabs.length; i++) {
-                        const newTab = await createUncountedTab({ url: group.tabs[i].url, windowId: newWindow.id, active: false });
-                        if (newTab.id) createdTabIds.push(newTab.id);
-                    }
-                }
-            } else {
-                for (const tab of group.tabs) {
-                    const newTab = await createUncountedTab({ url: tab.url, active: false });
-                    if (newTab.id) createdTabIds.push(newTab.id);
-                }
-            }
+            const { createdTabIds, restoredIds, failures, targetWindowId } = await restoreBrowserTabs(group.tabs, {
+                newWindow: shouldCreateNewWindow,
+                focused: !showNotice,
+                active: false,
+            });
+            showSavedAddressFailures(failures);
+            if (!restoredIds.size) return;
 
             if (tabGroupRestoreMode === 'browserGroups' && createdTabIds.length > 0) {
                 try {
@@ -797,7 +801,8 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                         await chrome.windows.update(targetWindowId, { focused: true });
                         await new Promise(resolve => setTimeout(resolve, 100));
                     }
-                    await createBrowserTabGroup({ tabIds: createdTabIds }, { title: group.name });
+                    const browserGroupId = await createBrowserTabGroup({ tabIds: createdTabIds }, { title: group.name });
+                    await linkRestoredBrowserGroup(browserGroupId, group);
                 } catch (groupError) {
                     console.error('Failed to create tab group:', groupError);
                     ToastManager.getInstance().warning(translate('options.manager.restoreGroupingFailed', { count: createdTabIds.length }));
@@ -810,13 +815,13 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
                 if (storedSettings.groupMemoryEnabled !== false && storedSettings.groupMemoryAutoRemember !== false) {
                     await GroupMemoryStorageService.rememberGroup(group);
                 }
-                const updatedGroups = groups.filter(g => g.id !== group.id);
+                const updatedGroups = removeRestoredTabs(groups, group.id, restoredIds);
                 await Storage.set('groups', updatedGroups);
                 setGroups(updatedGroups);
-                ToastManager.getInstance().success(translate('options.manager.restoredAndRemoved', { count: group.tabs.length, name: isolateBidi(group.name) }));
-                await showGroupMemoryNotice(storedSettings);
+                ToastManager.getInstance().success(translate(failures.length ? 'options.manager.restored' : 'options.manager.restoredAndRemoved', { count: restoredIds.size, name: isolateBidi(group.name) }));
+                if (!failures.length) await showGroupMemoryNotice(storedSettings);
             } else {
-                ToastManager.getInstance().success(translate('options.manager.restored', { count: group.tabs.length, name: isolateBidi(group.name) }));
+                ToastManager.getInstance().success(translate('options.manager.restored', { count: restoredIds.size, name: isolateBidi(group.name) }));
             }
             void maybeShowReviewPrompt();
         } catch (error) {

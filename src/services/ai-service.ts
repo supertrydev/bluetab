@@ -473,7 +473,7 @@ DOMAIN KNOWLEDGE -- Bluetab concepts:
 - "Brain Dump" = a local inbox of captured thoughts/notes, sometimes with a linked tab URL/title. Use search_brain_dump to search it. Use action="get" when you need one entry's full text. For "what's in Brain Dump overall?" requests, call search_brain_dump with an empty query so you get the newest 20 entries and the true total count.
 - "Save" = save open browser tabs to Bluetab groups and close them. Use save_tabs tool.
 - save_tabs mode="auto_organize" = Bluetab may route tabs through memory, Flow, browser groups, and domain grouping.
-- save_tabs mode="preserve_set" = keep the exact provided tabs together in one saved bundle with the provided groupName. Use this for research/result sets the user wants kept together.
+- save_tabs mode="preserve_set" = keep ungrouped tabs together with the provided groupName. Existing browser groups are saved separately in both modes. Use this for research/result sets the user wants kept together.
 - "Archive" = move tabs to long-term archive storage. archive_group can accept a saved groupId OR tabIds of open browser tabs to archive directly. No intermediate step needed.
 - "Open tabs" = currently open browser tabs. Different from saved groups.
 - When the user asks to save tabs, use save_tabs.
@@ -556,7 +556,7 @@ get_context:
 - projects: returns all projects with assigned group names
 - all: returns one combined snapshot of stats, pomodoro, and focus for quick status checks
 
-save_tabs: saves open browser tabs to Bluetab groups. Use auto_organize for normal cleanup; use preserve_set to keep one explicit set together without repartitioning. Report results after -- do not ask how to organize.
+save_tabs: saves open browser tabs to Bluetab groups. Use auto_organize for normal cleanup; use preserve_set to keep ungrouped tabs together. Existing browser groups keep their titles in both modes. Report results after -- do not ask how to organize.
 search_brain_dump: searches the local Brain Dump inbox. Use action="search" first for compact snippets. If one result looks relevant and you need the full note body, call it again with action="get" and entryId.
 web_search: searches the web and opens the selected results as browser tabs. Returns openedTabIds for exact follow-up actions. Use freshness=month for "latest/current" style queries unless the user asks for a tighter window.
 archive_group: archives to long-term storage. Pass groupId for saved groups, OR tabIds for open browser tabs (direct archive, no intermediate save step).

@@ -1,3 +1,5 @@
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
+import { removeRestoredTabs } from '@/services/restore-browser-tabs';
 import { matchesSearch, normalizeForSearch, findSearchMatch } from '@/utils/search-text';
 import { FALLBACK_FAVICON } from '@/utils/favicon';
 import { deleteGroupsWithUndo } from '@/services/group-deletion';
@@ -359,7 +361,7 @@ export function GroupsPanel() {
         try {
             const settings = (await Storage.get<Partial<Settings>>('settings')) ?? {};
             const currentTabs = await chrome.tabs.query({ currentWindow: true });
-            const { createdTabIds, groupingError } = await restoreSidepanelGroupTabs({
+            const { createdTabIds, groupingError, failures, restoredIds } = await restoreSidepanelGroupTabs({
                 group,
                 settings,
                 currentTabs,
@@ -373,16 +375,18 @@ export function GroupsPanel() {
                 }));
             }
 
+            showSavedAddressFailures(failures);
+            if (!restoredIds.size) return;
             const restoreBehavior = settings.restoreBehavior || 'removeFromList';
             void recordGroupActivity(group.id);
             if (restoreBehavior === 'removeFromList') {
                 if (settings.groupMemoryEnabled !== false && settings.groupMemoryAutoRemember !== false) {
                     await GroupMemoryStorageService.rememberGroup(group);
                 }
-                const updated = groups.filter(g => g.id !== group.id);
+                const updated = removeRestoredTabs(groups, group.id, restoredIds);
                 await Storage.set('groups', updated);
                 setGroups(updated);
-                await showGroupMemoryNotice(settings);
+                if (!failures.length) await showGroupMemoryNotice(settings);
             }
         } catch (error) {
             console.error('Failed to restore:', error);
@@ -392,13 +396,14 @@ export function GroupsPanel() {
     const restoreGroupTab = async (url: string, tabId: string, groupId: string) => {
         if (groups.find(g => g.id === groupId)?.locked) return;
         try {
-            const { updatedGroups } = await restoreSavedTabWithBehavior({
+            const { updatedGroups, failure } = await restoreSavedTabWithBehavior({
                 url,
                 tabId,
                 groupId,
                 groups,
                 active: false,
             });
+            if (failure) showSavedAddressFailures([failure]);
             setGroups(updatedGroups);
         } catch (error) {
             console.error('Failed to restore tab:', error);

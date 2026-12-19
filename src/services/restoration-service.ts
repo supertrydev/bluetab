@@ -8,6 +8,8 @@
  */
 
 import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
+import { tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
+import { t } from '@/i18n';
 import { TabGroup, TabItem } from '../types/models';
 import { ArchiveService } from './archive-service';
 import { ArchiveStorageService } from '../utils/archive-storage';
@@ -45,6 +47,7 @@ export interface RestoreProgress {
   currentTab?: string;
   status: 'preparing' | 'restoring' | 'completed' | 'failed' | 'cancelled';
   errors: string[];
+  addressFailures: AddressFailure[];
 }
 
 export interface BatchRestoreResult {
@@ -167,7 +170,7 @@ export class RestorationService {
     config: RestoreConfiguration,
     password?: string,
     onProgress?: (progress: RestoreProgress) => void
-  ): Promise<{ success: boolean; groupId?: string; error?: string }> {
+  ): Promise<{ success: boolean; groupId?: string; error?: string; restoredTabs?: number }> {
     const context = { operation: 'restoreWithProgress', archiveId };
 
     // Initialize progress tracking
@@ -177,7 +180,8 @@ export class RestorationService {
       restoredTabs: 0,
       failedTabs: 0,
       status: 'preparing',
-      errors: []
+      errors: [],
+      addressFailures: []
     };
 
     this.activeRestores.set(archiveId, progress);
@@ -256,7 +260,7 @@ export class RestorationService {
       // Clean up progress tracking
       this.activeRestores.delete(archiveId);
 
-      return { success: true, groupId: restoredGroup.id };
+      return { success: true, groupId: restoredGroup.id, restoredTabs: progress.restoredTabs };
 
     } catch (error) {
       progress.status = 'failed';
@@ -306,9 +310,7 @@ export class RestorationService {
         );
 
         if (restoreResult.success) {
-          // Get tab count for statistics
-          const preview = await this.getRestorePreview(archiveId, password);
-          const tabCount = preview?.tabCount || 0;
+          const tabCount = restoreResult.restoredTabs ?? 0;
 
           result.successful.push({
             archiveId,
@@ -445,18 +447,19 @@ export class RestorationService {
           }
 
           // Create the tab
-          const createdTab = await createUncountedTab({
+          const result = await tryOpenSavedAddress(tab.url, () => createUncountedTab({
             windowId,
             url: tab.url,
             active: globalIndex === 0 && config.activateFirstTab,
             pinned: tab.pinned || false
-          });
+          }));
 
-          if (createdTab) {
+          if (!result.failure) {
             progress.restoredTabs++;
           } else {
             progress.failedTabs++;
-            progress.errors.push(`Failed to create tab: ${tab.title}`);
+            progress.addressFailures.push(result.failure);
+            progress.errors.push(`${t(`feedback.savedAddress.${result.failure.reason}`)} ${tab.url}`);
           }
 
           onProgress?.(progress);

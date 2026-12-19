@@ -1,3 +1,4 @@
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toLocalDateKey } from '@/utils/local-date';
 import { Button } from '@/components/ui/button';
@@ -419,6 +420,7 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
                 );
             } else if (filePreview?.format === 'bluetab-backup') {
                 const result = await importBlueTabBackup(filePreview.backupData, sessionAction, { replaceMatching, restoreSettings });
+                showSavedAddressFailures(result.addressFailures ?? []);
                 onGroupsChange(result.updatedGroups);
                 if (result.updatedSettings) {
                     onSettingsChange(result.updatedSettings);

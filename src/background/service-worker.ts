@@ -1,3 +1,5 @@
+import { RESTORE_FAILURE_KEY_PREFIX, tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
+import { restoreBrowserTabs } from '@/services/restore-browser-tabs';
 import { createUncountedTab } from '@/services/stats-service';
 import { showSaveNotification } from '@/services/save-notification';
 import { markManagerWelcomePending } from '@/services/manager-welcome';
@@ -2258,7 +2260,8 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
         const url = text.substring(4);
         // SECURITY: Validate URL before opening to prevent javascript:/data:/file: attacks
         if (isValidTabUrl(url)) {
-            await chrome.tabs.create({ url });
+            const result = await tryOpenSavedAddress(url, () => chrome.tabs.create({ url }));
+            if (result.failure) await showBackgroundRestoreFailures([result.failure]);
         } else {
             console.warn('[BlueTab][Security] Blocked dangerous URL:', url.substring(0, 50));
         }
@@ -2856,7 +2859,7 @@ async function saveAllTabsInWindow(windowId?: number): Promise<void> {
         parts.push(translate('notifications.savedViaFlow', { count: result.flowMatchedCount }));
     }
     if (result.defaultGroupedCount > 0) {
-        parts.push(translate('notifications.savedToNewGroup', { count: result.defaultGroupedCount }));
+        parts.push(translate('notifications.savedTabsFallback', { count: result.defaultGroupedCount }));
     }
     if (parts.length === 0) {
         parts.push(translate('notifications.savedTabsFallback', { count: result.processedCount }));
@@ -2886,7 +2889,7 @@ function buildSaveResultMessage(
         parts.push(translate('notifications.savedViaFlow', { count: result.flowMatchedCount }));
     }
     if (result.defaultGroupedCount > 0) {
-        parts.push(translate('notifications.savedToNewGroup', { count: result.defaultGroupedCount }));
+        parts.push(translate('notifications.savedTabsFallback', { count: result.defaultGroupedCount }));
     }
 
     if (parts.length === 0) {
@@ -2918,8 +2921,22 @@ async function restoreLastGroup(): Promise<void> {
     if (groups.length === 0) return;
 
     const lastGroup = groups[groups.length - 1];
-    for (const tab of lastGroup.tabs) {
-        await createUncountedTab({ url: tab.url });
+    const { failures } = await restoreBrowserTabs(lastGroup.tabs);
+    if (failures.length) await showBackgroundRestoreFailures(failures);
+}
+
+async function showBackgroundRestoreFailures(failures: AddressFailure[]): Promise<void> {
+    const id = crypto.randomUUID();
+    const key = RESTORE_FAILURE_KEY_PREFIX + id;
+    const url = new URL(chrome.runtime.getURL(OPTIONS_PAGE));
+    url.searchParams.set('restore', id);
+    try {
+        await chrome.storage.session.set({ [key]: failures });
+        await createUncountedTab({ url: url.href });
+    } catch {
+        await chrome.storage.session.remove(key).catch(() => {});
+        await initI18n();
+        await createBasicNotification(translate('feedback.savedAddress.address'));
     }
 }
 
@@ -2931,6 +2948,7 @@ async function saveThisTab(currentTab: chrome.tabs.Tab): Promise<void> {
     const currentWindowTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const result = await saveBrowserTabsSelection({
         tabs: [currentTab],
+        preserveBrowserGroups: false,
         currentWindowTabs,
         defaultGroupName: groupName,
         now: Date.now(),

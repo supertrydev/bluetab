@@ -53,9 +53,9 @@ export const aiTools = {
    */
   save_tabs: tool({
     description:
-      'Save open browser tabs to Bluetab saved groups and optionally close them based on user settings. Supports batch: pass multiple groups to save different categories at once. Use mode="auto_organize" for normal smart sorting, or mode="preserve_set" to keep the provided tabs together exactly as one saved bundle. Use this when user says "save", "kaydet", or wants to keep tabs for later.',
+      'Save open browser tabs to Bluetab saved groups and optionally close them based on user settings. Supports batch: pass multiple groups to save different categories at once. Use mode="auto_organize" for normal smart sorting, or mode="preserve_set" to keep ungrouped tabs together as one saved bundle. Existing browser groups are saved separately. Use this when user says "save", "kaydet", or wants to keep tabs for later.',
     inputSchema: z.object({
-      mode: z.enum(['auto_organize', 'preserve_set']).optional().describe('auto_organize = Bluetab may route tabs through memory/flow/smart grouping. preserve_set = keep exactly the provided tabs together in the provided groupName without repartitioning.'),
+      mode: z.enum(['auto_organize', 'preserve_set']).optional().describe('auto_organize = Bluetab may route tabs through memory/flow/smart grouping. preserve_set = keep ungrouped tabs together under groupName. Browser groups keep their titles in both modes.'),
       groups: z.array(z.object({
         tabIds: z.array(z.number()).describe('Tab IDs to save'),
         groupName: z.string().optional().describe('Name for the saved group (auto-generated from domain if empty)'),

@@ -1,3 +1,4 @@
+import { removeRestoredTabs } from '@/services/restore-browser-tabs';
 import type { TabGroup } from '../types/models';
 import {
   restoreSidepanelGroupTabs,
@@ -67,7 +68,7 @@ describe('restoreSidepanelGroupTabs', () => {
     expect(apis.createTab).toHaveBeenNthCalledWith(2, { url: 'https://typescriptlang.org' });
     expect(apis.createGroup).toHaveBeenCalledTimes(1);
     expect(apis.createGroup).toHaveBeenCalledWith({ tabIds: [101, 102] }, { title: 'Frontend Research' });
-    expect(result).toEqual({ createdTabIds: [101, 102] });
+    expect(result).toMatchObject({ createdTabIds: [101, 102] });
   });
 
   it('keeps current-window tabs ungrouped in normal restore mode', async () => {
@@ -84,7 +85,7 @@ describe('restoreSidepanelGroupTabs', () => {
     });
 
     expect(apis.createGroup).not.toHaveBeenCalled();
-    expect(result).toEqual({ createdTabIds: [101, 102] });
+    expect(result).toMatchObject({ createdTabIds: [101, 102] });
   });
 
   const threeTabGroup: TabGroup = {
@@ -132,7 +133,7 @@ describe('restoreSidepanelGroupTabs', () => {
     });
 
     expectRestoredIntoNewWindow(apis);
-    expect(result).toEqual({ createdTabIds: [201, 202, 203] });
+    expect(result).toMatchObject({ createdTabIds: [201, 202, 203] });
   });
 
   it('opens a new window in smart mode when the current window already has web tabs', async () => {
@@ -146,7 +147,7 @@ describe('restoreSidepanelGroupTabs', () => {
     });
 
     expectRestoredIntoNewWindow(apis);
-    expect(result).toEqual({ createdTabIds: [201, 202, 203] });
+    expect(result).toMatchObject({ createdTabIds: [201, 202, 203] });
   });
 
   it('stays in the current window in smart mode when only BlueTab pages are open', async () => {
@@ -162,6 +163,26 @@ describe('restoreSidepanelGroupTabs', () => {
     expect(apis.createWindow).not.toHaveBeenCalled();
     expect(apis.createTab).toHaveBeenNthCalledWith(1, { url: 'https://react.dev' });
     expect(apis.createTab).toHaveBeenNthCalledWith(2, { url: 'https://typescriptlang.org' });
-    expect(result).toEqual({ createdTabIds: [101, 102] });
+    expect(result).toMatchObject({ createdTabIds: [101, 102] });
   });
+});
+
+it.each(['currentWindow', 'newWindow', 'smart'] as const)('keeps a blocked file saved in %s mode', async (restoreMode) => {
+  const apis = createApis();
+  apis.createWindow.mockResolvedValue({ id: 9, tabs: [{ id: 201 }] });
+  Object.assign(chrome, {
+    extension: { isAllowedFileSchemeAccess: (callback: (allowed: boolean) => void) => callback(false) },
+  });
+  const file = { ...savedGroup.tabs[0], id: 'file', url: 'file:///tmp/example.html' };
+  const group = { ...savedGroup, tabs: [file, ...savedGroup.tabs] };
+  const result = await restoreSidepanelGroupTabs({
+    group, settings: { restoreMode, tabGroupRestoreMode: 'browserGroups' },
+    currentTabs: [{ url: 'https://already-open.example' }], apis,
+  });
+  expect(result.failures).toEqual([{ url: file.url, reason: 'fileAccess' }]);
+  expect(result.restoredIds).toEqual(new Set(['tab-1', 'tab-2']));
+  expect(removeRestoredTabs([group], group.id, result.restoredIds)[0].tabs).toEqual([file]);
+  expect(apis.createGroup).toHaveBeenCalledWith({ tabIds: result.createdTabIds }, { title: savedGroup.name });
+  expect([...apis.createWindow.mock.calls, ...apis.createTab.mock.calls].map(([options]) => options.url))
+    .toEqual(['https://react.dev', 'https://typescriptlang.org']);
 });

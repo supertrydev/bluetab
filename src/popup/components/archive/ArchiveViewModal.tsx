@@ -1,3 +1,5 @@
+import { Toaster } from '@/components/Toast';
+import { savedAddressLinkHandlers } from '@/components/saved-address-feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, StickyNote } from 'lucide-react';
 import { FALLBACK_FAVICON } from '@/utils/favicon';
@@ -14,6 +16,8 @@ import { ArchivePasswordField, ArchivePasswordNotice } from '@/components/archiv
 import { formatDateTime } from '@/i18n/format';
 import { ArchiveService } from '../../../services/archive-service';
 import { useTranslation } from 'react-i18next';
+
+const ARCHIVE_VIEW_TOASTER = 'archive-view';
 
 interface ArchiveViewModalProps {
     isOpen: boolean;
@@ -101,6 +105,7 @@ export function ArchiveViewModal({ isOpen, onClose, archive, returnFocus, unlock
                     returnFocus();
                 } : undefined}
             >
+                <Toaster id={ARCHIVE_VIEW_TOASTER} richColors />
                 <DialogHeader className="border-b border-border-glass bg-glass-bg px-5 py-4 pe-14 backdrop-blur-md">
                     <DialogTitle ref={titleRef} tabIndex={-1} className="break-words">
                         <bdi dir="auto">
@@ -174,6 +179,7 @@ export function ArchiveViewModal({ isOpen, onClose, archive, returnFocus, unlock
                                     <li key={index}>
                                         <a
                                             href={tab.url}
+                                            {...savedAddressLinkHandlers(tab.url, ARCHIVE_VIEW_TOASTER)}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             title={tab.url}

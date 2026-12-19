@@ -1228,6 +1228,15 @@
     }
   },
   "feedback": {
+    "savedAddress": {
+      "address": "No se pudo abrir esta dirección. Cópiala para abrirla tú.",
+      "fileAccess": "No se pudo abrir el archivo. Activa «Permitir acceso a URL de archivo» en la configuración de la extensión de Bluetab.",
+      "fileFirefox": "Bluetab no puede abrir este archivo en Firefox. Copia la dirección para abrirlo tú.",
+      "copy": "Copiar dirección",
+      "extensionSettings": "Abrir configuración de la extensión",
+      "copyFailed": "No se pudo copiar la dirección.",
+      "settingsFailed": "No se pudo abrir la configuración de la extensión."
+    },
     "noTabsToSave": "No hay pestañas para guardar",
     "failedToSaveTabs": "No se pudieron guardar las pestañas: {{message}}",
     "failedToRestoreTabs": "No se pudieron restaurar las pestañas: {{message}}",

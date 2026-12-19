@@ -7,7 +7,6 @@
  * NOT: Does not handle storage (use FlowStorageService), does not handle UI
  */
 
-import { StatsService } from '@/services/stats-service';
 import {
     FlowRule,
     FlowCondition,
@@ -23,11 +22,11 @@ import { makeSafeUserRegex } from '../utils/safe-regex';
 export class FlowService {
     /**
      * Process tabs through Flow rules
-     * Main entry point - called when user saves tabs
+     * Stage group changes in the working list supplied by the save operation
      */
     static async processTabs(
         tabs: TabItem[],
-        existingGroups: TabGroup[]
+        groups: TabGroup[]
     ): Promise<FlowProcessResult> {
         const results: FlowExecutionResult[] = [];
         const groupsCreated: string[] = [];
@@ -91,29 +90,27 @@ export class FlowService {
 
             // Process each tab
             for (const tab of tabs) {
-                const result = await this.processTab(tab, rules, existingGroups, groupUpdates, newGroups);
+                const result = await this.processTab(tab, rules, groups, groupUpdates, newGroups);
                 results.push(result);
             }
 
-            // Apply group updates to storage
-            const groups = await Storage.get<TabGroup[]>('groups') || [];
-
             // Update existing groups
             for (const [groupId, tabsToAdd] of groupUpdates) {
-                const group = groups.find(g => g.id === groupId);
-                if (group) {
-                    group.tabs.push(...tabsToAdd);
-                    group.modified = Date.now();
+                const index = groups.findIndex(group => group.id === groupId);
+                if (index >= 0) {
+                    const group = groups[index];
+                    groups[index] = { ...group, tabs: [...group.tabs, ...tabsToAdd], modified: Date.now() };
                     groupsModified.push(groupId);
                 }
             }
 
             // Create new groups
-            for (const [, groupData] of newGroups) {
+            for (const groupData of newGroups.values()) {
+                const id = crypto.randomUUID();
                 const newGroup: TabGroup = {
-                    id: crypto.randomUUID(),
+                    id,
                     name: groupData.name,
-                    tabs: groupData.tabs,
+                    tabs: groupData.tabs.map(tab => ({ ...tab, groupId: id })),
                     created: Date.now(),
                     modified: Date.now(),
                     color: groupData.color
@@ -122,14 +119,8 @@ export class FlowService {
                 groupsCreated.push(newGroup.id);
             }
 
-            // Save updated groups
-            if (groupsCreated.length > 0 || groupsModified.length > 0) {
-                await Storage.set('groups', groups);
-                if (groupsCreated.length > 0) await StatsService.recordGroupSaved(groupsCreated.length);
-            }
-
             // Update stats
-            const matchedCount = results.filter(r => r.actionTaken !== 'no_match' && r.actionTaken !== 'skipped').length;
+            const matchedCount = results.filter(result => result.actionTaken === 'added_to_group' || result.actionTaken === 'created_group').length;
             await FlowStorageService.updateStats(tabs.length);
 
             return {

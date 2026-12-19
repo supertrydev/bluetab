@@ -12,6 +12,7 @@ import type { RememberedGroup, TabGroup } from '../types/models';
 jest.mock('../utils/storage', () => ({
     Storage: {
         get: jest.fn(),
+        atomicUpdate: jest.fn(),
         set: jest.fn(),
         getProjects: jest.fn(),
     },
@@ -19,6 +20,7 @@ jest.mock('../utils/storage', () => ({
 
 jest.mock('../utils/group-memory-storage', () => ({
     GroupMemoryStorageService: {
+        getMemory: jest.fn(),
         rememberGroup: jest.fn(),
         partitionTabsByMemory: jest.fn(),
         restoreIntegrationState: jest.fn(),
@@ -77,6 +79,12 @@ function savedGroup(overrides: Partial<TabGroup> = {}): TabGroup {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    (Storage.atomicUpdate as jest.Mock).mockImplementation(async (key, update, fallback) => {
+        const current = await mockGet(key) ?? fallback;
+        const next = await update(current);
+        if (current !== next) await mockSet(key, next);
+        return next;
+    });
     mockSet.mockResolvedValue(undefined);
     mockGetProjects.mockResolvedValue([]);
     mockRestoreIntegrationState.mockResolvedValue(undefined);
@@ -361,4 +369,189 @@ describe('saveTabsToBlueTab', () => {
 
         expect(mockAutoRenameSavedGroupIfUntitled).not.toHaveBeenCalled();
     });
+});
+
+describe('saving browser groups', () => {
+    let groups: TabGroup[];
+    let settings: Record<string, unknown>;
+    let metadata: Record<number, unknown>;
+    const native = (id: number, title?: string): chrome.tabGroups.TabGroup => ({
+        id, title, color: 'blue', windowId: 1, collapsed: false,
+    });
+    const browserTab = (id: number, groupId: number, index: number, pinned = false) => ({
+        id, groupId, index, windowId: 1, pinned, title: 'Tab ' + id, url: 'https://example.test/' + id,
+    });
+
+    beforeEach(() => {
+        groups = [];
+        settings = {};
+        metadata = {};
+        mockGet.mockImplementation(async key => ({
+            groups, settings, vtl_tab_metadata: metadata,
+        })[key as 'groups' | 'settings' | 'vtl_tab_metadata'] ?? null);
+        mockSet.mockImplementation(async (key, value) => { if (key === 'groups') groups = value; });
+        mockPartitionTabsByMemory.mockImplementation(async tabs => ({ buckets: new Map(), remainingTabs: tabs }));
+        jest.mocked(chrome.tabGroups.get).mockReset();
+        jest.mocked(chrome.tabGroups.query).mockReset();
+    });
+
+    it('keeps strip order and project, and passes only ungrouped tabs to Flow', async () => {
+        jest.mocked(chrome.tabGroups.get).mockImplementation(async id =>
+            id === 2 ? native(id, 'Session 123') : native(id));
+        mockGetFlowSettings.mockResolvedValue({ enabled: true, rules: [{}] });
+        settings = { pinnedTabsMode: 'exclude' };
+        const result = await saveTabsToBlueTab([
+            browserTab(4, 2, 3), browserTab(1, 2, 0), browserTab(2, -1, 1),
+            browserTab(3, 3, 2), browserTab(5, -1, 4, true),
+        ], 'Window', { closeSourceTabs: true, now: NOW, projectId: 'project', isPro: true });
+
+        expect(groups.map(group => [group.name, group.projectId, group.tabs.map(tab => tab.title)])).toEqual([
+            ['Session 123', 'project', ['Tab 1', 'Tab 4']],
+            ['Window', 'project', ['Tab 2']],
+            ['Unnamed Group', 'project', ['Tab 3']],
+        ]);
+        expect(mockProcessTabs).toHaveBeenCalledWith([expect.objectContaining({ title: 'Tab 2' })], expect.any(Array));
+        expect(mockAutoRenameSavedGroupIfUntitled).not.toHaveBeenCalledWith(expect.objectContaining({ initialName: 'Session 123' }));
+        expect(mockAutoRenameSavedGroupIfUntitled).toHaveBeenCalledWith(expect.objectContaining({ initialName: 'Unnamed Group', untitled: true }));
+        expect(mockSet).toHaveBeenCalledTimes(1);
+        expect(mockTabsRemove).toHaveBeenCalledTimes(1);
+        expect(mockSet.mock.invocationCallOrder[0]).toBeLessThan(mockTabsRemove.mock.invocationCallOrder[0]);
+        expect(mockTabsRemove).toHaveBeenCalledWith([1, 2, 3, 4]);
+        expect(result).toMatchObject({ processedCount: 4, defaultGroupedCount: 4, closedCount: 4 });
+    });
+
+    it('returns tabs to the remembered group of the same name with its IDs, notes, tags and project', async () => {
+        const old = {
+            id: 'remembered', name: 'Old name', notes: 'notes', tags: ['tag'], projectId: 'project',
+            created: NOW - 1, rememberedAt: NOW,
+            tabs: [{ url: 'https://example.test/1', title: 'Original', originalId: 'original' }],
+        };
+        mockGetProjects.mockResolvedValue([{ id: 'project' }]);
+        mockPartitionTabsByMemory.mockImplementation(async tabs => ({
+            buckets: new Map([[old.id, { group: old, tabs: tabs.slice(0, 1) }]]), remainingTabs: tabs.slice(1),
+        }));
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(native(2, 'Old name'));
+        const result = await saveTabsToBlueTab([browserTab(1, 2, 0), browserTab(2, 2, 1)], 'Window');
+        expect(groups).toMatchObject([{
+            id: old.id, name: 'Old name', notes: 'notes', projectId: 'project', tags: ['tag'],
+            tabs: [{ id: 'original', groupId: old.id }, { groupId: old.id }],
+        }]);
+        expect(result.memoryRestoredCount).toBe(2);
+        expect(mockProcessTabs).not.toHaveBeenCalled();
+    });
+
+    it('never renames or fills another saved group because one tab in the browser group came from it', async () => {
+        const old = savedGroup({ id: 'old', name: 'Old name' });
+        groups = [old];
+        const remembered: RememberedGroup = { id: 'old', name: 'Old name', created: NOW - 1, rememberedAt: NOW, tabs: [] };
+        mockPartitionTabsByMemory.mockImplementation(async tabs => ({
+            buckets: new Map([[remembered.id, { group: remembered, tabs: tabs.slice(0, 1) }]]), remainingTabs: tabs.slice(1),
+        }));
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(native(2, 'Work'));
+        await saveTabsToBlueTab([browserTab(1, 2, 0), browserTab(2, 2, 1)], 'Window');
+        expect(groups).toHaveLength(2);
+        expect(groups[0]).toEqual(old);
+        expect(groups[1]).toMatchObject({ name: 'Work', tabs: [{ title: 'Tab 1' }, { title: 'Tab 2' }] });
+    });
+
+    it('keeps a name changed in Bluetab after the browser group was restored', async () => {
+        groups = [savedGroup({ id: 'original', name: 'Renamed in Bluetab' })];
+        const original: RememberedGroup = { id: 'original', name: 'Trip', created: NOW - 1, rememberedAt: NOW, tabs: [] };
+        jest.mocked(GroupMemoryStorageService.getMemory).mockResolvedValue({ groups: { original }, urlIndex: {} });
+        (chrome.storage.session.get as jest.Mock).mockResolvedValueOnce({ 'restored_native_group:2': { id: 'original', title: 'Trip' } });
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(native(2, 'Trip'));
+        await saveTabsToBlueTab([browserTab(1, 2, 0)], 'Window');
+        expect(groups).toHaveLength(1);
+        expect(groups[0].name).toBe('Renamed in Bluetab');
+        expect(groups[0].tabs).toHaveLength(3);
+    });
+
+    it('saves the tabs to the default group when the Flow rules fail', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        mockGetFlowSettings.mockResolvedValue({ enabled: true, rules: [{}] });
+        mockProcessTabs.mockResolvedValueOnce({
+            success: false, processed: 0, matched: 0, results: [], groupsCreated: [], groupsModified: [], error: 'Broken rule',
+        });
+        const result = await saveTabsToBlueTab([browserTab(1, -1, 0)], 'Window', { closeSourceTabs: true });
+        expect(groups).toMatchObject([{ name: 'Window', tabs: [{ title: 'Tab 1' }] }]);
+        expect(result).toMatchObject({ defaultGroupedCount: 1, closedCount: 1 });
+        error.mockRestore();
+    });
+
+    it('uses the restored browser group link if its tabs now match a different remembered group', async () => {
+        const original: RememberedGroup = {
+            id: 'original', name: 'Original name', notes: 'Original notes',
+            created: NOW - 1, rememberedAt: NOW, tabs: [],
+        };
+        const other = { ...original, id: 'other', name: 'Other' };
+        jest.mocked(GroupMemoryStorageService.getMemory).mockResolvedValue({ groups: { original, other }, urlIndex: {} });
+        (chrome.storage.session.get as jest.Mock).mockResolvedValueOnce({ 'restored_native_group:2': { id: 'original', title: 'Original name' } });
+        mockPartitionTabsByMemory.mockImplementation(async tabs => ({
+            buckets: new Map([[other.id, { group: other, tabs }]]), remainingTabs: [],
+        }));
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(native(2, 'Changed title'));
+        await saveTabsToBlueTab([browserTab(1, 2, 0)], 'Window');
+        expect(groups).toMatchObject([{ id: original.id, name: 'Changed title', notes: original.notes }]);
+    });
+
+    it('rejoins hidden tabs with their known parent and keeps unknown or failed groups ungrouped', async () => {
+        const work = native(2, 'Work');
+        metadata = { 1: { originalGroup: { id: 2, title: 'Old work title', color: 'blue' } } };
+        jest.mocked(chrome.tabGroups.get).mockImplementation(async id => {
+            if (id === 2) return work;
+            if (id === 4) return native(4, 'H:Old work title');
+            if (id === 5) return native(5, 'Hidden');
+            throw new Error('Lookup failed');
+        });
+        jest.mocked(chrome.tabGroups.query).mockResolvedValue([work]);
+        await saveTabsToBlueTab([
+            browserTab(1, 4, 0), browserTab(2, 2, 1), browserTab(3, 5, 2), browserTab(4, 6, 3),
+        ], 'Window');
+        expect(groups.map(group => [group.name, group.tabs.map(tab => tab.title)]))
+            .toEqual([['Work', ['Tab 1', 'Tab 2']], ['Window', ['Tab 3', 'Tab 4']]]);
+    });
+
+    it('does not close any source tabs when a group write fails', async () => {
+        jest.mocked(chrome.tabGroups.get).mockImplementation(async id => native(id, 'Group ' + id));
+        mockSet.mockRejectedValueOnce(new Error('Write failed'));
+        await expect(saveTabsToBlueTab([browserTab(1, 1, 0), browserTab(2, 2, 1)], 'Window', {
+            closeSourceTabs: true, mode: 'preserve_set',
+        })).rejects.toThrow('Write failed');
+        expect(mockTabsRemove).not.toHaveBeenCalled();
+    });
+
+    it('uses the existing ungrouped path when the browser omits the group API', async () => {
+        const api = chrome.tabGroups;
+        Reflect.deleteProperty(chrome, 'tabGroups');
+        try {
+            await saveTabsToBlueTab([browserTab(1, 2, 0), browserTab(2, 3, 1)], 'Window');
+            expect(groups.map(group => group.name)).toEqual(['Window']);
+            expect(groups[0].tabs).toHaveLength(2);
+        } finally {
+            Object.assign(chrome, { tabGroups: api });
+        }
+    });
+
+    it('keeps the single-tab behavior when expressly saving this tab', async () => {
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(native(2, 'Work'));
+        await saveTabsToBlueTab([browserTab(1, 2, 0)], 'Tab 1', { preserveBrowserGroups: false });
+        expect(chrome.tabGroups.get).not.toHaveBeenCalled();
+        expect(groups.map(group => group.name)).toEqual(['Tab 1']);
+    });
+});
+
+it('keeps a blocked single file in the saved group even in remove-from-list mode', async () => {
+    const group = savedGroup();
+    const file = { ...group.tabs[0], url: 'file:///tmp/test.html' };
+    group.tabs[0] = file;
+    mockGet.mockResolvedValue({ restoreBehavior: 'removeFromList' });
+    mockTabsCreate.mockRejectedValueOnce(new Error('Localized browser error'));
+    const result = await restoreSavedTabWithBehavior({
+        url: file.url, tabId: file.id, groupId: group.id, groups: [group],
+    });
+    expect(result).toMatchObject({
+        updatedGroups: [group], removedFromList: false, failure: { url: file.url, reason: 'fileAccess' },
+    });
+    expect(mockRememberGroup).not.toHaveBeenCalled();
+    expect(mockSet).not.toHaveBeenCalled();
 });

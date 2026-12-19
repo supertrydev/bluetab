@@ -1,3 +1,5 @@
+import { tryOpenSavedAddress } from '@/platform/open-saved-address';
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 /**
  * @module sidepanel/components/BrainDumpEntry
  *
@@ -57,10 +59,9 @@ export interface BrainDumpEntryProps {
   onSave: (entry: BrainDumpEntryType, nextText: string) => Promise<void> | void;
 }
 
-function openInNewTab(url: string): void {
-  chrome.tabs.create({ url, active: true }).catch((err) => {
-    console.debug('[BlueTab][BrainDumpEntry] open-in-tab error', err);
-  });
+async function openInNewTab(url: string): Promise<void> {
+  const result = await tryOpenSavedAddress(url, () => chrome.tabs.create({ url, active: true }));
+  if (result.failure) showSavedAddressFailures([result.failure]);
 }
 
 export function BrainDumpEntry({

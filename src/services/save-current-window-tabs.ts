@@ -30,6 +30,7 @@ export interface SaveBrowserTabsSelectionOptions extends SaveCurrentWindowTabsOp
   tabs: chrome.tabs.Tab[];
   measureMemory?: boolean;
   defaultGroupName: string;
+  preserveBrowserGroups?: boolean;
   currentWindowTabs?: chrome.tabs.Tab[];
 }
 
@@ -86,6 +87,7 @@ export async function saveBrowserTabsSelection(
     projectId = null,
     currentWindowTabs,
     measureMemory = false,
+    preserveBrowserGroups,
   }: SaveBrowserTabsSelectionOptions,
 ): Promise<SaveCurrentWindowTabsResult | null> {
   const windowTabs = currentWindowTabs ?? await chrome.tabs.query({ currentWindow: true });
@@ -111,6 +113,7 @@ export async function saveBrowserTabsSelection(
       now,
       projectId: projectId ?? undefined,
       isPro: authState.isPro,
+      ...(preserveBrowserGroups === false && { preserveBrowserGroups }),
     },
   );
   return {
