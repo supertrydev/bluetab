@@ -1,3 +1,4 @@
+import { removeInvalidGroupProjects } from '@/services/group-project-cleanup';
 import { registerQuickSearch, toggleQuickSearch } from '@/quick-search/background';
 import { RESTORE_FAILURE_KEY_PREFIX, tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
 import { restoreBrowserTabs } from '@/services/restore-browser-tabs';
@@ -1915,6 +1916,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     ensureCoreAlarms();
     if (details.reason === 'update') {
         await resetStaleIntegrationReauthFlags();
+        await removeInvalidGroupProjects().catch(error => console.warn('[Bluetab] Group cleanup failed:', error));
     }
     await ensureFloatingButtonRegistered();
     await scheduleMcpSnapshotRefresh('runtime-installed');
