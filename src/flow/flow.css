@@ -1,0 +1,108 @@
+.flow-work {
+    width: 100%;
+    max-width: 1390px;
+    margin-inline: auto;
+    padding: 0 clamp(16px, 2.6vw, 38px) 24px;
+    overflow-wrap: anywhere;
+    container: flow / inline-size;
+}
+.flow-tools { display: flex; align-items: center; gap: 8px; padding-block: 23px; flex-wrap: wrap; }
+.flow-tools button { font-size: 13px; height: 37px; padding-inline: 12px; }
+.flow-tools button:first-child { margin-inline-start: -10px; }
+.flow-tools button:last-child { padding-inline: 16px; }
+.flow-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 28px; align-items: start; }
+.flow-list { container: rules / inline-size; }
+.flow-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 72px;
+    padding-block: 9px;
+    padding-inline-end: 8px;
+    border-radius: 14px;
+}
+.flow-row::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 29px;
+    top: 0;
+    bottom: 0;
+    border-inline-start: 1px solid var(--field);
+}
+.flow-row:first-child::before { top: 50%; }
+.flow-row:last-child::before { bottom: 50%; }
+.flow-row > button:first-child span {
+    border: 1px solid var(--field);
+    border-radius: 50%;
+    min-width: 21px;
+    line-height: 19px;
+}
+.flow-route {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    min-height: 54px;
+    font-size: var(--text-sm);
+    text-align: start;
+    scroll-margin-block: 88px 16px;
+}
+.flow-route .flow-conditions { padding-inline-start: 28px; line-height: 1.5; }
+.flow-target { grid-area: 1 / 2 / 3 / 3; display: flex; align-items: center; gap: 8px; padding-inline-end: 10px; font-size: 13px; max-width: 180px; }
+.flow-controls [role=switch] { scale: .88; }
+.flow-panel {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100dvh - 96px);
+    overflow: auto;
+    border: 1px solid var(--border);
+    background: var(--bg-1);
+    border-radius: 20px;
+    padding: 20px 24px 24px;
+}
+.flow-panel h2 { font-size: var(--text-lg); font-weight: 600; }
+.flow-panel button:not([aria-pressed]), .flow-work [type=submit] { border-radius: 10px; font-size: 13px; }
+.flow-editor { padding: 16px 20px 0; }
+.flow-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.flow-fields label { display: flex; flex-direction: column; gap: 5px; font-size: var(--text-xs); }
+.flow-fields h3 { font-size: var(--text-base); font-weight: 600; }
+.flow-fields label:has([type=checkbox]) { flex-direction: row; align-items: center; }
+.flow-fields input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--primary); }
+.flow-suggestion { display: grid; grid-template-columns: 1fr 20px 40%; gap: 14px; align-items: center; }
+@container flow (max-width: 950px) {
+    .flow-split { gap: 18px; grid-template-columns: minmax(0, 1.25fr) minmax(330px, 1fr); }
+    .flow-panel { padding-inline: 16px; }
+}
+@container rules (max-width: 545px) {
+    .flow-route { grid-template-columns: minmax(0, 1fr); }
+    .flow-target { grid-area: auto; margin-inline-start: 28px; max-width: none; }
+    .flow-row { grid-template-columns: 48px minmax(0, 1fr) auto; }
+    .flow-controls { flex-direction: column; }
+}
+@container flow (max-width: 670px) {
+    .flow-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding-block: 10px 16px; }
+    .flow-tools > span { display: none; }
+    .flow-tools button { white-space: normal; height: auto; min-height: 37px; padding-inline: 5px; }
+    .flow-tools button:first-child { margin-inline-start: 0; }
+    .flow-tools button:nth-of-type(3):nth-last-of-type(3) { grid-column: span 2; grid-row: 3; }
+}
+@media (max-width: 540px) {
+    .flow-work { padding-inline: 10px; }
+    .flow-pair, .flow-suggestion { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .flow-suggestion > svg { display: none; }
+}
+.flow-panel input:not([type=checkbox]), .flow-fields :is(input:not([type=checkbox]), select) {
+    border-radius: 10px;
+    padding-inline: 10px;
+}
+.flow-editor .flow-fields section { padding-top: 12px; }
+.flow-editor .flow-fields section > div { margin-top: 8px; }
+.flow-editor .flow-fields section > div:first-child { margin-top: 0; }
+.flow-editor .flow-fields section > button, .flow-editor form > p { margin-top: 8px; }
+.flow-editor > div:first-child { margin-bottom: 10px; }
+.flow-controls [role=switch][aria-checked=false] { background: var(--field); }
+.flow-panel .overflow-auto { scrollbar-width: thin; }
+@container flow (max-width: 650px) {
+    .flow-split { grid-template-columns: minmax(0, 1fr); }
+}

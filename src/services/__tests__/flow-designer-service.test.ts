@@ -382,3 +382,12 @@ describe('DESIGN-03 edit-before-accept invariant', () => {
     expect(payload.enabled).toBe(true);
   });
 });
+
+it('removes the original cached suggestion after accepting a renamed edit with a project', async () => {
+  mockedFlowStorage.createRule.mockResolvedValue({ success: true, ruleId: 'saved' });
+  mockedStorage.get.mockResolvedValue({ generatedAt: 1, proposals: [WELL_FORMED_PROPOSAL] });
+  const edited = { ...WELL_FORMED_PROPOSAL, name: 'Edited', action: { ...WELL_FORMED_PROPOSAL.action, projectId: 'work' } };
+  expect(await FlowDesignerService.accept(edited, WELL_FORMED_PROPOSAL)).toEqual({ success: true, ruleId: 'saved' });
+  expect(mockedFlowStorage.createRule).toHaveBeenCalledWith(expect.objectContaining({ action: edited.action }));
+  expect(mockedStorage.set).toHaveBeenCalledWith('flow_proposal_cache', { generatedAt: 1, proposals: [] });
+});

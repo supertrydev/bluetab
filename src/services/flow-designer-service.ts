@@ -227,7 +227,7 @@ export class FlowDesignerService {
      * @returns         Success + ruleId, or failure + error message
      */
     static async accept(
-        proposal: ProposedFlowRule
+        proposal: ProposedFlowRule, original = proposal,
     ): Promise<{ success: true; ruleId: string } | { success: false; error: string }> {
         const now = Date.now();
         const id = crypto.randomUUID();
@@ -250,7 +250,7 @@ export class FlowDesignerService {
         }
 
         // Persist via FlowStorageService (same path as manual rules)
-        await FlowStorageService.createRule({
+        const saved = await FlowStorageService.createRule({
             name: parse.data.name,
             description: parse.data.description,
             enabled: parse.data.enabled,
@@ -262,11 +262,13 @@ export class FlowDesignerService {
             templateId: parse.data.templateId,
         });
 
+        if (!saved.success) return { success: false, error: saved.error ?? 'Save failed' };
+
         // Remove the accepted proposal from the cache
         const cache = await FlowDesignerService.loadCache();
         if (cache) {
             const updatedProposals = cache.proposals.filter(
-                (p) => p.name !== proposal.name || p.rationale !== proposal.rationale
+                (p) => p.name !== original.name || p.rationale !== original.rationale
             );
             await Storage.set(PROPOSAL_CACHE_KEY, {
                 ...cache,
@@ -274,7 +276,7 @@ export class FlowDesignerService {
             });
         }
 
-        return { success: true, ruleId: id };
+        return { success: true, ruleId: saved.ruleId ?? id };
     }
 
     /**

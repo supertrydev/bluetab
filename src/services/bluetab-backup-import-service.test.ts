@@ -28,7 +28,7 @@ const tag = { id: 'old-tag', name: 'Work', color: '#000', created: 1 };
 const project = { id: 'project-id', name: 'Saved project', created: 1, modified: 2, color: 'blue', icon: 'folder', searchScope: 'project' } as const;
 const rule = {
   id: 'rule-id', name: 'Saved rule', enabled: true, created: 1, modified: 2, priority: 1,
-  conditions: [], action: { type: 'add_to_existing_group' as const, targetGroupId: group.id, tags: [tag.id] },
+  conditions: [], action: { type: 'add_to_or_create' as const, newGroupName: group.name, projectId: project.id, tags: [tag.id] },
 };
 const archive: ArchivedGroup = {
   id: 'archive-id', originalGroup: group, metadata: { archivedDate: 5, accessCount: 0, restoredCount: 0 },

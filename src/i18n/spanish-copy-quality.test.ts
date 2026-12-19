@@ -67,7 +67,6 @@ describe('Spanish copy quality', () => {
     'document.popupTitle',
     'flow.page.title',
     'managerWelcome.tabs.bluetab', // Product name stays unchanged in every locale.
-    'flow.ruleCard.not',
     'notifications.appTitle',
     'notifications.pomodoroTitle',
     'onboarding.extended.sync.badge',

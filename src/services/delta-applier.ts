@@ -378,6 +378,14 @@ async function applyObjectDelta(
   storageKey: SyncableKey,
   payload: ObjectDeltaPayload
 ): Promise<void> {
+  if (storageKey === 'flowSettings') {
+    await Storage.atomicUpdate<Record<string, unknown>>(storageKey, current => {
+      const updated = { ...current, ...payload.data }
+      registerExpectedSyncWrite(storageKey, updated)
+      return updated
+    }, {}, { throwOnError: true })
+    return
+  }
   // Get current data
   const current = (await Storage.get<Record<string, unknown>>(storageKey)) || {}
 
@@ -412,6 +420,13 @@ export async function applySnapshot(
 ): Promise<void> {
   if (isProjectedKey(storageKey)) {
     await applyProjectedChanges(storageKey, { snapshot: data, merge, fill })
+    return
+  }
+  if (storageKey === 'flowSettings') {
+    await Storage.atomicUpdate(storageKey, () => {
+      registerExpectedSyncWrite(storageKey, data)
+      return data
+    }, null, { throwOnError: true })
     return
   }
   const write = async () => {

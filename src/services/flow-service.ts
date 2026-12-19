@@ -17,6 +17,8 @@ import type { TabItem, TabGroup } from '../types/models';
 import { FlowStorageService } from '../utils/flow-storage';
 import { Storage } from '../utils/storage';
 import * as AuthState from '../utils/auth-state';
+import { testRule, matchesCondition } from './flow-matcher';
+import { createRouter } from './flow-routing';
 import { makeSafeUserRegex } from '../utils/safe-regex';
 
 export class FlowService {
@@ -65,63 +67,47 @@ export class FlowService {
             }
 
             // Get enabled rules sorted by priority
-            const rules = await FlowStorageService.getEnabledRules();
-
-            if (rules.length === 0) {
-                return {
-                    success: true,
-                    processed: tabs.length,
-                    matched: 0,
-                    results: tabs.map(tab => ({
-                        success: true,
-                        tabId: tab.id,
-                        tabUrl: tab.url,
-                        actionTaken: 'no_match' as const
-                    })),
-                    groupsCreated: [],
-                    groupsModified: [],
-                    warnings: ['No enabled rules']
-                };
-            }
-
-            // Track groups that will be modified/created
-            const groupUpdates: Map<string, TabItem[]> = new Map();
-            const newGroups: Map<string, { name: string; color?: string; tabs: TabItem[] }> = new Map();
-
-            // Process each tab
+            const rules = settings.rules.filter(rule => rule.enabled).sort((a, b) => a.priority - b.priority);
+            const projects = rules.some(rule => rule.action.projectId) ? await Storage.getProjects() : [];
+            const route = createRouter(groups, projects);
+            const additions = new Map<TabGroup, TabItem[]>();
+            const matches: string[] = [];
             for (const tab of tabs) {
-                const result = await this.processTab(tab, rules, groups, groupUpdates, newGroups);
-                results.push(result);
+                const rule = rules.find(candidate => testRule(candidate, tab));
+                const info = { tabId: tab.id, tabUrl: tab.url };
+                if (!rule) {
+                    results.push({ ...info, success: true, actionTaken: 'no_match' });
+                    continue;
+                }
+                const match = { ...info, matchedRuleId: rule.id, matchedRuleName: rule.name };
+                const target = route(rule);
+                if (!target) {
+                    results.push({ ...match, success: false, error: 'Target group not found' });
+                    continue;
+                }
+                const { group, created } = target;
+                const items = additions.get(group) ?? [];
+                items.push({ ...tab, groupId: group.id });
+                additions.set(group, items);
+                matches.push(rule.id);
+                results.push({ ...match, success: true, targetGroupId: group.id, targetGroupName: group.name,
+                    actionTaken: created ? 'created_group' : 'added_to_group' });
             }
-
-            // Update existing groups
-            for (const [groupId, tabsToAdd] of groupUpdates) {
-                const index = groups.findIndex(group => group.id === groupId);
-                if (index >= 0) {
-                    const group = groups[index];
-                    groups[index] = { ...group, tabs: [...group.tabs, ...tabsToAdd], modified: Date.now() };
-                    groupsModified.push(groupId);
+            // The caller holds the groups lock. Only stage changes in its working list.
+            for (const [group, added] of additions) {
+                const updated = { ...group, tabs: [...group.tabs, ...added], modified: Date.now() };
+                const index = groups.indexOf(group);
+                if (index < 0) {
+                    groups.push(updated);
+                    groupsCreated.push(group.id);
+                } else {
+                    groups[index] = updated;
+                    groupsModified.push(group.id);
                 }
             }
-
-            // Create new groups
-            for (const groupData of newGroups.values()) {
-                const id = crypto.randomUUID();
-                const newGroup: TabGroup = {
-                    id,
-                    name: groupData.name,
-                    tabs: groupData.tabs.map(tab => ({ ...tab, groupId: id })),
-                    created: Date.now(),
-                    modified: Date.now(),
-                    color: groupData.color
-                };
-                groups.push(newGroup);
-                groupsCreated.push(newGroup.id);
-            }
-
-            // Update stats
-            const matchedCount = results.filter(result => result.actionTaken === 'added_to_group' || result.actionTaken === 'created_group').length;
-            await FlowStorageService.updateStats(tabs.length);
+            if (rules.length) await FlowStorageService.updateStats(tabs.length, matches);
+            else warnings.push('No enabled rules');
+            const matchedCount = matches.length;
 
             return {
                 success: true,
@@ -146,314 +132,11 @@ export class FlowService {
         }
     }
 
-    /**
-     * Process a single tab through rules
-     */
-    private static async processTab(
-        tab: TabItem,
-        rules: FlowRule[],
-        existingGroups: TabGroup[],
-        groupUpdates: Map<string, TabItem[]>,
-        newGroups: Map<string, { name: string; color?: string; tabs: TabItem[] }>
-    ): Promise<FlowExecutionResult> {
-        // Find first matching rule (rules are already sorted by priority)
-        const matchedRule = rules.find(rule => this.matchesRule(tab.url, rule, tab.title || ''));
-
-        if (!matchedRule) {
-            return {
-                success: true,
-                tabId: tab.id,
-                tabUrl: tab.url,
-                actionTaken: 'no_match'
-            };
-        }
-
-        // Execute the action
-        try {
-            const result = await this.executeAction(
-                tab,
-                matchedRule,
-                existingGroups,
-                groupUpdates,
-                newGroups
-            );
-
-            // Increment trigger count (async, don't wait)
-            FlowStorageService.incrementRuleTrigger(matchedRule.id).catch(() => {});
-
-            return result;
-        } catch (error) {
-            return {
-                success: false,
-                tabId: tab.id,
-                tabUrl: tab.url,
-                matchedRuleId: matchedRule.id,
-                matchedRuleName: matchedRule.name,
-                error: error instanceof Error ? error.message : 'Action execution failed'
-            };
-        }
+    static matchesRule(url: string, rule: FlowRule, title = '') {
+        return testRule(rule, { url, title });
     }
 
-    /**
-     * Execute action for a matched rule
-     */
-    private static async executeAction(
-        tab: TabItem,
-        rule: FlowRule,
-        existingGroups: TabGroup[],
-        groupUpdates: Map<string, TabItem[]>,
-        newGroups: Map<string, { name: string; color?: string; tabs: TabItem[] }>
-    ): Promise<FlowExecutionResult> {
-        const { action } = rule;
-
-        switch (action.type) {
-            case 'add_to_existing_group': {
-                if (!action.targetGroupId) {
-                    return {
-                        success: false,
-                        tabId: tab.id,
-                        tabUrl: tab.url,
-                        matchedRuleId: rule.id,
-                        matchedRuleName: rule.name,
-                        error: 'No target group specified'
-                    };
-                }
-
-                const targetGroup = existingGroups.find(g => g.id === action.targetGroupId);
-                if (!targetGroup) {
-                    return {
-                        success: false,
-                        tabId: tab.id,
-                        tabUrl: tab.url,
-                        matchedRuleId: rule.id,
-                        matchedRuleName: rule.name,
-                        error: 'Target group not found'
-                    };
-                }
-
-                // Queue tab for addition
-                const existing = groupUpdates.get(targetGroup.id) || [];
-                existing.push({ ...tab, groupId: targetGroup.id });
-                groupUpdates.set(targetGroup.id, existing);
-
-                return {
-                    success: true,
-                    tabId: tab.id,
-                    tabUrl: tab.url,
-                    matchedRuleId: rule.id,
-                    matchedRuleName: rule.name,
-                    actionTaken: 'added_to_group',
-                    targetGroupId: targetGroup.id,
-                    targetGroupName: targetGroup.name
-                };
-            }
-
-            case 'create_group': {
-                const groupName = action.newGroupName || rule.name;
-
-                // Add to new groups map
-                const existing = newGroups.get(groupName);
-                if (existing) {
-                    existing.tabs.push({ ...tab, groupId: '' });
-                } else {
-                    newGroups.set(groupName, {
-                        name: groupName,
-                        color: action.groupColor,
-                        tabs: [{ ...tab, groupId: '' }]
-                    });
-                }
-
-                return {
-                    success: true,
-                    tabId: tab.id,
-                    tabUrl: tab.url,
-                    matchedRuleId: rule.id,
-                    matchedRuleName: rule.name,
-                    actionTaken: 'created_group',
-                    targetGroupName: groupName
-                };
-            }
-
-            case 'add_to_or_create': {
-                const groupName = action.newGroupName || rule.name;
-
-                // Check if group exists
-                const existingGroup = existingGroups.find(
-                    g => g.name.toLowerCase() === groupName.toLowerCase()
-                );
-
-                if (existingGroup) {
-                    // Add to existing
-                    const existing = groupUpdates.get(existingGroup.id) || [];
-                    existing.push({ ...tab, groupId: existingGroup.id });
-                    groupUpdates.set(existingGroup.id, existing);
-
-                    return {
-                        success: true,
-                        tabId: tab.id,
-                        tabUrl: tab.url,
-                        matchedRuleId: rule.id,
-                        matchedRuleName: rule.name,
-                        actionTaken: 'added_to_group',
-                        targetGroupId: existingGroup.id,
-                        targetGroupName: existingGroup.name
-                    };
-                } else {
-                    // Create new or add to pending new group
-                    const pendingGroup = newGroups.get(groupName);
-                    if (pendingGroup) {
-                        pendingGroup.tabs.push({ ...tab, groupId: '' });
-                    } else {
-                        newGroups.set(groupName, {
-                            name: groupName,
-                            color: action.groupColor,
-                            tabs: [{ ...tab, groupId: '' }]
-                        });
-                    }
-
-                    return {
-                        success: true,
-                        tabId: tab.id,
-                        tabUrl: tab.url,
-                        matchedRuleId: rule.id,
-                        matchedRuleName: rule.name,
-                        actionTaken: 'created_group',
-                        targetGroupName: groupName
-                    };
-                }
-            }
-
-            default:
-                return {
-                    success: false,
-                    tabId: tab.id,
-                    tabUrl: tab.url,
-                    matchedRuleId: rule.id,
-                    matchedRuleName: rule.name,
-                    error: `Unknown action type: ${action.type}`
-                };
-        }
-    }
-
-    /**
-     * Check if a URL/title matches a rule
-     * Supports AND/OR logic via conditionOperator
-     */
-    static matchesRule(url: string, rule: FlowRule, title: string = ''): boolean {
-        if (rule.conditions.length === 0) return false;
-
-        const operator = rule.conditionOperator || 'AND';
-
-        if (operator === 'OR') {
-            // At least one condition must match
-            return rule.conditions.some(condition => this.matchesCondition(url, title, condition));
-        } else {
-            // All conditions must match (AND logic - default)
-            return rule.conditions.every(condition => this.matchesCondition(url, title, condition));
-        }
-    }
-
-    /**
-     * Check if a URL/title matches a single condition
-     * Supports negate flag (NOT operator)
-     */
-    static matchesCondition(url: string, title: string, condition: FlowCondition): boolean {
-        let result = false;
-
-        try {
-            const parsedUrl = new URL(url);
-            const testValue = condition.caseSensitive ? condition.value : condition.value.toLowerCase();
-
-            switch (condition.type) {
-                case 'url_contains': {
-                    const testUrl = condition.caseSensitive ? url : url.toLowerCase();
-                    result = testUrl.includes(testValue);
-                    break;
-                }
-
-                case 'url_starts_with': {
-                    const testUrl = condition.caseSensitive ? url : url.toLowerCase();
-                    result = testUrl.startsWith(testValue);
-                    break;
-                }
-
-                case 'url_matches_regex': {
-                    try {
-                        const flags = condition.caseSensitive ? '' : 'i';
-                        const regex = makeSafeUserRegex(condition.value, flags);
-                        if (!regex) throw new Error('Unsafe regex');
-                        result = regex.test(url);
-                    } catch {
-                        console.warn('[BlueTab][FlowService] Invalid regex:', condition.value);
-                        result = false;
-                    }
-                    break;
-                }
-
-                case 'domain_equals': {
-                    const domain = parsedUrl.hostname.toLowerCase();
-                    const testDomain = testValue.toLowerCase();
-                    // Handle www prefix
-                    const normalizedDomain = domain.replace(/^www\./, '');
-                    const normalizedTest = testDomain.replace(/^www\./, '');
-                    result = normalizedDomain === normalizedTest;
-                    break;
-                }
-
-                case 'domain_contains': {
-                    // Secure domain matching:
-                    // - "youtube.com" matches: youtube.com, www.youtube.com, m.youtube.com
-                    // - "youtube.com" does NOT match: fakeyoutube.com, youtube.malicious.com
-                    const domain = parsedUrl.hostname.toLowerCase();
-                    const searchDomain = testValue.toLowerCase().replace(/^www\./, '');
-
-                    // Domain must either:
-                    // 1. Equal the search domain exactly (youtube.com === youtube.com)
-                    // 2. End with .searchDomain (m.youtube.com ends with .youtube.com)
-                    const normalizedDomain = domain.replace(/^www\./, '');
-                    result = normalizedDomain === searchDomain ||
-                             normalizedDomain.endsWith('.' + searchDomain);
-                    break;
-                }
-
-                case 'path_contains': {
-                    const path = condition.caseSensitive ? parsedUrl.pathname : parsedUrl.pathname.toLowerCase();
-                    result = path.includes(testValue);
-                    break;
-                }
-
-                case 'title_contains': {
-                    const testTitle = condition.caseSensitive ? title : title.toLowerCase();
-                    result = testTitle.includes(testValue);
-                    break;
-                }
-
-                case 'title_matches_regex': {
-                    try {
-                        const flags = condition.caseSensitive ? '' : 'i';
-                        const regex = makeSafeUserRegex(condition.value, flags);
-                        if (!regex) throw new Error('Unsafe regex');
-                        result = regex.test(title);
-                    } catch {
-                        console.warn('[BlueTab][FlowService] Invalid regex:', condition.value);
-                        result = false;
-                    }
-                    break;
-                }
-
-                default:
-                    console.warn('[BlueTab][FlowService] Unknown condition type:', condition.type);
-                    result = false;
-            }
-        } catch (error) {
-            // Invalid URL
-            console.warn('[BlueTab][FlowService] Invalid URL:', url);
-            result = false;
-        }
-
-        // Apply negate (NOT) operator
-        return condition.negate ? !result : result;
-    }
+    static matchesCondition = matchesCondition;
 
     /**
      * Test a URL against all rules (for UI preview)
