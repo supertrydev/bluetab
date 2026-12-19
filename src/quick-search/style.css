@@ -82,7 +82,8 @@ kbd {
   background: var(--bg-1);
   box-shadow: 0 1px 0 var(--border);
 }
-#results { display: grid; grid-template-columns: 34% minmax(0,1fr); min-height: 0; max-height: min(58dvh,464px); }
+/* One row no taller than the box, so that each column scrolls on its own. */
+#results { display: grid; grid-template: minmax(0,1fr) / 34% minmax(0,1fr); min-height: 0; max-height: min(58dvh,464px); }
 .side, .matches, #results { min-height: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .side, .matches { padding: 10px; }
 .side { background: var(--bg-0); border-inline-end: var(--line); }
@@ -93,7 +94,8 @@ kbd {
 .home .side .head, .Folder, .calc svg { color: var(--primary-text); }
 .Folder, .Star { fill: var(--primary-muted); }
 .StickyNote { color: var(--warning-text); }
-.row { min-height: 42px; gap: 11px; padding: 7px 12px; border-radius: 9px; }
+.row { min-height: 42px; gap: 11px; padding: 7px 12px; border-radius: 9px; scroll-margin-block: 10px; }
+.head + .row { scroll-margin-top: 44px; }
 .row[role] { cursor: pointer; }
 .row[aria-selected=true] { background: var(--primary-muted); font-weight: 550; position: relative; }
 .row[aria-selected=true]::before {

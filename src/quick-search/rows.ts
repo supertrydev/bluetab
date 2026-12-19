@@ -122,7 +122,11 @@ function rowNode(title: string, symbol: Node, query: string, detail = '') {
     markTitle(meta, detail, query);
     option.append(meta);
   }
-  option.title = [title, detail].filter(Boolean).join(' · ');
+  // A tooltip only where text is cut off; otherwise it repeats the row and covers the footer.
+  option.addEventListener('pointerenter', () => {
+    const cut = [...option.children].some(child => child.scrollWidth > child.clientWidth);
+    option.title = cut ? [title, detail].filter(Boolean).join(' · ') : '';
+  });
   return option;
 }
 
