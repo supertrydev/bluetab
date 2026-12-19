@@ -21,6 +21,10 @@ export interface SearchRow {
   recent: number;
   current?: boolean;
   locked?: boolean;
+  tabCount?: number;
+  pinned?: boolean;
+  muted?: boolean;
+  transient?: boolean;
   favorite?: boolean;
   shortName?: string;
   label?: string;
@@ -35,16 +39,17 @@ export interface SearchAction {
 }
 
 export type SearchRequest =
-  | { type: 'painted' | 'close' | 'undo' }
+  | { type: 'painted' | 'close' | 'undo' | 'fileSettings' }
   | { type: 'query'; text: string; filter?: Filter; revision: number }
   | { type: 'actions'; index: number }
   | { type: 'choose'; index: number; action?: string; value?: string };
 
 export type SearchResponse =
-  | { type: 'ready'; sourceWindowId: number }
+  | { type: 'ready'; privateWindow: boolean; toolbar?: boolean }
   | { type: 'rows'; rows: SearchRow[]; shortcut?: string; replace?: boolean }
   | { type: 'queryRows'; rows: SearchRow[]; revision: number; lastIndex?: number }
   | { type: 'actions'; index: number; actions: SearchAction[]; level?: 'groups' }
+  | { type: 'sources'; bookmarks: boolean; history: boolean; attachment?: string }
   | { type: 'clipboard'; text: string; number?: boolean }
   | { type: 'compose' }
   | { type: 'done'; label: string; undoUntil?: number }

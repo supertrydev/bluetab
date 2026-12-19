@@ -92,3 +92,15 @@ export function validateQuickSearchSettings(value: unknown): QuickSearchSettings
   }
   return { links, references, bookmarks: settings.bookmarks, history: settings.history };
 }
+
+export function quickLinkErrors(link: QuickLink, settings: QuickSearchSettings) {
+  const keyword = normalizeForSearch(link.keyword);
+  const taken = settings.links.some(other => other.id !== link.id && normalizeForSearch(other.keyword) === keyword)
+    || settings.references.some(ref => ref.shortName && normalizeForSearch(ref.shortName) === keyword);
+  return {
+    name: !link.name.trim() ? 'required' : '',
+    keyword: !isQuickKeyword(link.keyword) ? 'invalidName' : taken ? 'taken' : '',
+    template: !/^https?:\/\//i.test(link.template) ? 'http' : !link.template.includes('{query}') ? 'marker'
+      : !isQuickTemplate(link.template) ? 'http' : '',
+  };
+}

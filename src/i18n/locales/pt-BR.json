@@ -1679,7 +1679,7 @@
         },
         "shortcuts": {
           "question": "Quais são os atalhos de teclado?",
-          "answer": "Consulte a aba Atalhos acima para ver a lista completa. Os principais são: Alt+S para salvar, Alt+Q para o Brain Dump e Alt+B para abrir o gerenciador. Pressione Alt+K para buscar abas abertas e grupos salvos."
+          "answer": "Abra a aba Atalhos para ver suas teclas e atribuir novos atalhos."
         },
         "reminders": {
           "question": "Como defino um lembrete para um grupo?",
@@ -3573,15 +3573,13 @@
   },
   "quickSearch": {
     "title": "Busca rápida",
-    "placeholder": "Busque ou digite / para filtrar",
+    "placeholder": "Pesquisar no Bluetab",
     "recentTabs": "Abas recentes",
     "recentGroups": "Grupos recentes",
     "results": "Resultados",
-    "empty": "Nenhuma aba ou grupo recente.",
     "noResults": "Nenhum resultado.",
     "loading": "Carregando abas e grupos…",
     "opening": "Abrindo…",
-    "keys": "↑ ↓ Navegar · Enter Escolher · Ctrl/⌘+K Ações · Esc Voltar",
     "failed": "Não foi possível concluir. Tente de novo.",
     "groupingFailed": "As abas abriram. O navegador não conseguiu agrupá-las.",
     "source": {
@@ -3651,6 +3649,7 @@
       "statistics": "Abrir estatísticas",
       "feeds": "Abrir feeds",
       "settings": "Abrir configurações",
+      "searchSettings": "Configurações da pesquisa rápida",
       "newNote": "Nova nota"
     },
     "keywords": {
@@ -3684,6 +3683,7 @@
       "statistics": "atividade uso dados",
       "feeds": "rss notícias assinaturas",
       "settings": "preferências opções",
+      "searchSettings": "preferências opções",
       "newNote": "capturar escrever ideia"
     },
     "action": {
@@ -3710,7 +3710,7 @@
       "showArchive": "Mostrar no arquivo",
       "restoreArchive": "Restaurar grupo arquivado",
       "copyResult": "Copiar resultado",
-      "saveNote": "Salvar nota",
+      "saveNote": "Salvar como nota",
       "searchWeb": "Pesquisar na web",
       "addFavorite": "Adicionar aos favoritos",
       "removeFavorite": "Remover dos favoritos",
@@ -3727,6 +3727,68 @@
       "commands": "Comandos",
       "bookmarks": "Favoritos del navegador",
       "history": "Histórico"
-    }
+    },
+    "all": "Tudo",
+    "back": "Voltar",
+    "clear": "Limpar",
+    "applyFilter": "Filtrar",
+    "chooseGroup": "Escolha um grupo",
+    "sources": "Fontes",
+    "other": "Mais opções",
+    "locked": "Bloqueado",
+    "searchSite": "Pesquisar no site",
+    "noteHint": "Suas últimas notas aparecerão aqui.",
+    "preferences": {
+      "title": "Configurações da pesquisa rápida",
+      "shortcut": "Atalho",
+      "browser": "Atalhos do navegador",
+      "links": "Links rápidos",
+      "add": "Adicionar link",
+      "edit": "Editar link",
+      "name": "Nome do site",
+      "keyword": "Nome curto",
+      "template": "Endereço com {query}",
+      "required": "Digite o nome do site.",
+      "invalidName": "Comece com uma letra ou um número. Use apenas letras, números, - e _.",
+      "taken": "Este nome curto já está em uso.",
+      "http": "Use um endereço http:// ou https:// válido.",
+      "marker": "Digite {query} no lugar do termo de pesquisa.",
+      "deleted": "Link excluído",
+      "references": "Nomes curtos e favoritos",
+      "none": "Nenhum ainda",
+      "removeName": "Remover nome curto",
+      "sources": "Fontes do navegador",
+      "order": "Ordem aprendida",
+      "local": "Somente neste dispositivo",
+      "reset": "Ordem redefinida"
+    },
+    "help": {
+      "word": "viagem",
+      "find": "Busca em abas abertas e salvas, grupos, projetos, notas e arquivo",
+      "command": "Mantém uma cópia de cada aba",
+      "filter": "Pesquisa só em abas, grupos, notas ou comandos",
+      "actions": "Mostra tudo o que dá para fazer com a linha selecionada",
+      "note": "comprar leite",
+      "write": "Salva uma nota no Brain Dump",
+      "cats": "gatos",
+      "youtube": "Pesquisa gatos no YouTube",
+      "alias": "trabalho",
+      "jump": "Encontra o item que você chamou de “trabalho”",
+      "move": "Percorre as linhas",
+      "columns": "Muda de coluna com o campo vazio",
+      "enter": "Executa a ação selecionada",
+      "alternate": "Restaura um grupo ou abre uma aba em segundo plano",
+      "favorite": "Adiciona ou remove um favorito",
+      "line": "Nova linha na nota",
+      "remove": "Com o campo vazio, remove o filtro ou volta",
+      "back": "Volta ou fecha",
+      "tab": "Alterna entre controles",
+      "try": "Experimentar",
+      "sources": "Ative os favoritos do navegador e o histórico nas configurações da pesquisa rápida.",
+      "keys": "Teclas na pesquisa rápida",
+      "type": "O que digitar"
+    },
+    "findFilter": "Pesquisar filtro",
+    "openAddress": "Abrir endereço"
   }
 }

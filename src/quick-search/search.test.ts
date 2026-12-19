@@ -84,3 +84,11 @@ it('reaches a favourite address by its short name after its live tab has closed'
   const index = indexQuickSearch([row('address', 'Bikes', { favorite: true, shortName: 'bike-shop', url: 'https://bikes.test/' })]);
   expect(searchQuickRows(index, 'bike-shop')[0].row.title).toBe('Bikes');
 });
+
+it('counts matches for every filter even beyond the visible result limit', () => {
+  const counts = new Map();
+  const rows = Array.from({ length: 100 }, () => row('saved', 'Manual'));
+  rows.push(row('note', 'Manual'), row('note', 'Other'));
+  expect(searchQuickRows(indexQuickSearch(rows), 'man', undefined, undefined, 0, counts)).toHaveLength(RESULT_LIMIT);
+  expect([...counts]).toEqual([['saved', 100], ['note', 1]]);
+});

@@ -267,3 +267,19 @@ export async function hasAccountDataConsent(): Promise<boolean> {
     return false;
   }
 }
+
+// Chromium blocks top-level extension URLs in incognito windows for spanning
+// extensions. The browser can still show its own action popup in that window.
+export const needsPrivateActionPopup = (tab: chrome.tabs.Tab) =>
+  !IS_FIREFOX && Boolean(tab.incognito) && !!chrome.action?.openPopup;
+
+export async function openPrivateActionPopup(tab: chrome.tabs.Tab, popup: string) {
+  const tabId = tab.id!;
+  const previous = await chrome.action.getPopup({ tabId });
+  await chrome.action.setPopup({ tabId, popup });
+  try {
+    await chrome.action.openPopup({ windowId: tab.windowId });
+  } finally {
+    await chrome.action.setPopup({ tabId, popup: previous }).catch(() => {});
+  }
+}

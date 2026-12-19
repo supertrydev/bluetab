@@ -1,7 +1,7 @@
 import { Storage } from '@/utils/storage';
 import {
   getQuickSearchSettings, getQuickSearchShortcut, recordQuickSearchChoice, removeQuickLink, resetQuickSearchOrder,
-  saveQuickLink, setQuickLinkEnabled, setQuickSearchSource, updateQuickReference,
+  saveQuickLink, setQuickLinkEnabled, setQuickSearchSource, updateQuickReference, visibleQuickReferences,
 } from './settings';
 import { QUICK_SEARCH_ORDER_KEY, QUICK_SEARCH_SETTINGS_KEY, referenceKey } from './preferences';
 
@@ -53,4 +53,14 @@ it('resets the learned order separately', async () => {
   await resetQuickSearchOrder();
   expect(values.get(QUICK_SEARCH_ORDER_KEY)).toEqual({ rows: [], queries: [] });
   expect(values.has(QUICK_SEARCH_SETTINGS_KEY)).toBe(false);
+});
+
+it('hides cached titles after their group is locked or archived with a password', async () => {
+  values.set('groups', [{ id: 'g', locked: true }]);
+  values.set('archivedGroups', { archives: { a: { protection: { passwordProtected: true } } } });
+  const references = [referenceKey('saved', 'g', 'tab'), referenceKey('archivedTab', 'a', 'tab'), referenceKey('archive', 'a')]
+    .map(key => ({ key, favorite: true, title: 'Secret', shortName: '' }));
+  expect(await visibleQuickReferences(references)).toEqual([]);
+  values.set('groups', [{ id: 'g', locked: false }]);
+  expect(await visibleQuickReferences(references)).toEqual(references.slice(0, 1));
 });

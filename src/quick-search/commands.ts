@@ -4,7 +4,7 @@ export const COMMANDS = [
   'saveAll', 'saveTab', 'saveLeft', 'saveRight', 'saveOthers', 'restoreLast', 'closeDuplicates', 'suspendOthers',
   'pinTab', 'unpinTab', 'muteTab', 'unmuteTab', 'copyTabAddress', 'copyTabMarkdown',
   'startFocus', 'stopFocus', 'startPomodoro', 'pausePomodoro', 'resumePomodoro', 'stopPomodoro',
-  'lightTheme', 'darkTheme', 'systemTheme', 'manager', 'brainDump', 'flow', 'archive', 'statistics', 'feeds', 'settings',
+  'lightTheme', 'darkTheme', 'systemTheme', 'manager', 'brainDump', 'flow', 'archive', 'statistics', 'feeds', 'settings', 'searchSettings',
   'newNote',
 ] as const;
 

@@ -1622,10 +1622,12 @@ registerQuickSearch(trackUpdateWork, {
     saveToGroup: (tab, groupId) => addCurrentTabToExistingGroup(tab, groupId, true),
     saveLink: saveLinkToNewGroup,
     restoreLast: restoreLastGroup,
-    capture: async (text, tab) => {
+    noteAttachment: async tab => (await BrainDumpService.getPrefs()).tabContextDefault && !isBrainDumpRestricted(tab.url)
+        ? tab.url : undefined,
+    capture: async (text, tab, detached) => {
         const prefs = await BrainDumpService.getPrefs();
         if (!prefs.enabled || tab.incognito) throw new Error('Brain Dump unavailable');
-        const tabContext = prefs.tabContextDefault && tab.url && !isBrainDumpRestricted(tab.url)
+        const tabContext = !detached && prefs.tabContextDefault && tab.url && !isBrainDumpRestricted(tab.url)
             ? { url: tab.url, title: tab.title || tab.url, favicon: tab.favIconUrl }
             : undefined;
         await saveBrainDumpEntryWithRouting({ text, tabContext });

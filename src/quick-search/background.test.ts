@@ -179,3 +179,45 @@ it('waits for the first paint before loading heavy sources and sends no target i
   expect(ArchiveStorageService.getArchives).toHaveBeenCalledTimes(1);
   session.dispose();
 });
+
+it('only allows detaching a page from a real capture candidate', async () => {
+  const [note] = queryCandidates('+ milk', undefined, defaultQuickSearchSettings(), true);
+  await performChoice(note, origin, product, new Map(), 'saveNoteWithoutPage');
+  expect(product.capture).toHaveBeenCalledWith('milk', origin, true);
+  const [web] = queryCandidates('other', undefined, defaultQuickSearchSettings(), false);
+  expect(await performChoice(web, origin, product, new Map(), 'saveNoteWithoutPage')).toEqual({ response: { type: 'failed' } });
+  expect(product.capture).toHaveBeenCalledTimes(1);
+});
+
+it('confirms in-place changes and refreshes toggle actions', async () => {
+  const row = (await loadCoreRows(origin)).rows.find(item => item.target.kind === 'open')!;
+  expect(await performChoice(row, origin, product, new Map(), 'pin'))
+    .toMatchObject({ response: { type: 'done', label: 'updated' }, refresh: true });
+  expect(chrome.tabs.update).toHaveBeenCalledWith(origin.id, { pinned: true });
+});
+
+it('waits for the history filter to finish before returning a fallback for Enter', async () => {
+  jest.useFakeTimers();
+  const prefs = { ...defaultQuickSearchSettings(), history: true };
+  jest.spyOn(Storage, 'get').mockImplementation(async key => key === 'quickSearchSettings' ? prefs as never : null);
+  const work: Promise<void>[] = [];
+  const messages: SearchResponse[] = [];
+  const session = createQuickSearchSession({ source: origin, product, close: jest.fn(), active: () => true, busy: jest.fn(),
+    send: message => messages.push(message), trackWork: workItem => work.push(workItem()) });
+  try {
+    session.refresh();
+    await Promise.all(work);
+    session.receive({ type: 'painted' });
+    await Promise.all(work);
+    session.receive({ type: 'query', text: 'history', filter: 'history', revision: 1 });
+    expect(messages.some(message => message.type === 'queryRows')).toBe(false);
+    await jest.advanceTimersByTimeAsync(200);
+    await Promise.all(work);
+    expect(messages.find(message => message.type === 'queryRows')).toMatchObject({
+      rows: expect.arrayContaining([expect.objectContaining({ kind: 'history' })]),
+    });
+  } finally {
+    session.dispose();
+    jest.useRealTimers();
+  }
+});

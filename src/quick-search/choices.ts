@@ -37,7 +37,8 @@ export interface QuickSearchProductActions {
   saveToGroup: (tab: chrome.tabs.Tab, groupId: string) => Promise<void>;
   saveLink: (url: string, title: string, windowId: number) => Promise<void>;
   restoreLast: (tab: chrome.tabs.Tab) => Promise<void>;
-  capture: (text: string, tab: chrome.tabs.Tab) => Promise<void>;
+  noteAttachment?: (tab: chrome.tabs.Tab) => Promise<string | undefined>;
+  capture: (text: string, tab: chrome.tabs.Tab, detached?: boolean) => Promise<void>;
 }
 
 interface ResolvedTarget {
@@ -59,6 +60,7 @@ interface ChoiceOutcome {
 
 const failed: ChoiceOutcome = { response: { type: 'failed' } };
 const done = (label: string): ChoiceOutcome => ({ response: { type: 'done', label }, learn: true });
+const updated = (): ChoiceOutcome => ({ ...done('updated'), refresh: true });
 const clipboard = (text: string): ChoiceOutcome => ({ response: { type: 'clipboard', text }, learn: true });
 
 export async function currentSource(original: chrome.tabs.Tab) {
@@ -161,7 +163,7 @@ export function actionsFor(item: SearchCandidate, resolved: ResolvedTarget, sour
       actions = [action('open'), action('openBackground'), action('copyAddress'), action('showGroup')];
       break;
     case 'group':
-      actions = [action('showGroup'), ...(resolved.group?.locked ? [] : [action('restoreGroup', 'Ctrl/⌘+Enter'), action('copyGroup')])];
+      actions = [action('showGroup'), ...(resolved.group?.locked ? [] : [action('restoreGroup'), action('copyGroup')])];
       break;
     case 'note':
       actions = [action('showNote'), action('copyNote')];
@@ -265,10 +267,10 @@ async function runCommand(id: CommandId, source: chrome.tabs.Tab, product: Quick
       for (let i = 0; i < candidates.length; i += 8) {
         await Promise.allSettled(candidates.slice(i, i + 8).map(tab => suspend(tab, source)));
       }
-      break;
+      return updated();
     }
-    case 'pinTab': case 'unpinTab': await chrome.tabs.update(tabId, { pinned: id === 'pinTab' }); break;
-    case 'muteTab': case 'unmuteTab': await chrome.tabs.update(tabId, { muted: id === 'muteTab' }); break;
+    case 'pinTab': case 'unpinTab': await chrome.tabs.update(tabId, { pinned: id === 'pinTab' }); return updated();
+    case 'muteTab': case 'unmuteTab': await chrome.tabs.update(tabId, { muted: id === 'muteTab' }); return updated();
     case 'copyTabAddress': return clipboard(source.url!);
     case 'copyTabMarkdown': return clipboard(markdown(source.title || source.url!, source.url!));
     case 'startFocus': {
@@ -282,20 +284,22 @@ async function runCommand(id: CommandId, source: chrome.tabs.Tab, product: Quick
       await Storage.atomicUpdate<FocusSettings>('focusSettings', current => normalizeFocusSettings({ ...current, enabled: true }));
       await FocusService.enable({ source: 'manual' });
       await FocusService.updateBadge();
-      break;
+      return updated();
     }
-    case 'stopFocus': await FocusService.disable(); await FocusService.updateBadge(); break;
-    case 'startPomodoro': await PomodoroService.start(); break;
-    case 'pausePomodoro': await PomodoroService.pause(); break;
-    case 'resumePomodoro': await PomodoroService.resume(); break;
-    case 'stopPomodoro': await PomodoroService.stop(); break;
+    case 'stopFocus': await FocusService.disable(); await FocusService.updateBadge(); return updated();
+    case 'startPomodoro': await PomodoroService.start(); return updated();
+    case 'pausePomodoro': await PomodoroService.pause(); return updated();
+    case 'resumePomodoro': await PomodoroService.resume(); return updated();
+    case 'stopPomodoro': await PomodoroService.stop(); return updated();
     case 'lightTheme': case 'darkTheme': case 'systemTheme':
       await ThemeManager.setStoredTheme(id.slice(0, -5) as Theme); break;
     case 'manager': await openPage(source, MANAGER); break;
     case 'brainDump': await openNote(source); break;
     case 'flow': await openPage(source, 'src/flow/index.html'); break;
     case 'archive': await openPage(source, MANAGER, { archive: '' }); break;
-    case 'statistics': case 'settings': await openPage(source, MANAGER, undefined, id); break;
+    case 'settings': await openPage(source, 'src/settings/index.html'); break;
+    case 'searchSettings': await openPage(source, 'src/settings/index.html', undefined, 'quick-search'); break;
+    case 'statistics': await openPage(source, MANAGER, undefined, id); break;
     case 'feeds': await openPage(source, 'src/feeds/index.html'); break;
     case 'newNote': return { response: { type: 'compose' } };
   }
@@ -333,7 +337,8 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
   if (!resolved) return failed;
   const actions = actionsFor(item, resolved, live, shortcuts);
   const id = requested ?? actions[0]?.id;
-  if (!actions.some(option => option.id === id)) return failed;
+  const detached = target.kind === 'capture' && id === 'saveNoteWithoutPage';
+  if (!detached && !actions.some(option => option.id === id)) return failed;
   const { tab, group, groups, note, url, title, text } = resolved;
   // The "remove from the list" setting applies here too, but it must not break a favourite or a short name.
   const keepSaved = Boolean(item.row.favorite || item.row.shortName);
@@ -352,11 +357,16 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
     case 'copyResult': return text ? { response: { type: 'clipboard', text, number: true }, learn: true } : failed;
     case 'pin': case 'unpin':
       if (!tab) return failed;
-      await chrome.tabs.update(tab.id, { pinned: id === 'pin' }); break;
+      await chrome.tabs.update(tab.id, { pinned: id === 'pin' });
+      return updated();
     case 'mute': case 'unmute':
       if (!tab) return failed;
-      await chrome.tabs.update(tab.id, { muted: id === 'mute' }); break;
-    case 'suspend': if (!tab) return failed; await suspend(tab, live); break;
+      await chrome.tabs.update(tab.id, { muted: id === 'mute' });
+      return updated();
+    case 'suspend':
+      if (!tab) return failed;
+      await suspend(tab, live);
+      return updated();
     case 'moveWindow':
       if (!tab) return failed;
       await createUncountedWindow({ tabId: tab.id, incognito: Boolean(live.incognito) }); break;
@@ -369,9 +379,11 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
     case 'saveGroup':
       if (!tab || !destination || !(await readGroups()).some(group => group.id === destination && !group.locked)) return failed;
       await product.saveToGroup(tab, destination); break;
+    case 'saveNoteWithoutPage':
     case 'saveNote':
       if (!text) return failed;
-      await product.capture(text, live);
+      if (detached) await product.capture(text, live, true);
+      else await product.capture(text, live);
       return { ...done('noteSaved'), refresh: true, learn: false };
     case 'searchWeb': {
       if (!text) return failed;

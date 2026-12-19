@@ -47,7 +47,7 @@ export function indexQuickSearch(rows: SearchRow[]) {
 }
 
 type SearchIndex = ReturnType<typeof indexQuickSearch>;
-const isFallback = (row: SearchRow) => row.kind === 'web' || row.kind === 'capture'
+export const isFallback = (row: SearchRow) => row.kind === 'web' || row.kind === 'capture'
   || row.kind === 'address' && row.label === 'address';
 
 function usage(row: SearchRow, now: number): number {
@@ -55,7 +55,8 @@ function usage(row: SearchRow, now: number): number {
   return Math.log2(1 + row.usage.count) * 0.33 + 2 / (1 + Math.max(0, now - row.usage.last) / DAY);
 }
 
-export function searchQuickRows(index: SearchIndex, query: string, filter?: Filter, lastIndex?: number, now = Date.now()) {
+export function searchQuickRows(index: SearchIndex, query: string, filter?: Filter, lastIndex?: number, now = Date.now(),
+  counts?: Map<SearchKind, number>) {
   const normalized = normalizeForSearch(query);
   const words = normalized.split(' ').filter(Boolean);
   const kinds: readonly SearchKind[] | undefined = filter && FILTERS[filter];
@@ -99,6 +100,8 @@ export function searchQuickRows(index: SearchIndex, query: string, filter?: Filt
   }).sort((a, b) => a.rank - b.rank
     || Number(b.row.kind === 'open' || Boolean(b.open)) - Number(a.row.kind === 'open' || Boolean(a.open))
     || b.row.recent - a.row.recent);
+  // Count before truncation and open-tab substitution, as a scoped search would.
+  if (counts) for (const { row } of matches) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1);
   const results: SearchIndex = [];
   const used = new Set<number>();
   for (const entry of matches) {

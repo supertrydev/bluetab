@@ -1,19 +1,14 @@
 import './style.css';
-import { getLocaleTag, initI18n, setDocumentTitle, t } from '@/i18n';
-import { isolateBidi } from '@/i18n/bidi';
-import { IS_FIREFOX } from '@/platform/browser-target';
-import { siteFaviconUrl } from '@/platform/extension-platform';
-import { findSearchMatch, normalizeForSearch } from '@/utils/search-text';
+import { initI18n, setDocumentTitle, t } from '@/i18n';
 import { ThemeManager } from '@/utils/theme';
-import { QUERY_LIMIT, QUICK_SEARCH_VIEW, type SearchAction, type SearchRequest, type SearchResponse, type SearchRow } from './protocol';
-import { indexQuickSearch, searchQuickRows } from './search';
-import { FILTERS, parseQuickQuery, type Filter } from './query';
+import { QUICK_SEARCH_VIEW, type SearchAction, type SearchRequest, type SearchResponse, type SearchRow } from './protocol';
+import { indexQuickSearch } from './search';
+import type { Filter } from './query';
+import { actionShortcuts, shortcutAction } from './shortcuts';
+import { createList } from './list';
+import { button, formatNumber, keys, label, translated } from './rows';
+import { actions, box, input, note, renderView, status, type Menu } from './view';
 
-const input = document.querySelector<HTMLInputElement>('#query')!;
-const list = document.querySelector<HTMLElement>('#results')!;
-const status = document.querySelector<HTMLElement>('#status')!;
-const actions = document.querySelector<HTMLElement>('#actions')!;
-const footer = document.querySelector<HTMLElement>('footer')!;
 const popup = window.top === window;
 const token = location.hash.slice(1);
 if (token) connect();
@@ -21,95 +16,82 @@ if (token) connect();
 function connect() {
   const port = chrome.runtime.connect({ name: QUICK_SEARCH_VIEW + token });
   const send = (request: SearchRequest) => port.postMessage(request);
-  let rows: SearchRow[] = [];
+  const close = () => send({ type: 'close' });
+  const list = createList(input);
   let base: ReturnType<typeof indexQuickSearch> = [];
-  let dynamic: ReturnType<typeof indexQuickSearch> = [];
-  let visible: { row: SearchRow; index: number; run: () => void }[] = [];
-  let active = -1;
+  let dynamic: typeof base = [];
+  let initial: SearchRow[] = [];
+  let commandsLoaded = false;
   let loaded = false;
   let localized = false;
   let choosing = false;
   let shortcut = '';
   let activation = false;
-  let sourceWindowId: number | undefined;
+  let privateWindow = false;
+  let sources: Extract<SearchResponse, { type: 'sources' }> | undefined;
+  let settings: SearchRow | undefined;
+  let notesEnabled = false;
   let filter: Filter | undefined;
-  let menu: { index: number; row: SearchRow; query: string; actions: SearchAction[];
-    parent?: { text: string; actions: SearchAction[] } } | undefined;
-  let actionFilter = '';
-  let waitingMenu: number | undefined;
+  let picking = false;
+  let menu: Menu | undefined;
+  let waitingMenu: SearchRow | undefined;
   let editingName = false;
-  let captureMode = false;
+  let actionFilter = '';
+  let writing = false;
+  let detached = false;
   let revision = 0;
-  let receivedRevision = -1;
+  let receivedRevision = 0;
   let receivedLast: number | undefined;
-  let pendingEnter = false;
+  let pendingEnter: string | undefined;
   let feedback = '';
-  let undoTimer: ReturnType<typeof setTimeout> | undefined;
+  let undo = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let paintSent = false;
 
-  const filterChip = actionButton('', () => {
-    filter = undefined;
-    input.focus();
-    updateQuery();
-  });
-  filterChip.hidden = true;
-  input.before(filterChip);
-
-  const close = () => { send({ type: 'close' }); };
-  const select = (position: number, scroll = false) => {
-    list.querySelector('[aria-selected="true"]')?.setAttribute('aria-selected', 'false');
-    active = position;
-    const option = document.getElementById('option-' + active);
-    if (!option) {
-      input.removeAttribute('aria-activedescendant');
-      return;
-    }
-    option.setAttribute('aria-selected', 'true');
-    input.setAttribute('aria-activedescendant', option.id);
-    if (scroll) option.scrollIntoView({ block: 'nearest' });
-  };
-
-  function requestChoice(index: number, action?: string, value?: string) {
-    if (choosing || !document.hasFocus()) return;
+  function requestChoice(row: SearchRow, action?: string, value?: string) {
+    if (choosing || row.index === undefined || !document.hasFocus()) return;
     choosing = true;
-    feedback = '';
-    status.textContent = t('quickSearch.opening');
-    send({ type: 'choose', index, action, value });
-  }
-
-  function formatNumber(value: string) {
-    return new Intl.NumberFormat(getLocaleTag(), { useGrouping: false, maximumSignificantDigits: 14 }).format(Number(value));
-  }
-
-  function translated(row: SearchRow): SearchRow {
-    if (row.kind === 'calculator') return { ...row, title: formatNumber(row.title) };
-    if (!row.label) return row;
-    const title = t('quickSearch.' + row.label, { text: row.title });
-    return {
-      ...row,
-      title,
-      extra: row.kind === 'command' ? t('quickSearch.keywords.' + row.label.split('.')[1]) : row.extra,
-    };
-  }
-
-  function rebuildBase() {
-    base = indexQuickSearch(rows.map(translated));
+    status.textContent = label('opening');
+    send({ type: 'choose', index: row.index, action, value });
   }
 
   function updateQuery() {
-    pendingEnter = false;
+    waitingMenu = pendingEnter = undefined;
     feedback = '';
-    if (!menu && !editingName) {
+    clearTimeout(timer);
+    undo = false;
+    actions.hidden = true;
+    if (!menu && !picking) {
       dynamic = [];
       receivedLast = undefined;
-      const text = captureMode ? '+' + input.value : input.value;
+      const text = writing ? '+ ' + note.value : input.value;
       send({ type: 'query', text, filter, revision: ++revision });
     }
     render(true);
   }
 
-  function actionTitle(action: SearchAction) {
-    return action.title ?? (action.label ? t('quickSearch.' + action.label) : t('quickSearch.action.' + action.id));
+  function setFilter(kind?: Filter, retain = false) {
+    filter = kind;
+    picking = false;
+    if (!retain) input.value = '';
+    updateQuery();
+    input.focus();
+  }
+
+  function write(text = '') {
+    writing = true;
+    detached = false;
+    input.value = '';
+    note.value = text;
+    updateQuery();
+    note.focus();
+  }
+
+  function openMenu() {
+    const row = list.current?.row;
+    if (!row || menu || choosing || row.index === undefined) return;
+    waitingMenu = row;
+    send({ type: 'actions', index: row.index });
   }
 
   function runMenuAction(action: SearchAction) {
@@ -118,135 +100,48 @@ function connect() {
       editingName = true;
       actionFilter = input.value;
       input.value = menu.row.shortName ?? '';
-      input.select();
       render(true);
+      input.select();
       return;
     }
-    requestChoice(menu.index, action.id);
+    requestChoice(menu.row, action.id);
   }
 
   function back() {
     if (editingName) {
       editingName = false;
       input.value = actionFilter;
-      render(true);
-      return true;
-    }
-    if (menu?.parent) {
+    } else if (menu?.parent) {
       input.value = menu.parent.text;
       menu = { ...menu, actions: menu.parent.actions, parent: undefined };
-      render(true);
-      return true;
-    }
-    if (menu) {
-      const { query } = menu;
+    } else if (menu) {
+      // Menu filtering is local. Keep the original query targets and selection.
+      const { query, row } = menu;
       menu = undefined;
-      waitingMenu = undefined;
       input.value = query;
-      updateQuery();
+      feedback = '';
+      actions.hidden = true;
+      render();
+      list.restore(row.index);
+      input.focus();
       return true;
-    }
-    if (captureMode) {
-      captureMode = false;
+    } else if (writing || picking || undo) {
+      writing = picking = false;
       input.value = '';
-      updateQuery();
-      return true;
-    }
-    if (filter) {
-      filter = undefined;
-      updateQuery();
-      return true;
-    }
-    return false;
+    } else if (filter) filter = undefined;
+    else return false;
+    updateQuery();
+    input.focus();
+    return true;
   }
 
   function render(reset = false) {
-    const previous = reset ? undefined : visible[active]?.index;
-    const parsed = parseQuickQuery(captureMode ? '+' + input.value : input.value, filter);
-    const empty = !input.value.trim() && !filter && parsed.mode === 'search' && !menu;
-    const showingFilters = !menu && parsed.mode === 'filters';
-    let sections: { title: string; items: typeof visible }[];
-    filterChip.hidden = !filter || !!menu || captureMode;
-    if (filter) {
-      filterChip.textContent = t('quickSearch.filter.' + filter);
-      filterChip.setAttribute('aria-label', t('quickSearch.removeFilter', { name: filterChip.textContent }));
-    }
-    input.maxLength = editingName ? 40 : QUERY_LIMIT;
-    input.placeholder = t(editingName ? 'quickSearch.shortNameInput' : menu ? 'quickSearch.filterActions'
-      : captureMode ? 'quickSearch.noteInput' : 'quickSearch.placeholder');
-    input.setAttribute('aria-label', t(editingName ? 'quickSearch.shortNameInput' : menu ? 'quickSearch.filterActions'
-      : captureMode ? 'quickSearch.noteInput' : 'quickSearch.title'));
-    if (editingName && menu) {
-      sections = [{ title: t('quickSearch.shortNameInput'), items: [{
-        row: { kind: 'command', title: t('quickSearch.action.setShortName'), recent: 0, detail: input.value },
-        index: -1, run: () => { if (menu) requestChoice(menu.index, 'setShortName', input.value); },
-      }] }];
-    } else if (menu) {
-      const words = normalizeForSearch(input.value).split(' ').filter(Boolean);
-      sections = [{ title: t('quickSearch.actionMenu'), items: menu.actions.flatMap((action, position) => {
-        const title = actionTitle(action);
-        if (!words.every(word => normalizeForSearch(title + ' ' + (action.shortcut ?? '')).includes(word))) return [];
-        return [{
-          row: { kind: 'command', title, recent: 0, detail: action.shortcut ?? '' },
-          index: position, run: () => runMenuAction(action),
-        }];
-      }) }];
-    } else if (showingFilters) {
-      sections = [{ title: t('quickSearch.filters'), items: (Object.keys(FILTERS) as Filter[]).flatMap((kind, position) => {
-        const title = t('quickSearch.filter.' + kind);
-        if (!normalizeForSearch(title + ' ' + kind).includes(parsed.text)) return [];
-        return [{
-          row: { kind: 'command', title, recent: 0, detail: '' }, index: position, run: () => {
-            filter = kind;
-            input.value = '';
-            updateQuery();
-          },
-        }];
-      }) }];
-    } else {
-      const matches = parsed.mode === 'note'
-        ? dynamic.filter(entry => entry.row.kind === 'capture')
-        : searchQuickRows(dynamic.length ? [...base, ...dynamic] : base, parsed.text, filter, receivedLast);
-      const items = matches.map(entry => ({ ...entry, run: () => requestChoice(entry.index) }));
-      sections = empty ? [
-        { title: t('quickSearch.favorites'), items: items.filter(item => item.row.favorite) },
-        { title: t('quickSearch.recentTabs'), items: items.filter(item => !item.row.favorite && item.row.kind === 'open') },
-        { title: t('quickSearch.recentGroups'), items: items.filter(item => !item.row.favorite && item.row.kind === 'group') },
-      ] : [{ title: t('quickSearch.results'), items }];
-    }
-    visible = sections.flatMap(section => section.items);
-    let position = 0;
-    list.replaceChildren(...sections.flatMap(({ title, items }) => {
-      if (!items.length) return [];
-      const section = document.createElement('div');
-      const heading = document.createElement('div');
-      heading.id = 'section-' + position;
-      heading.className = 'section-label';
-      heading.textContent = title;
-      section.setAttribute('role', 'group');
-      section.setAttribute('aria-labelledby', heading.id);
-      section.append(heading);
-      for (const item of items) {
-        const slot = position++;
-        const option = renderRow(item.row, slot, menu ? input.value : parsed.text, !!menu || showingFilters);
-        option.addEventListener('pointerdown', event => event.preventDefault());
-        option.addEventListener('click', event => {
-          if (!event.isTrusted) return;
-          select(slot);
-          item.run();
-        });
-        section.append(option);
-      }
-      return [section];
-    }));
-    list.hidden = !visible.length;
-    input.setAttribute('aria-expanded', String(!list.hidden));
-    status.textContent = feedback || (loaded
-      ? visible.length ? '' : t(empty ? 'quickSearch.empty' : 'quickSearch.noResults')
-      : t('quickSearch.loading'));
-    if (reset) list.scrollTop = 0;
-    const selected = previous === undefined ? -1 : visible.findIndex(item => item.index === previous);
-    select(selected >= 0 ? selected : visible.length ? 0 : -1);
+    renderView({
+      list, base, dynamic, receivedLast, menu, filter, sources, settings, privateWindow, notesEnabled, loaded,
+      writing, picking, editingName, detached, undo, feedback, setFilter, write, enter, openMenu, back, runMenuAction, requestChoice,
+      pick() { picking = true; updateQuery(); input.focus(); },
+      toggleAttachment() { detached = !detached; render(); },
+    }, reset);
     if (loaded && localized && !paintSent) {
       paintSent = true;
       requestAnimationFrame(() => setTimeout(() => {
@@ -255,34 +150,75 @@ function connect() {
     }
   }
 
-  function displayFeedback(label: string) {
-    feedback = t(label === 'focusAccess' ? 'settings.focus.siteAccessRequired' : 'quickSearch.' + label);
-    status.textContent = feedback;
+  function enter(chord: string) {
+    if (choosing || !document.hasFocus()) return;
+    if (undo) {
+      clearTimeout(timer);
+      choosing = true;
+      send({ type: 'undo' });
+      return;
+    }
+    if (writing && !note.value.trim()) return;
+    if (!menu && !picking && (receivedRevision !== revision || !loaded || !commandsLoaded)) {
+      pendingEnter = chord;
+      return;
+    }
+    if (writing) {
+      const capture = dynamic.find(entry => entry.row.kind === 'capture');
+      if (capture) requestChoice(capture.row, detached ? 'saveNoteWithoutPage' : 'saveNote');
+      return;
+    }
+    if (menu && editingName) return requestChoice(menu.row, 'setShortName', input.value);
+    if (chord !== 'Enter') {
+      const row = menu?.row ?? list.current?.row;
+      const id = row && shortcutAction(row, chord);
+      if (id && (!menu || menu.actions.some(action => action.id === id))) requestChoice(row, id);
+      return;
+    }
+    list.current?.run();
   }
 
-  function showUndo(until: number) {
-    clearTimeout(undoTimer);
-    const button = actionButton(t('quickSearch.action.undo'), () => {
-      button.remove();
+  function confirm(message: string, until?: number) {
+    input.value = until || writing ? '' : menu?.query ?? input.value;
+    menu = undefined;
+    editingName = writing = picking = false;
+    updateQuery();
+    feedback = message;
+    undo = !!until;
+    if (undo) {
+      const title = label('action.undo');
+      const restore = button(title, () => enter('Enter'), title, keys('↵'));
+      restore.className = 'go';
+      actions.replaceChildren(restore);
+      actions.hidden = false;
+    }
+    render();
+    input.focus();
+    input.select();
+    timer = setTimeout(() => {
+      undo = false;
+      feedback = '';
       actions.hidden = true;
-      input.focus();
-      send({ type: 'undo' });
-    });
-    actions.replaceChildren(button);
-    actions.hidden = false;
-    undoTimer = setTimeout(() => {
-      if (actions.contains(button)) {
-        if (document.activeElement === button) input.focus();
-        actions.hidden = true;
-      }
-    }, Math.max(0, until - Date.now()));
+      render();
+    }, until ? Math.max(0, until - Date.now()) : 2100);
+  }
+
+  function refresh(reset = false) {
+    if (!localized || choosing) return;
+    render(reset);
+    if (pendingEnter && commandsLoaded && receivedRevision === revision && (list.length || writing && dynamic.length)) {
+      const chord = pendingEnter;
+      pendingEnter = undefined;
+      enter(chord);
+    }
   }
 
   port.onMessage.addListener((message: SearchResponse) => {
     switch (message.type) {
       case 'ready':
-        sourceWindowId = message.sourceWindowId;
+        privateWindow = message.privateWindow;
         document.body.classList.toggle('popup', popup);
+        document.body.classList.toggle('toolbar', !!message.toolbar);
         document.body.hidden = false;
         activation = true;
         input.focus();
@@ -290,151 +226,167 @@ function connect() {
         void initI18n().then(() => {
           localized = true;
           setDocumentTitle('quickSearch.title');
-          list.setAttribute('aria-label', t('quickSearch.results'));
-          footer.textContent = t('quickSearch.keys');
-          rebuildBase();
-          render();
+          box.setAttribute('aria-label', label('title'));
+          document.getElementById('results')!.setAttribute('aria-label', label('results'));
+          base = indexQuickSearch(initial.map(translated));
+          initial = [];
+          if (input.value) updateQuery();
+          else refresh();
         });
         break;
       case 'rows':
-        rows = message.replace ? message.rows : [...rows, ...message.rows];
-        if (message.shortcut !== undefined) shortcut = message.shortcut;
-        loaded = true;
-        if (localized) {
-          if (message.replace) rebuildBase();
-          else base.push(...indexQuickSearch(message.rows.map(translated)));
-          if (!choosing) render();
+        if (message.replace) {
+          dynamic = [];
+          base = [];
+          initial = [];
+          settings = sources = undefined;
+          if (menu) {
+            input.value = menu.query;
+            menu = undefined;
+            editingName = false;
+          }
+          commandsLoaded = notesEnabled = false;
         }
+        shortcut = message.shortcut ?? shortcut;
+        loaded = true;
+        if (message.rows.some(row => row.kind === 'command')) {
+          commandsLoaded = true;
+          settings = message.rows.find(row => row.label === 'command.searchSettings');
+          notesEnabled = message.rows.some(row => row.label === 'command.newNote');
+        }
+        if (localized) base.push(...indexQuickSearch(message.rows.map(translated)));
+        else initial.push(...message.rows);
+        refresh();
+        break;
+      case 'sources':
+        sources = message;
+        if (filter && (filter === 'bookmarks' || filter === 'history') && !sources[filter]) setFilter(undefined, true);
+        else refresh();
         break;
       case 'queryRows': {
         if (message.revision !== revision) break;
-        const firstResponse = receivedRevision !== message.revision;
+        const first = receivedRevision !== message.revision;
         receivedRevision = message.revision;
         receivedLast = message.lastIndex;
         dynamic = indexQuickSearch(message.rows.map(translated));
-        if (localized && !choosing && !menu) {
-          render(firstResponse);
-          if (pendingEnter && visible.length) {
-            pendingEnter = false;
-            visible[active]?.run();
-          }
-        }
+        if (!menu && !picking) refresh(first);
         break;
       }
       case 'actions': {
-        if (waitingMenu !== message.index && menu?.index !== message.index) break;
-        const item = menu?.row ?? visible.find(row => row.index === message.index)?.row;
+        const row = menu?.row ?? waitingMenu;
+        if (!row || row.index !== message.index) break;
         waitingMenu = undefined;
         choosing = false;
-        if (!item) break;
         const parent = menu && message.level === 'groups' ? { text: input.value, actions: menu.actions } : undefined;
-        menu = { index: message.index, row: item, query: menu?.query ?? input.value, actions: message.actions, parent };
+        menu = { row, query: menu?.query ?? input.value, actions: message.actions, parent };
         input.value = '';
         feedback = '';
         render(true);
+        input.focus();
         break;
       }
       case 'compose':
         menu = undefined;
         choosing = false;
         filter = undefined;
-        captureMode = true;
-        input.value = '';
-        updateQuery();
+        write();
         break;
       case 'clipboard':
-        choosing = false;
         void copyText(message.number ? formatNumber(message.text) : message.text)
-          .then(() => displayFeedback('copied')).catch(() => displayFeedback('copyFailed'));
+          .then(() => label('copied'), () => label('copyFailed'))
+          .then(text => { choosing = false; if (activation) confirm(text); });
         break;
       case 'done':
         choosing = false;
-        if (menu) input.value = menu.query;
-        if (message.label === 'noteSaved') { input.value = ''; captureMode = false; }
-        menu = undefined;
-        editingName = false;
-        updateQuery();
-        displayFeedback(message.label);
-        if (message.undoUntil) showUndo(message.undoUntil);
+        confirm(message.label === 'focusAccess' ? t('settings.focus.siteAccessRequired') : label(message.label), message.undoUntil);
         break;
       default:
-        choosing = false;
+        choosing = undo = false;
         waitingMenu = undefined;
-        status.textContent = feedback = message.type === 'addresses'
+        actions.hidden = true;
+        feedback = message.type === 'addresses'
           ? [
             ...new Set(message.failures.map(failure => t('feedback.savedAddress.' + failure.reason))),
-            ...(message.groupingFailed ? [t('quickSearch.groupingFailed')] : []),
+            ...(message.groupingFailed ? [label('groupingFailed')] : []),
           ].join(' ')
-          : t(message.type === 'groupingFailed' ? 'quickSearch.groupingFailed' : 'quickSearch.failed');
+          : label(message.type === 'groupingFailed' ? 'groupingFailed' : 'failed');
         if (message.type === 'addresses') {
-          const copy = actionButton(t('feedback.savedAddress.copy'), () => {
+          const copy = button(t('feedback.savedAddress.copy'), () => {
             const urls = [...new Set(message.failures.map(failure => failure.url))].join('\n');
             void copyText(urls).catch(() => { status.textContent = t('feedback.savedAddress.copyFailed'); });
           });
-          const buttons = [copy];
+          actions.replaceChildren(copy);
           if (message.failures.some(failure => failure.reason === 'fileAccess')) {
-            buttons.push(actionButton(t('feedback.savedAddress.extensionSettings'), () => {
-              void chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}`, windowId: sourceWindowId })
-                .then(tab => chrome.windows.update(tab.windowId, { focused: true }))
-                .then(close)
-                .catch(() => { status.textContent = t('feedback.savedAddress.settingsFailed'); });
-            }));
+            actions.append(button(t('feedback.savedAddress.extensionSettings'), () => send({ type: 'fileSettings' })));
           }
-          actions.replaceChildren(...buttons);
           actions.hidden = false;
         }
+        render();
     }
   });
 
-  port.onDisconnect.addListener(() => { activation = false; clearTimeout(undoTimer); document.body.hidden = true; });
-  input.addEventListener('input', event => {
-    if (event.isTrusted && localized && !choosing) {
-      waitingMenu = undefined;
-      updateQuery();
-    }
+  window.matchMedia('(max-width:520px)').addEventListener('change', () => refresh());
+  port.onDisconnect.addListener(() => {
+    activation = false;
+    clearTimeout(timer);
+    document.body.hidden = true;
+    if (document.body.classList.contains('toolbar')) window.close();
   });
-  document.addEventListener('keydown', event => {
-    if (!activation || !localized || !event.isTrusted) return;
-    event.stopPropagation();
-    const key = event.key;
-    if (event.isComposing) return;
-    const chord = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && 'Command', key.toUpperCase()]
-      .filter(Boolean).join('+');
-    if (key === 'Escape' || chord === shortcut) {
-      event.preventDefault();
-      if (waitingMenu !== undefined) { waitingMenu = undefined; return; }
-      if (chord === shortcut || !back()) close();
-    } else if ((event.ctrlKey || event.metaKey) && !event.altKey && key.toLowerCase() === 'k') {
-      event.preventDefault();
-      if (menu || editingName || choosing) return;
-      const item = visible[active];
-      if (item && item.row.index !== undefined) {
-        waitingMenu = item.index;
-        send({ type: 'actions', index: item.index });
+  function onInput(event: Event) {
+    if (!event.isTrusted || !localized || choosing || (event as InputEvent).isComposing) return;
+    // "+ buy milk": the space after the plus is typed once the note is already open.
+    if (writing && /^[^\S\n]/.test(note.value)) note.value = note.value.trimStart();
+    if (!writing && !menu && !picking && !filter) {
+      if (input.value.startsWith('/')) {
+        picking = true;
+        input.value = input.value.slice(1);
+      } else if (/^\+(?:\s|$)/.test(input.value) && !privateWindow && (notesEnabled || !commandsLoaded)) {
+        return write(input.value.slice(1).trimStart());
       }
-    } else if (event.target === input && key === 'Backspace' && !input.value && filter && !menu) {
+    }
+    updateQuery();
+  }
+  for (const field of [note, input]) {
+    field.addEventListener('input', onInput);
+    field.addEventListener('compositionend', onInput);
+  }
+  document.addEventListener('keydown', event => {
+    if (!activation || !localized || !event.isTrusted || !document.hasFocus()) return;
+    event.stopPropagation();
+    if (event.isComposing || event.keyCode === 229) return;
+    const key = event.key;
+    const mod = event.ctrlKey || event.metaKey;
+    const chord = [mod && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', key.length === 1 ? key.toUpperCase() : key]
+      .filter(Boolean).join('+');
+    if (chord === shortcut.replace('Command', 'Ctrl').replace('MacCtrl', 'Ctrl')) {
       event.preventDefault();
-      back();
+      close();
+    } else if (key === 'Escape' || key === 'Backspace' && (event.target === input || event.target === note) && !(writing ? note : input).value) {
+      event.preventDefault();
+      if (waitingMenu) waitingMenu = undefined;
+      else if (!back() && key === 'Escape') close();
     } else if (key === 'Tab') {
       event.preventDefault();
-      const targets = [input, ...(!filterChip.hidden ? [filterChip] : []),
-        ...(!actions.hidden ? Array.from(actions.querySelectorAll('button')) : [])];
+      const targets = Array.from(box.querySelectorAll<HTMLElement>('input,textarea,button:not(:disabled)'))
+        .filter(node => node.getClientRects().length);
       const current = targets.findIndex(target => target === document.activeElement);
-      targets[(current + (event.shiftKey ? -1 : 1) + targets.length) % targets.length].focus();
-    } else if (event.target === input && ['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter'].includes(key)) {
-      if ((key === 'Home' || key === 'End') && (editingName || event.shiftKey || event.ctrlKey || event.metaKey)) return;
+      targets[(current + (event.shiftKey ? -1 : 1) + targets.length) % targets.length]?.focus();
+    } else if (chord === 'Ctrl+K') {
       event.preventDefault();
-      if (choosing) return;
-      if (key === 'Enter') {
-        if (!menu && receivedRevision !== revision && parseQuickQuery(input.value, filter).mode !== 'filters') {
-          pendingEnter = true;
-          return;
-        }
-        const item = visible[active];
-        if (item && !menu && (event.ctrlKey || event.metaKey) && item.row.kind === 'group') requestChoice(item.index, 'restoreGroup');
-        else item?.run();
-      } else if (visible.length) select(key === 'Home' ? 0 : key === 'End' ? visible.length - 1
-        : Math.max(0, Math.min(visible.length - 1, active + (key === 'ArrowDown' ? 1 : -1))), true);
+      if (menu) back();
+      else openMenu();
+    } else if (Object.values(actionShortcuts).includes(chord) && !editingName && !writing && !picking && !undo) {
+      event.preventDefault();
+      enter(chord);
+    } else if (event.target === input || event.target === note) {
+      if (key === 'Enter' && !(writing && event.shiftKey)) {
+        event.preventDefault();
+        enter('Enter');
+      } else if (!writing && !editingName && !mod && !event.shiftKey &&
+        (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key) || !input.value && ['ArrowLeft', 'ArrowRight'].includes(key))) {
+        event.preventDefault();
+        list.move(key);
+      }
     }
   });
   document.body.addEventListener('click', event => {
@@ -461,75 +413,4 @@ async function copyText(text: string) {
     if (written) return;
   }
   await navigator.clipboard.writeText(text);
-}
-
-function actionButton(label: string, run: () => void) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = label;
-  button.addEventListener('click', event => { if (event.isTrusted) run(); });
-  return button;
-}
-
-function renderRow(row: SearchRow, position: number, query: string, menu = false) {
-  const option = document.createElement('div');
-  option.id = 'option-' + position;
-  option.setAttribute('role', 'option');
-  option.setAttribute('aria-selected', 'false');
-
-  const icon = document.createElement('span');
-  icon.className = row.kind === 'group' || row.kind === 'project' ? 'row-icon folder' : 'row-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  const dataIcon = row.favicon && /^data:image\/(?:png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,/i.test(row.favicon);
-  const favicon = dataIcon ? row.favicon : !IS_FIREFOX && /^https?:/i.test(row.url ?? '')
-    ? siteFaviconUrl(row.url!, 16) : undefined;
-  if (favicon) {
-    const image = document.createElement('img');
-    image.alt = '';
-    image.addEventListener('error', () => image.remove(), { once: true });
-    image.src = favicon;
-    icon.append(image);
-  }
-
-  const label = document.createElement('span');
-  label.className = 'row-text';
-  const title = document.createElement('bdi');
-  title.dir = 'auto';
-  markTitle(title, row.title, query);
-  label.append(title);
-  if (row.detail) {
-    const detail = document.createElement('bdi');
-    detail.className = 'detail';
-    detail.dir = row.kind === 'open' ? 'ltr' : 'auto';
-    detail.textContent = row.kind === 'open' ? row.detail.replace(/^[\w+.-]+:\/\//, '') : row.detail;
-    label.append(detail);
-  }
-  const source = document.createElement('span');
-  source.className = 'source';
-  source.textContent = isolateBidi(t('quickSearch.source.' + row.kind));
-  if (menu) {
-    option.classList.add('plain-option');
-    option.append(label);
-  }
-  else option.append(icon, label, source);
-  return option;
-}
-
-function markTitle(element: HTMLElement, original: string, query: string) {
-  // Bound work on very long page titles and share the app's original-text offsets.
-  const title = original.length > 300 ? original.slice(0, 300) + '…' : original;
-  const matches = [...new Set(normalizeForSearch(query).split(' ').filter(Boolean))]
-    .map(word => findSearchMatch(title, word))
-    .filter(hit => hit !== null)
-    .sort((a, b) => a.start - b.start || b.end - a.end);
-  let offset = 0;
-  for (const match of matches) {
-    if (match.end <= offset) continue;
-    element.append(title.slice(offset, Math.max(offset, match.start)));
-    const mark = document.createElement('mark');
-    mark.textContent = title.slice(Math.max(offset, match.start), match.end);
-    element.append(mark);
-    offset = match.end;
-  }
-  element.append(title.slice(offset));
 }

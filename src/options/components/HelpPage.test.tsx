@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { initI18n, type SupportedLanguage } from '@/i18n';
 import { HelpPage } from './HelpPage';
 
-describe('Help changelog', () => {
+describe('Help page', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -23,6 +23,26 @@ describe('Help changelog', () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+  });
+
+  it('uses browser assignments and links the examples to Quick search settings', async () => {
+    const getAll = jest.fn(async () => [{ name: 'quick-search', shortcut: 'Alt+J' }]);
+    Object.assign(chrome, { commands: { getAll } });
+    await initI18n({ language: 'en' });
+    await act(async () => root.render(<HelpPage sidebarTrigger={null} />));
+    const tab = container.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1];
+    await act(async () => {
+      tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    });
+    const panel = container.querySelector('[role=tabpanel]:not([hidden])')!;
+    expect(panel.querySelector('dl')?.textContent).toContain('AltJ');
+    expect(panel.querySelector('dl')?.textContent).not.toContain('AltK');
+    expect(panel.querySelector('dl button')?.textContent).toBe('Set a shortcut');
+    expect(panel.querySelector('section a')?.getAttribute('href')).toContain('#quick-search');
+    expect(panel.textContent).toContain('yt cats');
+    getAll.mockResolvedValue([]);
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(panel.querySelector('dl')?.querySelector('kbd')).toBeNull();
   });
 
   async function openChangelog(language: SupportedLanguage): Promise<HTMLElement> {

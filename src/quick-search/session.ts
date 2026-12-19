@@ -42,6 +42,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
   let notesEnabled = false;
   let historyReady = false;
   let painted = false;
+  let fileAccessFailed = false;
   let lateStarted = false;
   let choosing = false;
   const pending = getPendingUndo(source);
@@ -57,7 +58,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
       const index = reuse?.get(JSON.stringify(item.target)) ?? nextIndex++;
       const ref = key && (item.row.kind !== 'open' || addressRepresentatives.get(key) === item) && references.get(key);
       const recent = key && usage.get(key);
-      const row = { ...item.row, index,
+      const row = { ...item.row, index, ...(!key && { transient: true }),
         ...(ref ? { favorite: ref.favorite, shortName: ref.shortName } : {}),
         ...(recent ? { usage: { count: recent.count, last: recent.last } } : {}),
       };
@@ -95,9 +96,12 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
     const current = query;
     if (!current) return;
     queryIds = register(queryCandidates(current.text, current.filter, settings, notesEnabled, decimal), reuse).map(row => row.index);
-    sendQuery();
-    if (!historyReady || !settings?.history || current.filter && current.filter !== 'history'
-        || parseQuickQuery(current.text, current.filter).mode !== 'search' || !current.text.trim()) return;
+    const searchHistory = historyReady && settings?.history && (!current.filter || current.filter === 'history')
+      && parseQuickQuery(current.text, current.filter).mode === 'search' && current.text.trim();
+    // In the history filter the first answer must include the delayed history
+    // results. Otherwise an immediate Enter sends the query to the web.
+    if (!searchHistory || current.filter !== 'history') sendQuery();
+    if (!searchHistory) return;
     historyTimer = setTimeout(() => {
       void trackWork(async () => {
         const results = await loadHistory(current.text.trim());
@@ -123,8 +127,13 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
     if (!settings || source.incognito) return;
 
     const currentSettings = settings;
-    const late = await loadLateRows(currentSettings, notesEnabled);
+    const [late, history, attachment] = await Promise.all([
+      loadLateRows(currentSettings, notesEnabled),
+      currentSettings.history && hasQuickSearchPermission('history'),
+      notesEnabled ? product.noteAttachment?.(live) : undefined,
+    ]);
     if (!active() || generation !== version) return;
+    send({ type: 'sources', bookmarks: late.bookmarksLoaded, history, attachment });
     const candidates = [...late.rows];
     const dead = missingReferences(currentSettings, initial, late, order.rows.map(row => row.key));
     const openKeys = new Set(initial.rows.filter(item => item.row.kind === 'open').map(item => item.key));
@@ -136,10 +145,10 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
         { kind: 'address', url: id, title: ref.title, preferOpen: true }, ref.title || id, id, 0, { url: id }, ref.key));
     }
     appendBase(candidates);
-    historyReady = true;
+    historyReady = history;
     updateQuery(true);
 
-    if (currentSettings.history && await hasQuickSearchPermission('history')) {
+    if (history) {
       const references = currentSettings.references.filter(ref => readReference(ref.key)?.[0] === 'history');
       const available: SearchCandidate[] = [];
       const missing: string[] = [];
@@ -253,6 +262,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
       undo = result.undo;
       if (!active()) notifyUndo(undo);
     }
+    fileAccessFailed = result.response?.type === 'addresses' && result.response.failures.some(f => f.reason === 'fileAccess');
     if (result.response) send(result.response);
     else close();
     if (result.refresh && active()) refresh();
@@ -264,6 +274,17 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
     switch (request.type) {
       case 'close':
         close();
+        break;
+      case 'fileSettings':
+        if (!fileAccessFailed || choosing) break;
+        void trackWork(async () => {
+          try {
+            if (!await currentSource(source) || !active()) return;
+            await chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id, windowId: source.windowId });
+            await chrome.windows.update(source.windowId, { focused: true });
+            close();
+          } catch { send({ type: 'failed' }); }
+        });
         break;
       case 'painted':
         if (painted) break;

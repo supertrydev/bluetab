@@ -6,13 +6,16 @@
   <title>Bluetab</title>
 </head>
 <body hidden>
-  <main>
-    <div class="search-field">
-      <span class="search-icon" aria-hidden="true"></span>
-      <input id="query" dir="auto" type="text" role="combobox" aria-autocomplete="list" aria-controls="results"
-             aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="256">
-    </div>
-    <div id="results" role="listbox" hidden></div>
+  <main role="dialog" aria-modal="true">
+    <header>
+      <span id="lead"></span>
+      <input id="query" dir="auto" role="combobox" aria-autocomplete="list" aria-controls="results"
+             aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="2000">
+      <textarea id="note" dir="auto" hidden maxlength="1998"></textarea>
+      <span id="tools"></span>
+    </header>
+    <div id="context"></div>
+    <div id="results" role="listbox"></div>
     <div id="status" role="status"></div>
     <div id="actions" hidden></div>
     <footer></footer>

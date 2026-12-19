@@ -1679,7 +1679,7 @@
         },
         "shortcuts": {
           "question": "Apa saja pintasan keyboardnya?",
-          "answer": "Lihat tab Pintasan di atas untuk daftar lengkap. Pintasan utama: Alt+S untuk menyimpan, Alt+Q untuk Brain Dump, dan Alt+B untuk membuka pengelola. Tekan Alt+K untuk mencari tab terbuka dan grup tersimpan."
+          "answer": "Buka tab Pintasan untuk melihat dan mengatur pintasan."
         },
         "reminders": {
           "question": "Bagaimana cara mengatur pengingat untuk grup?",
@@ -3573,15 +3573,13 @@
   },
   "quickSearch": {
     "title": "Pencarian cepat",
-    "placeholder": "Cari atau ketik / untuk filter",
+    "placeholder": "Cari di Bluetab",
     "recentTabs": "Tab terbaru",
     "recentGroups": "Grup terbaru",
     "results": "Hasil",
-    "empty": "Tidak ada tab atau grup terbaru.",
     "noResults": "Tidak ada hasil.",
     "loading": "Memuat tab dan grup…",
     "opening": "Membuka…",
-    "keys": "↑ ↓ Navigasi · Enter Pilih · Ctrl/⌘+K Tindakan · Esc Kembali",
     "failed": "Tindakan tidak selesai. Coba lagi.",
     "groupingFailed": "Tab sudah dibuka. Browser tidak dapat mengelompokkannya.",
     "source": {
@@ -3651,6 +3649,7 @@
       "statistics": "Buka statistik",
       "feeds": "Buka feed",
       "settings": "Buka pengaturan",
+      "searchSettings": "Pengaturan pencarian cepat",
       "newNote": "Catatan baru"
     },
     "keywords": {
@@ -3684,6 +3683,7 @@
       "statistics": "aktivitas penggunaan",
       "feeds": "rss berita langganan",
       "settings": "preferensi opsi",
+      "searchSettings": "preferensi opsi",
       "newNote": "tulis ide pikiran"
     },
     "action": {
@@ -3710,7 +3710,7 @@
       "showArchive": "Tampilkan di arsip",
       "restoreArchive": "Pulihkan grup yang diarsipkan",
       "copyResult": "Salin hasil",
-      "saveNote": "Simpan catatan",
+      "saveNote": "Simpan sebagai catatan",
       "searchWeb": "Cari di web",
       "addFavorite": "Tambahkan ke favorit",
       "removeFavorite": "Hapus dari favorit",
@@ -3727,6 +3727,68 @@
       "commands": "Perintah",
       "bookmarks": "Markah",
       "history": "Riwayat"
-    }
+    },
+    "all": "Semua",
+    "back": "Kembali",
+    "clear": "Hapus teks",
+    "applyFilter": "Terapkan filter",
+    "chooseGroup": "Pilih grup",
+    "sources": "Sumber",
+    "other": "Opsi lain",
+    "locked": "Terkunci",
+    "searchSite": "Cari di situs",
+    "noteHint": "Catatan terbaru akan muncul di sini.",
+    "preferences": {
+      "title": "Pengaturan pencarian cepat",
+      "shortcut": "Pintasan",
+      "browser": "Pintasan browser",
+      "links": "Tautan cepat",
+      "add": "Tambah tautan",
+      "edit": "Edit tautan",
+      "name": "Nama situs",
+      "keyword": "Nama singkat",
+      "template": "Alamat dengan {query}",
+      "required": "Masukkan nama situs.",
+      "invalidName": "Awali dengan huruf atau angka. Gunakan hanya huruf, angka, - dan _.",
+      "taken": "Nama singkat ini sudah dipakai.",
+      "http": "Gunakan alamat http:// atau https:// yang valid.",
+      "marker": "Tulis {query} di tempat kata pencarian.",
+      "deleted": "Tautan dihapus",
+      "references": "Nama singkat dan favorit",
+      "none": "Belum ada",
+      "removeName": "Hapus nama singkat",
+      "sources": "Sumber browser",
+      "order": "Urutan yang dipelajari",
+      "local": "Hanya di perangkat ini",
+      "reset": "Urutan direset"
+    },
+    "help": {
+      "word": "liburan",
+      "find": "Cari tab terbuka dan tersimpan, grup, proyek, catatan, dan arsip",
+      "command": "Sisakan satu salinan tiap tab",
+      "filter": "Cari hanya di tab, grup, catatan, atau perintah",
+      "actions": "Tampilkan semua yang bisa dilakukan dengan baris terpilih",
+      "note": "beli susu",
+      "write": "Simpan catatan di Brain Dump",
+      "cats": "kucing",
+      "youtube": "Cari kucing di YouTube",
+      "alias": "kerja",
+      "jump": "Temukan item yang kamu beri nama “kerja”",
+      "move": "Pindah baris",
+      "columns": "Pindah kolom saat kolom pencarian kosong",
+      "enter": "Jalankan tindakan terpilih",
+      "alternate": "Pulihkan grup atau buka tab di latar belakang",
+      "favorite": "Tambah atau hapus favorit",
+      "line": "Baris baru di catatan",
+      "remove": "Saat kolom kosong, hapus filter atau kembali",
+      "back": "Kembali atau tutup",
+      "tab": "Pindah antar kontrol",
+      "try": "Coba",
+      "sources": "Aktifkan bookmark dan riwayat di pengaturan pencarian cepat.",
+      "keys": "Tombol di kotak pencarian",
+      "type": "Yang bisa diketik"
+    },
+    "findFilter": "Cari filter",
+    "openAddress": "Buka alamat"
   }
 }

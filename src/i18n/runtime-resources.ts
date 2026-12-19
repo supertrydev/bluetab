@@ -1680,7 +1680,7 @@ export const EN_RESOURCES = {
         },
         "shortcuts": {
           "question": "What are the keyboard shortcuts?",
-          "answer": "Check the Shortcuts tab above for a full list of keyboard shortcuts. Key ones: Alt+S to save, Alt+Q for Brain Dump, and Alt+B to open the manager. Press Alt+K to search open tabs and saved groups."
+          "answer": "Open the Shortcuts tab to see your current keys and assign new ones."
         },
         "reminders": {
           "question": "How do I set a reminder for a group?",
@@ -3574,15 +3574,13 @@ export const EN_RESOURCES = {
   },
   "quickSearch": {
     "title": "Quick search",
-    "placeholder": "Search or type / for filters",
+    "placeholder": "Search Bluetab",
     "recentTabs": "Recent tabs",
     "recentGroups": "Recent groups",
     "results": "Results",
-    "empty": "No recent tabs or groups.",
     "noResults": "No matches.",
     "loading": "Loading tabs and groups\u2026",
     "opening": "Opening\u2026",
-    "keys": "\u2191 \u2193 Navigate \u00b7 Enter Choose \u00b7 Ctrl/\u2318+K Actions \u00b7 Esc Back",
     "failed": "Could not finish. Try again.",
     "groupingFailed": "Tabs opened. The browser could not group them.",
     "source": {
@@ -3652,6 +3650,7 @@ export const EN_RESOURCES = {
       "statistics": "Open statistics",
       "feeds": "Open feeds",
       "settings": "Open settings",
+      "searchSettings": "Quick search settings",
       "newNote": "New note"
     },
     "keywords": {
@@ -3685,6 +3684,7 @@ export const EN_RESOURCES = {
       "statistics": "stats activity usage",
       "feeds": "rss news subscriptions",
       "settings": "preferences options",
+      "searchSettings": "preferences options",
       "newNote": "capture write thought"
     },
     "action": {
@@ -3711,7 +3711,7 @@ export const EN_RESOURCES = {
       "showArchive": "Show in archive",
       "restoreArchive": "Restore archived group",
       "copyResult": "Copy result",
-      "saveNote": "Save note",
+      "saveNote": "Save as note",
       "searchWeb": "Search the web",
       "addFavorite": "Add to favourites",
       "removeFavorite": "Remove from favourites",
@@ -3728,6 +3728,68 @@ export const EN_RESOURCES = {
       "commands": "Commands",
       "bookmarks": "Bookmarks",
       "history": "History"
-    }
+    },
+    "all": "All",
+    "back": "Back",
+    "clear": "Clear",
+    "applyFilter": "Filter",
+    "chooseGroup": "Choose a group",
+    "sources": "Sources",
+    "other": "More options",
+    "locked": "Locked",
+    "searchSite": "Search site",
+    "noteHint": "Your latest notes will appear here.",
+    "preferences": {
+      "title": "Quick search settings",
+      "shortcut": "Shortcut",
+      "browser": "Browser shortcuts",
+      "links": "Quick links",
+      "add": "Add link",
+      "edit": "Edit link",
+      "name": "Site name",
+      "keyword": "Short name",
+      "template": "Address with {query}",
+      "required": "Enter a site name.",
+      "invalidName": "Start with a letter or number. Only - and _ are also allowed.",
+      "taken": "This short name is taken.",
+      "http": "Use a valid http:// or https:// address.",
+      "marker": "Put {query} where the search goes.",
+      "deleted": "Link deleted",
+      "references": "Short names and favourites",
+      "none": "None yet",
+      "removeName": "Remove short name",
+      "sources": "Browser sources",
+      "order": "Learned order",
+      "local": "Only on this device",
+      "reset": "Order reset"
+    },
+    "help": {
+      "word": "trip",
+      "find": "Find tabs, saved tabs, groups, projects, notes and archives",
+      "command": "Keep one copy of each tab",
+      "filter": "Search only tabs, groups, notes or commands",
+      "actions": "Show everything you can do with the selected row",
+      "note": "buy milk",
+      "write": "Save a Brain Dump note",
+      "cats": "cats",
+      "youtube": "Search YouTube for cats",
+      "alias": "work",
+      "jump": "Find the item you named \u201cwork\u201d",
+      "move": "Move through rows",
+      "columns": "Switch columns with an empty field",
+      "enter": "Run the selected action",
+      "alternate": "Restore a group or open a tab in the background",
+      "favorite": "Add or remove a favourite",
+      "line": "New line in a note",
+      "remove": "With an empty field, remove the filter or go back",
+      "back": "Go back or close",
+      "tab": "Move between controls",
+      "try": "Try it",
+      "sources": "Turn on bookmarks and history in Quick search settings.",
+      "keys": "Keys inside the box",
+      "type": "What to type"
+    },
+    "findFilter": "Find a filter",
+    "openAddress": "Open address"
   }
 } as const;

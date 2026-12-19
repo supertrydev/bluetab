@@ -1,4 +1,4 @@
-import { defaultQuickSearchSettings, readReference, referenceKey, validateQuickSearchSettings } from './preferences';
+import { defaultQuickSearchSettings, quickLinkErrors, readReference, referenceKey, validateQuickSearchSettings } from './preferences';
 
 it('preserves edited and removed defaults, references and source settings', () => {
   const defaults = defaultQuickSearchSettings();
@@ -19,4 +19,13 @@ it('rejects duplicate aliases, unsafe URLs and malformed reference keys', () => 
   expect(validateQuickSearchSettings({ ...defaults, references: [
     { ...ref, key: referenceKey('group', 'a') }, { ...ref, key: referenceKey('group', 'b'), shortName: 'ALIAS' },
   ] })).toBeUndefined();
+});
+
+it('gives field errors for a conflicting name, missing marker or invalid protocol', () => {
+  const prefs = defaultQuickSearchSettings();
+  const link = prefs.links[0];
+  expect(quickLinkErrors(link, prefs)).toEqual({ name: '', keyword: '', template: '' });
+  expect(quickLinkErrors({ ...link, name: ' ', keyword: 'WIKI', template: 'https://example.com' }, prefs))
+    .toEqual({ name: 'required', keyword: 'taken', template: 'marker' });
+  expect(quickLinkErrors({ ...link, template: 'ftp://example.com/{query}' }, prefs).template).toBe('http');
 });

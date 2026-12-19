@@ -1,4 +1,4 @@
-import { RESTRICTED_STORE_HOSTS } from '@/platform/extension-platform';
+import { needsPrivateActionPopup, openPrivateActionPopup, RESTRICTED_STORE_HOSTS } from '@/platform/extension-platform';
 import type { QuickSearchProductActions } from './choices';
 import { createQuickSearchSession } from './session';
 import { undoClose } from './tab-actions';
@@ -11,6 +11,7 @@ interface Opening {
   source: chrome.tabs.Tab;
   token: string;
   popupWindowId?: number;
+  actionPopup?: boolean;
   host?: chrome.runtime.Port;
   view?: chrome.runtime.Port;
   choosing?: boolean;
@@ -84,6 +85,13 @@ export async function toggleQuickSearch(tab?: chrome.tabs.Tab, popupOnly = false
       target.token = crypto.randomUUID();
     }
 
+    if (needsPrivateActionPopup(source)) {
+      target.actionPopup = true;
+      await openPrivateActionPopup(source, quickSearchUrls().extension + '#' + target.token);
+      setTimeout(() => { if (!target.view) closeQuickSearch(target); }, 5000);
+      return;
+    }
+
     const parent = await chrome.windows.get(source.windowId);
     if (opening !== target) return;
     const width = Math.min(618, parent.width ?? 618);
@@ -146,7 +154,7 @@ export function registerQuickSearch(trackWork: (work: () => Promise<void>) => un
       return;
     }
 
-    if (port.name === QUICK_SEARCH_HOST + target.token && !target.host && target.popupWindowId === undefined
+    if (port.name === QUICK_SEARCH_HOST + target.token && !target.host && !target.actionPopup && target.popupWindowId === undefined
       && sender.tab?.id === target.source.id && sender.frameId === 0) {
       target.host = port;
       port.onDisconnect.addListener(() => {
@@ -158,10 +166,13 @@ export function registerQuickSearch(trackWork: (work: () => Promise<void>) => un
     const popup = target.popupWindowId !== undefined;
     const viewUrl = sender.url?.split('#')[0];
     const urls = quickSearchUrls();
+    const wrongContext = target.actionPopup
+      ? !target.source.incognito || !!sender.tab || sender.url !== urls.extension + '#' + target.token
+      : popup ? sender.tab?.windowId !== target.popupWindowId || sender.frameId !== 0
+        : !target.host || sender.tab?.id !== target.source.id || !sender.frameId;
     if (port.name !== QUICK_SEARCH_VIEW + target.token || target.view
       || (viewUrl !== urls.web && viewUrl !== urls.extension)
-      || (popup ? sender.tab?.windowId !== target.popupWindowId || sender.frameId !== 0
-        : !target.host || sender.tab?.id !== target.source.id || !sender.frameId)) {
+      || wrongContext) {
       port.disconnect();
       return;
     }
@@ -173,7 +184,7 @@ export function registerQuickSearch(trackWork: (work: () => Promise<void>) => un
       if (opening !== target) return;
       try { port.postMessage(message); } catch { closeQuickSearch(target); }
     };
-    send({ type: 'ready', sourceWindowId: target.source.windowId });
+    send({ type: 'ready', privateWindow: Boolean(target.source.incognito), toolbar: target.actionPopup });
     const session = createQuickSearchSession({
       source: target.source, send, active: () => opening === target, close: () => closeQuickSearch(target),
       busy: value => { target.choosing = value; }, trackWork, product,

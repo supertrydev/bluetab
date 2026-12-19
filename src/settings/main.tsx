@@ -30,6 +30,7 @@ import { SessionBackupSettings } from './components/SessionBackupSettings';
 import { GeneralSettings } from './components/GeneralSettings';
 import { TabBehaviorSettings } from './components/TabBehaviorSettings';
 import { SidePanelSettings } from './components/SidePanelSettings';
+import { QuickSearchSettings } from './components/QuickSearchSettings';
 import { GroupMemorySettings } from './components/GroupMemorySettings';
 import { FloatingButtonSettings } from './components/FloatingButtonSettings';
 import { buildSectionSearchText, matchesSectionSearch } from './search-index';
@@ -51,6 +52,7 @@ function buildSettingsTabs(t: (key: string, options?: Record<string, unknown>) =
         { id: 'general', label: t('settingsTabs.general'), icon: Settings2, keywords: 'general genel startup new tab context menu url notes language dil archive auto-archive inactive arsiv time format clock 12 24 hour saat' },
         { id: 'tabs', label: t('settingsTabs.tabs'), icon: AppWindow, keywords: 'tab sekme restore pinned window group save open duplicate geri yukle sabit kaydet yinelenen' },
         { id: 'side-panel', label: t('settingsTabs.sidePanel'), icon: PanelRight, keywords: 'side panel sidepanel sidebar browser tabs border inactive yan panel kenarlik' },
+        { id: 'quick-search', label: t('quickSearch.title'), icon: Search, keywords: 'quick search launcher command shortcut favorite alias link kisayol komut favori yer imi gecmis' },
         { id: 'group-memory', label: t('settings.general.groupMemory.title'), icon: BrainCircuit, keywords: 'group memory remember browser group hafiza hatirla' },
         { id: 'floating-button', label: t('settings.general.floatingButton.title'), icon: CirclePlus, keywords: 'floating button save page site access position yuzer dugme konum' },
         { id: 'pomodoro', label: t('settingsTabs.pomodoro'), icon: Timer, keywords: 'pomodoro timer focus work break session odak mola' },
@@ -194,17 +196,15 @@ function SettingsPage() {
         isScrollingToRef.current = true;
         setActiveTab(tabId as SettingsTabId);
 
-        const containerRect = container.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
+        // Measured again on every frame: a section above may still be loading its content.
+        const targetTop = () => container.scrollTop + el.getBoundingClientRect().top - container.getBoundingClientRect().top;
         const startTop = container.scrollTop;
-        const targetTop = startTop + elRect.top - containerRect.top;
-        const distance = targetTop - startTop;
         const prefersReducedMotion = typeof window !== 'undefined'
             && typeof window.matchMedia === 'function'
             && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        if (prefersReducedMotion || Math.abs(distance) < 4) {
-            container.scrollTop = targetTop;
+        if (prefersReducedMotion || Math.abs(targetTop() - startTop) < 4) {
+            container.scrollTop = targetTop();
             isScrollingToRef.current = false;
             return;
         }
@@ -216,7 +216,7 @@ function SettingsPage() {
         const animate = (now: number) => {
             const elapsed = now - startTime;
             const progress = Math.min(elapsed / durationMs, 1);
-            container.scrollTop = startTop + (distance * easeOutCubic(progress));
+            container.scrollTop = startTop + ((targetTop() - startTop) * easeOutCubic(progress));
 
             if (progress < 1) {
                 scrollAnimationFrameRef.current = requestAnimationFrame(animate);
@@ -243,7 +243,24 @@ function SettingsPage() {
         const hash = window.location.hash.replace(/^#/, '');
         if (!hash || !settingsTabs.some((tab) => tab.id === hash)) return;
         const timer = setTimeout(() => scrollToSection(hash), 150);
-        return () => clearTimeout(timer);
+        // Sections above load after the page opens and push this one down.
+        // Follow it until the user takes over or everything has settled.
+        const observer = new ResizeObserver(() => {
+            if (!isScrollingToRef.current) scrollToSection(hash);
+        });
+        sectionRefs.current.forEach((section) => observer.observe(section));
+        const userInput = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+        const stop = () => {
+            clearTimeout(settled);
+            observer.disconnect();
+            for (const type of userInput) window.removeEventListener(type, stop);
+        };
+        for (const type of userInput) window.addEventListener(type, stop, { passive: true });
+        const settled = setTimeout(stop, 3000);
+        return () => {
+            clearTimeout(timer);
+            stop();
+        };
     }, [scrollToSection, settingsTabs]);
 
     useEffect(() => {
@@ -279,7 +296,8 @@ function SettingsPage() {
                 },
                 {
                     root: container,
-                    rootMargin: '0px 0px -70% 0px',
+                    // The few pixels at the top keep a section that has just scrolled out from counting.
+                    rootMargin: '-4px 0px -70% 0px',
                     threshold: 0,
                 }
             );
@@ -455,6 +473,7 @@ function SettingsPage() {
             case 'general': return <GeneralSettings settings={settings} onSettingsChange={setSettings} />;
             case 'tabs': return <TabBehaviorSettings settings={settings} onSettingsChange={setSettings} />;
             case 'side-panel': return <SidePanelSettings settings={settings} onSettingsChange={setSettings} />;
+            case 'quick-search': return <QuickSearchSettings />;
             case 'group-memory': return <GroupMemorySettings settings={settings} onSettingsChange={setSettings} />;
             case 'floating-button': return <FloatingButtonSettings settings={settings} onSettingsChange={setSettings} />;
             case 'group-menu': return <GroupMenuSettings settings={settings} onSettingsChange={setSettings} />;

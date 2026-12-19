@@ -1679,7 +1679,7 @@
         },
         "shortcuts": {
           "question": "¿Cuáles son los atajos de teclado?",
-          "answer": "Consulta la pestaña Atajos de arriba para ver la lista completa. Los principales son Alt+S para guardar, Alt+Q para Brain Dump y Alt+B para abrir el administrador. Pulsa Alt+K para buscar pestañas abiertas y grupos guardados."
+          "answer": "Abre la pestaña Atajos para ver tus combinaciones y asignar otras."
         },
         "reminders": {
           "question": "¿Cómo establezco un recordatorio para un grupo?",
@@ -3573,15 +3573,13 @@
   },
   "quickSearch": {
     "title": "Búsqueda rápida",
-    "placeholder": "Busca o escribe / para filtrar",
+    "placeholder": "Buscar en Bluetab",
     "recentTabs": "Pestañas recientes",
     "recentGroups": "Grupos recientes",
     "results": "Resultados",
-    "empty": "No hay pestañas ni grupos recientes.",
     "noResults": "Sin resultados.",
     "loading": "Cargando pestañas y grupos…",
     "opening": "Abriendo…",
-    "keys": "↑ ↓ Navegar · Enter Elegir · Ctrl/⌘+K Acciones · Esc Volver",
     "failed": "No se pudo completar la acción. Inténtalo de nuevo.",
     "groupingFailed": "Las pestañas se abrieron. El navegador no pudo agruparlas.",
     "source": {
@@ -3651,6 +3649,7 @@
       "statistics": "Abrir estadísticas",
       "feeds": "Abrir fuentes",
       "settings": "Abrir ajustes",
+      "searchSettings": "Ajustes de búsqueda rápida",
       "newNote": "Nueva nota"
     },
     "keywords": {
@@ -3684,6 +3683,7 @@
       "statistics": "actividad uso datos",
       "feeds": "rss noticias suscripciones",
       "settings": "preferencias opciones",
+      "searchSettings": "preferencias opciones",
       "newNote": "capturar escribir idea"
     },
     "action": {
@@ -3710,7 +3710,7 @@
       "showArchive": "Ver en el archivo",
       "restoreArchive": "Restaurar grupo archivado",
       "copyResult": "Copiar resultado",
-      "saveNote": "Guardar nota",
+      "saveNote": "Guardar como nota",
       "searchWeb": "Buscar en la web",
       "addFavorite": "Añadir a favoritos",
       "removeFavorite": "Quitar de favoritos",
@@ -3727,6 +3727,68 @@
       "commands": "Comandos",
       "bookmarks": "Marcadores",
       "history": "Historial"
-    }
+    },
+    "all": "Todo",
+    "back": "Volver",
+    "clear": "Borrar",
+    "applyFilter": "Filtrar",
+    "chooseGroup": "Elige un grupo",
+    "sources": "Fuentes",
+    "other": "Más opciones",
+    "locked": "Bloqueado",
+    "searchSite": "Buscar en el sitio",
+    "noteHint": "Aquí verás tus últimas notas.",
+    "preferences": {
+      "title": "Ajustes de búsqueda rápida",
+      "shortcut": "Atajo",
+      "browser": "Atajos del navegador",
+      "links": "Enlaces rápidos",
+      "add": "Añadir enlace",
+      "edit": "Editar enlace",
+      "name": "Nombre del sitio",
+      "keyword": "Nombre corto",
+      "template": "Dirección con {query}",
+      "required": "Escribe el nombre del sitio.",
+      "invalidName": "Empieza con una letra o un número. Solo se admiten letras, números, - y _.",
+      "taken": "Este nombre corto ya está en uso.",
+      "http": "Usa una dirección http:// o https:// válida.",
+      "marker": "Escribe {query} donde va la búsqueda.",
+      "deleted": "Enlace eliminado",
+      "references": "Nombres cortos y favoritos",
+      "none": "Aún no hay ninguno",
+      "removeName": "Quitar nombre corto",
+      "sources": "Fuentes del navegador",
+      "order": "Orden aprendido",
+      "local": "Solo en este dispositivo",
+      "reset": "Orden restablecido"
+    },
+    "help": {
+      "word": "viaje",
+      "find": "Busca en pestañas abiertas y guardadas, grupos, proyectos, notas y archivo",
+      "command": "Conserva una copia de cada pestaña",
+      "filter": "Busca solo en pestañas, grupos, notas o comandos",
+      "actions": "Muestra todo lo que puedes hacer con la fila seleccionada",
+      "note": "comprar leche",
+      "write": "Guarda una nota en Brain Dump",
+      "cats": "gatos",
+      "youtube": "Busca gatos en YouTube",
+      "alias": "trabajo",
+      "jump": "Encuentra el elemento que llamaste «trabajo»",
+      "move": "Recorre las filas",
+      "columns": "Cambia de columna con el campo vacío",
+      "enter": "Ejecuta la acción seleccionada",
+      "alternate": "Restaura un grupo o abre una pestaña en segundo plano",
+      "favorite": "Añade o quita un favorito",
+      "line": "Nueva línea en una nota",
+      "remove": "Con el campo vacío, quita el filtro o vuelve atrás",
+      "back": "Vuelve atrás o cierra",
+      "tab": "Cambia de control",
+      "try": "Probar",
+      "sources": "Activa los marcadores y el historial en los ajustes de búsqueda rápida.",
+      "keys": "Teclas de búsqueda rápida",
+      "type": "Qué puedes escribir"
+    },
+    "findFilter": "Buscar filtro",
+    "openAddress": "Abrir dirección"
   }
 }

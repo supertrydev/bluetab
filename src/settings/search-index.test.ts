@@ -54,3 +54,9 @@ describe('settings search index', () => {
     expect(text).not.toContain('secret');
   });
 });
+
+it('finds the quick link editor even when the dialog is closed', () => {
+  const text = buildSectionSearchText('quick-search', undefined, read(turkish));
+  expect(matchesSectionSearch(text, 'site adı')).toBe(true);
+  expect(matchesSectionSearch(text, 'yer imleri')).toBe(true);
+});

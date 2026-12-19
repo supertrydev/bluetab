@@ -43,6 +43,7 @@ export const SECTION_TRANSLATIONS: Record<string, readonly string[]> = {
         'settings.general.duplicates',
     ],
     'side-panel': ['settings.general.browserTabs', 'settings.sidePanel'],
+    'quick-search': ['quickSearch.title', 'quickSearch.preferences', 'quickSearch.filter.bookmarks', 'quickSearch.filter.history', 'quickSearch.action.removeFavorite'],
     'group-memory': ['settings.general.groupMemory'],
     'floating-button': ['settings.general.floatingButton'],
     pomodoro: ['settings.pomodoro', 'common.sounds'],

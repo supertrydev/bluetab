@@ -2,10 +2,12 @@ import { hasHistoryPermission, requestHistoryPermission } from '@/services/histo
 import { getResolvedLanguage } from '@/i18n';
 export { openShortcutSettings, SHORTCUTS_SETTINGS_LABEL } from '@/platform/extension-platform';
 import { SHORTCUTS_SETTINGS_LABEL } from '@/platform/extension-platform';
+import type { TabGroup } from '@/types/models';
+import type { ArchiveStorage } from '@/types/archive';
 import { Storage } from '@/utils/storage';
 import { learnChoice, EMPTY_ORDER, type SearchOrder } from './order';
 import {
-  defaultQuickSearchSettings, QUICK_SEARCH_ORDER_KEY, QUICK_SEARCH_SETTINGS_KEY, validateQuickSearchSettings,
+  defaultQuickSearchSettings, readReference, QUICK_SEARCH_ORDER_KEY, QUICK_SEARCH_SETTINGS_KEY, validateQuickSearchSettings,
   type OptionalSource, type QuickReference, type QuickSearchSettings,
 } from './preferences';
 import type { QuickLink } from './quick-links';
@@ -15,6 +17,23 @@ const options = { skipUnchanged: true, throwOnError: true };
 export async function getQuickSearchSettings(): Promise<QuickSearchSettings> {
   return validateQuickSearchSettings(await Storage.get(QUICK_SEARCH_SETTINGS_KEY, options))
     ?? defaultQuickSearchSettings(await getResolvedLanguage());
+}
+
+// A title stored before a group was locked must not reappear in Settings or its search index.
+export async function visibleQuickReferences(references: QuickReference[]) {
+  const [groups, archives] = await Promise.all([
+    references.some(ref => ref.key.startsWith('saved:')) ? Storage.get<TabGroup[]>('groups') : undefined,
+    references.some(ref => /^archive(dTab)?:/.test(ref.key)) ? Storage.get<ArchiveStorage>('archivedGroups') : undefined,
+  ]);
+  return references.filter(ref => {
+    const parts = readReference(ref.key);
+    if (!parts) return false;
+    const [kind, id] = parts;
+    if (kind === 'saved') return groups?.some(group => group.id === id && !group.locked);
+    if (kind !== 'archive' && kind !== 'archivedTab') return true;
+    const archive = archives?.archives[id];
+    return archive && !archive.protection.passwordProtected && typeof archive.originalGroup !== 'string' && !archive.originalGroup.locked;
+  });
 }
 
 async function updateSettings(update: (settings: QuickSearchSettings) => QuickSearchSettings) {

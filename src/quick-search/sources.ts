@@ -39,7 +39,7 @@ export async function loadCoreRows(source: chrome.tabs.Tab) {
   const rows = tabs.filter(tab => isVisibleTab(tab, source)).map(tab => {
     const url = httpAddress(tab.url);
     return candidate({ kind: 'open', tabId: tab.id }, tab.title || tab.url, tab.url, lastAccessed(tab),
-      { url: tab.url, favicon: tab.favIconUrl, current: tab.id === source.id },
+      { url: tab.url, favicon: tab.favIconUrl, current: tab.id === source.id, pinned: tab.pinned, muted: tab.mutedInfo?.muted },
       !source.incognito && url ? referenceKey('address', url) : undefined);
   });
   const tagNames = new Map(tags?.map(tag => [tag.id, tag.name]));
@@ -48,7 +48,7 @@ export async function loadCoreRows(source: chrome.tabs.Tab) {
     const { locked } = group;
     rows.push(candidate({ kind: 'group', id: group.id }, group.name, projectNames.get(group.projectId ?? '') ?? '',
       Math.max(activity?.[group.id] ?? 0, group.modified ?? group.created),
-      locked ? { locked } : { extra: [group.notes, ...(group.tags ?? []).map(id => tagNames.get(id))].filter(Boolean).join(' ') },
+      locked ? { locked } : { tabCount: group.tabs.length, extra: [group.notes, ...(group.tags ?? []).map(id => tagNames.get(id))].filter(Boolean).join(' ') },
       referenceKey('group', group.id)));
     // A locked group can be shown in the Manager, but its tabs cannot be opened until it is unlocked.
     if (locked) continue;
