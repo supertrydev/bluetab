@@ -1,3 +1,4 @@
+jest.mock('@/platform/browser-target', () => ({ IS_FIREFOX: false }));
 import { registerStatistics } from './stats-background';
 import { createUncountedTab, createUncountedWindow, StatsService } from '@/services/stats-service';
 
@@ -90,4 +91,37 @@ it('retains creation exclusions until a quickly closed tab has been classified',
   await slow;
   await jest.advanceTimersByTimeAsync(0);
   expect((await StatsService.getState()).daily[0]).toMatchObject({ tabsCreated: 0, tabsRemoved: 1 });
+});
+
+it('remembers the Firefox icon after the favicon update, skips private tabs, and clears the cache with history', async () => {
+  const target = jest.requireMock('@/platform/browser-target') as { IS_FIREFOX: boolean };
+  target.IS_FIREFOX = true;
+  try {
+    const icon = 'data:image/png;base64,AAAA';
+    (chrome.windows.get as jest.Mock).mockResolvedValue({ focused: true });
+    const active = browserTab(2, 'https://late-icon.test');
+    (chrome.windows.getLastFocused as jest.Mock).mockResolvedValue({ focused: true, tabs: [active] });
+    registerStatistics();
+    const onUpdated = (chrome.tabs.onUpdated.addListener as jest.Mock).mock.calls[0][0];
+    await jest.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.local.set).not.toHaveBeenCalledWith(expect.objectContaining({ stats_site_icons: expect.anything() }));
+
+    onUpdated(active.id, { favIconUrl: icon }, { ...active, incognito: true });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.local.set).not.toHaveBeenCalledWith(expect.objectContaining({ stats_site_icons: expect.anything() }));
+
+    // Firefox can emit the image change after the tracker has started the segment.
+    onUpdated(active.id, { favIconUrl: icon }, active);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      stats_site_icons: [{ site: 'late-icon.test', icon }],
+    });
+
+    await StatsService.clear();
+    expect(chrome.storage.local.set).toHaveBeenLastCalledWith(expect.objectContaining({
+      stats_state: expect.objectContaining({ daily: [] }), stats_site_icons: [],
+    }));
+  } finally {
+    target.IS_FIREFOX = false;
+  }
 });

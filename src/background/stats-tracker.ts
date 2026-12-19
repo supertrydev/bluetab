@@ -14,6 +14,7 @@ export interface ActiveTab {
   windowId: number;
   url?: string;
   audible?: boolean;
+  favicon?: string;
 }
 
 interface Segment {
@@ -38,6 +39,7 @@ interface StatsPorts {
   write(state: StatsState, clear: boolean): Promise<void>;
   readSession(): Promise<unknown>;
   writeSession(journal: Journal): Promise<void>;
+  rememberIcon?(site: string, icon: string): Promise<void>;
   getCandidate(): Promise<ActiveTab | undefined>;
   getIdle(): Promise<chrome.idle.IdleState>;
   scheduleCheckpoint(when: number | undefined): Promise<void>;
@@ -246,7 +248,7 @@ export class StatsTracker {
     return true;
   }
 
-  private async sample(at: number, checkpoint: boolean, idle?: chrome.idle.IdleState, candidate?: Promise<ActiveTab | undefined>): Promise<void> {
+  private async sample(at: number, checkpoint: boolean, idle?: chrome.idle.IdleState, candidate?: Promise<ActiveTab | undefined>, rememberIcon = true): Promise<void> {
     if (this.preferences.optOut) return;
     const [tab, idleState] = await Promise.all([
       candidate ?? this.ports.getCandidate(), idle ?? this.ports.getIdle(),
@@ -255,6 +257,10 @@ export class StatsTracker {
     const next = tab && site && idleState !== 'locked' && (idleState === 'active' || tab.audible)
       ? { tabId: tab.tabId, windowId: tab.windowId, site, start: at }
       : undefined;
+    if (rememberIcon && next && tab?.favicon) {
+      await this.ports.rememberIcon?.(next.site, tab.favicon).catch(error =>
+        console.warn('[Bluetab] Statistics icon could not be saved', error));
+    }
     const current = this.journal.segment;
     const needsStart = this.preferences.activeSince === undefined;
     if (!needsStart && !checkpoint && ((!current && !next)
@@ -321,7 +327,7 @@ export class StatsTracker {
       };
       await this.save(journal, true);
       await this.persist();
-      if (!optOut) await this.sample(at, false);
+      if (!optOut) await this.sample(at, false, undefined, undefined, false);
     });
   }
 }
