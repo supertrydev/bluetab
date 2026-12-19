@@ -94,7 +94,7 @@ Visible Tab Limit, Visual Time (a Pomodoro as a shrinking disc), Flowtime, Hard 
 
 Both **Export Backup** and **Session Backup** save groups, tags, projects, Brain Dump notes, reminders, Group Memory, feed folders and subscriptions, starred articles, archives, Flow rules, pins, collapsed groups, layout, and settings. Password-protected archives stay encrypted and require their password to open. The password hint, archive reason, and archive date are readable in the file. The JSON file uses `formatVersion: 3`, records the exporting app version, and can be opened through **Import Backup**. Older Bluetab backup files are still supported.
 
-Session backups also capture open browser windows, tabs, and native tab groups. Private windows are excluded. Automatic backups default to weekly. You can back up on demand and download any history entry as a JSON file with its browser session and any retained saved data. Importing a session file lets you keep its tabs closed, save them as groups, or open them in new windows. Manual JSON exports contain saved data only. Session history is stored in the browser and is deleted with the extension. Settings are applied only with **Also restore settings**; importing a file into an empty Bluetab selects it for you.
+Session backups also capture open browser windows, tabs, and native tab groups. Private windows are excluded. Automatic backups default to weekly. You can back up on demand and download any history entry as a JSON file with its browser session and any retained saved data. Importing a session file lets you keep its tabs closed, save them as groups, or open them in new windows. Manual JSON exports contain saved data only. Session history is stored in the browser and is deleted with the extension. **Also restore settings** controls whether the backup applies its settings. In Settings, importing into an empty Bluetab selects this option for you. Onboarding keeps your current settings.
 
 Restoring adds missing items and preserves what you have now. Missing tabs are appended to existing groups in their backed-up order. Select **Return matching items to their backed-up versions** to replace later edits to matching items. Tabs added since the backup are kept in either mode. If an archive’s password changed after the backed-up version, the local archive and its newer password are kept.
 
@@ -104,10 +104,11 @@ Local backups leave out statistics and Wrapped, Pomodoro history, AI chats, inte
 
 | Shortcut | Action |
 |---|---|
-| <kbd>Alt</kbd>+<kbd>T</kbd> | Open Bluetab (side panel in Chrome, sidebar in Firefox) |
+| <kbd>Alt</kbd>+<kbd>T</kbd> in Firefox · assign a key in Chrome | Open the Bluetab sidebar or side panel |
 | <kbd>Alt</kbd>+<kbd>S</kbd> | Save all tabs |
 | <kbd>Alt</kbd>+<kbd>B</kbd> | Open the manager |
 | <kbd>Alt</kbd>+<kbd>Q</kbd> | Brain Dump |
+| <kbd>Alt</kbd>+<kbd>K</kbd> | Search open tabs, saved tabs, groups and projects |
 | `bt` <kbd>Space</kbd> in the address bar | Search saved tabs |
 
 Change them in `chrome://extensions/shortcuts` or in Firefox under Add-ons → ⚙ → Manage Extension Shortcuts.

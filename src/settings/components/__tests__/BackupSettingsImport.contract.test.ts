@@ -6,6 +6,7 @@ const REVIEW_PROMPT_FILE = path.resolve(__dirname, '../../../components/CWSRevie
 const ENGLISH_RESOURCE_FILE = path.resolve(__dirname, '../../../i18n/locales/en.json');
 
 const backupSettingsSource = fs.readFileSync(BACKUP_SETTINGS_FILE, 'utf-8');
+const importServiceSource = fs.readFileSync(path.resolve(__dirname, '../../../services/tab-import.ts'), 'utf-8');
 const english = JSON.parse(fs.readFileSync(ENGLISH_RESOURCE_FILE, 'utf-8'));
 
 describe('Backup settings import contract', () => {
@@ -28,10 +29,11 @@ describe('Backup settings import contract', () => {
   it('keeps live browser bookmark selection inside the Import Backup modal', () => {
     expect(backupSettingsSource).toContain("t('settings.backup.browserBookmarks')");
     expect(english.settings.backup.browserBookmarks).toBe('Browser Bookmarks');
-    expect(backupSettingsSource).toContain('chrome.bookmarks.getTree');
-    expect(backupSettingsSource).toContain('parseChromeBookmarks');
+    expect(importServiceSource).toContain('chrome.bookmarks.getTree');
+    expect(importServiceSource).toContain('parseChromeBookmarks');
+    expect(backupSettingsSource).toContain('loadImportBookmarks');
     expect(backupSettingsSource).toContain('convertToTabGroups');
-    expect(backupSettingsSource).toContain("permissions: ['bookmarks']");
+    expect(importServiceSource).toContain("permissions: ['bookmarks']");
   });
 });
 

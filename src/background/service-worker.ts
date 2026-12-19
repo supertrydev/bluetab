@@ -1,3 +1,4 @@
+import { registerQuickSearch, toggleQuickSearch } from '@/quick-search/background';
 import { RESTORE_FAILURE_KEY_PREFIX, tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
 import { restoreBrowserTabs } from '@/services/restore-browser-tabs';
 import { createUncountedTab } from '@/services/stats-service';
@@ -1611,7 +1612,9 @@ async function saveSelectedTextToBrainDump(
     }
 }
 
-chrome.commands.onCommand.addListener(command => trackUpdateWork(async () => {
+registerQuickSearch(trackUpdateWork);
+
+chrome.commands.onCommand.addListener((command, tab) => trackUpdateWork(async () => {
     switch (command) {
         case 'save-all-tabs':
             await saveAllTabs();
@@ -1628,6 +1631,9 @@ chrome.commands.onCommand.addListener(command => trackUpdateWork(async () => {
             break;
         case 'open-manager':
             await openBlueTabManager();
+            break;
+        case 'quick-search':
+            await toggleQuickSearch(tab);
             break;
         case 'brain-dump':
             await handleBrainDumpCommand();

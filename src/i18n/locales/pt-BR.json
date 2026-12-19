@@ -1085,12 +1085,13 @@
       "showInManager": "Mostrar o painel lateral no gerenciador",
       "toolbarAction": {
         "label": "Ação do ícone da barra de ferramentas",
-        "description": "O atalho Abrir o Bluetab (Alt+T por padrão) também usa esta ação.",
+        "description": "O atalho Abrir Bluetab também executa esta ação.",
         "sidePanel": "Abrir o painel lateral",
         "manager": "Abrir o gerenciador",
         "saveWindow": "Salvar esta janela",
         "brainDump": "Nota do Brain Dump",
-        "saveTab": "Salvar esta aba"
+        "saveTab": "Salvar esta aba",
+        "firefoxDefault": "No Firefox, o atalho padrão é Alt+T."
       }
     }
   },
@@ -1152,7 +1153,8 @@
       "projectsTitle": "Projetos",
       "projectsBody": "Agrupe projetos relacionados. Ideal para separar trabalho, projetos pessoais e pesquisas.",
       "restoreTitle": "Restaurar",
-      "restoreBody": "Clique em qualquer grupo para restaurar todas as abas de uma só vez."
+      "restoreBody": "Clique em qualquer grupo para restaurar todas as abas de uma só vez.",
+      "quickSearch": "Pressione {{shortcut}} para buscar abas abertas e grupos salvos."
     },
     "done": {
       "title": "Tudo pronto!",
@@ -1225,6 +1227,24 @@
       "tip": "Quando precisar terminar algo, pressione Hard Focus no painel lateral.",
       "settingsHint": "Você pode mudar isso a qualquer momento em Configurações → ADHD.",
       "saveError": "Não foi possível salvar suas preferências. Tente novamente."
+    },
+    "importStep": {
+      "title": "Importar abas salvas",
+      "description": "Opcional. Escolha um arquivo do OneTab, Session Buddy, Toby, dos favoritos do navegador ou do Bluetab. Você também pode colar links ou ler seus favoritos.",
+      "paste": "Colar links",
+      "onePerLine": "Cole um link por linha. O texto do OneTab também funciona.",
+      "linkGroup": "Links importados",
+      "preview": "Prévia dos links",
+      "previewLabel": "Prévia da importação",
+      "working": "Lendo a importação…",
+      "found": "Foram encontrados {{groups}} · {{tabs}}",
+      "imported": "Foram importados {{groups}} · {{tabs}}",
+      "nothing": "Não há abas novas para importar.",
+      "failed": "Não foi possível importar. Tente de novo.",
+      "unreadable": "Nenhuma aba legível ou dados de backup foram encontrados.",
+      "keepSettings": "Suas configurações atuais são mantidas.",
+      "saveSession": "Salvar em grupos as {{tabs}} abas abertas de {{windows}} janelas",
+      "confirm": "Importar"
     }
   },
   "feedback": {
@@ -1659,7 +1679,7 @@
         },
         "shortcuts": {
           "question": "Quais são os atalhos de teclado?",
-          "answer": "Consulte a aba Atalhos acima para ver a lista completa. Os principais são: Alt+S para salvar, Alt+Q para o Brain Dump e Alt+B para abrir o gerenciador."
+          "answer": "Consulte a aba Atalhos acima para ver a lista completa. Os principais são: Alt+S para salvar, Alt+Q para o Brain Dump e Alt+B para abrir o gerenciador. Pressione Alt+K para buscar abas abertas e grupos salvos."
         },
         "reminders": {
           "question": "Como defino um lembrete para um grupo?",
@@ -1674,12 +1694,13 @@
           "answer": "O Bluetab compara a memória livre do seu computador antes de fechar as abas e alguns segundos depois. Outros aplicativos podem afetar o resultado, por isso ele é mostrado como uma estimativa e apenas quando a diferença é clara."
         }
       },
-      "shortcutIntro": "Estes atalhos de teclado funcionam em todo o sistema enquanto o Bluetab está instalado. Em navegadores baseados em Chromium, você pode personalizá-los em {{path}}.",
+      "shortcutIntro": "Use estes atalhos quando o navegador estiver ativo.",
       "shortcutActions": {
         "openBluetab": "Abrir Bluetab",
         "saveAllTabs": "Salvar todas as abas",
         "openBrainDump": "Abrir Brain Dump",
-        "openManager": "Abrir gerenciador"
+        "openManager": "Abrir gerenciador",
+        "assign": "Definir um atalho"
       },
       "feedback": {
         "supportTitle": "Precisa de ajuda?",
@@ -3534,6 +3555,26 @@
       "releases": "Notas da versão",
       "connect": "Conecte o Bluetab ao seu aplicativo de IA",
       "feedback": "Relate um erro ou sugira um recurso"
+    }
+  },
+  "quickSearch": {
+    "title": "Busca rápida",
+    "placeholder": "Buscar abas, grupos e projetos",
+    "recentTabs": "Abas recentes",
+    "recentGroups": "Grupos recentes",
+    "results": "Resultados",
+    "empty": "Nenhuma aba ou grupo recente.",
+    "noResults": "Nenhum resultado.",
+    "loading": "Carregando abas e grupos…",
+    "opening": "Abrindo…",
+    "keys": "↑ ↓ Mover · Enter Abrir · Ctrl/⌘ + Enter Restaurar grupo · Esc Fechar",
+    "failed": "Não foi possível concluir. Tente de novo.",
+    "groupingFailed": "As abas abriram. O navegador não conseguiu agrupá-las.",
+    "source": {
+      "open": "Aba aberta",
+      "saved": "Aba salva",
+      "group": "Grupo salvo",
+      "project": "Projeto"
     }
   }
 }

@@ -2,37 +2,37 @@
   "version": 1,
   "targets": {
     "chrome": {
-      "total": 4601119,
+      "total": 4651820,
       "assets": {
         "_locales/ar/messages.json": [
-          880
+          959
         ],
         "_locales/en/messages.json": [
-          645
+          711
         ],
         "_locales/es/messages.json": [
-          718
+          793
         ],
         "_locales/id/messages.json": [
-          672
+          741
         ],
         "_locales/pt_BR/messages.json": [
-          709
+          779
         ],
         "_locales/tr/messages.json": [
-          713
+          782
         ],
         "assets/AINoticeDialog.js": [
-          2118
+          2115
         ],
         "assets/AIPanel.js": [
-          368422
+          368828
         ],
         "assets/BrainDumpPanel.js": [
-          20460
+          20664
         ],
         "assets/ConfirmModal.js": [
-          1800
+          1833
         ],
         "assets/FeedIcon.js": [
           3165
@@ -41,49 +41,55 @@
           2671
         ],
         "assets/IntegrationReauthBanner.js": [
-          4290
+          4293
         ],
         "assets/NotionPagePicker.js": [
-          12058
+          11646
         ],
         "assets/PomodoroStatus.js": [
-          2691
+          2718
         ],
         "assets/ProUpgradeModal.js": [
-          96069
+          92383
         ],
         "assets/ReminderQuickPicker.js": [
           4606
         ],
         "assets/TeamsPanel.js": [
-          38010
+          38198
         ],
         "assets/TextSizeService.js": [
           3855
         ],
         "assets/UpgradeToProButton.js": [
-          13556
+          13554
         ],
         "assets/account.js": [
-          15216
+          15278
+        ],
+        "assets/adhd.js": [
+          100425
         ],
         "assets/ai-brain-dump-reminder-tools.js": [
-          5787
+          5914
         ],
         "assets/ai-flow-focus-tools.js": [
-          5055
-        ],
-        "assets/ai-group-naming.js": [
-          159134
+          5284
         ],
         "assets/ai-group-organizer.js": [
-          5899
+          5896
+        ],
+        "assets/ai-notice.js": [
+          6368
         ],
         "assets/ai-service.js": [
-          126247
+          126282
         ],
         "assets/arrow-left.js": [
           169
+        ],
+        "assets/auth-service.js": [
+          8076
         ],
         "assets/auto-archive.js": [
           93
@@ -95,7 +101,7 @@
           120
         ],
         "assets/blocked.js": [
-          8010
+          8071
         ],
         "assets/bluet-bridge-service.js": [
           13177
@@ -105,6 +111,15 @@
         ],
         "assets/bluetab-avatar.png": [
           9352
+        ],
+        "assets/brain-dump-lock.js": [
+          41793
+        ],
+        "assets/brain-dump-service.js": [
+          117492
+        ],
+        "assets/brain.js": [
+          581
         ],
         "assets/calendar.js": [
           261
@@ -125,7 +140,7 @@
           355
         ],
         "assets/extension-platform.js": [
-          2513
+          2692
         ],
         "assets/external-link.js": [
           255
@@ -134,25 +149,26 @@
           1954
         ],
         "assets/feeds.js": [
-          60705
+          60767
         ],
         "assets/file-text.js": [
           389
         ],
         "assets/floating-button-content-script.js": [
-          1456
-        ],
-        "assets/flow-storage.js": [
-          7199
+          20076
         ],
         "assets/flow.js": [
-          57579
+          57675,
+          906
         ],
         "assets/focus-service.js": [
-          7743
+          7482
         ],
         "assets/focus-site-access.js": [
           395
+        ],
+        "assets/focus-state.js": [
+          362
         ],
         "assets/folder-open.js": [
           296
@@ -164,7 +180,7 @@
           15092
         ],
         "assets/hard-focus-service.js": [
-          2789
+          2819
         ],
         "assets/history-aggregator.js": [
           51152
@@ -182,7 +198,7 @@
           2045
         ],
         "assets/index.js": [
-          56828,
+          60596,
           3516
         ],
         "assets/keyboard.js": [
@@ -219,7 +235,7 @@
           82
         ],
         "assets/newtabApp.js": [
-          11490
+          11519
         ],
         "assets/offscreen-manager.js": [
           1563
@@ -228,19 +244,19 @@
           2940
         ],
         "assets/onboarding.js": [
-          20545
+          26029
         ],
         "assets/options-layout.css": [
           3701
         ],
         "assets/options-layout.js": [
-          47540
+          47535
         ],
         "assets/options.js": [
-          191439
+          191487
         ],
         "assets/organize-open-tabs.js": [
-          3233
+          3256
         ],
         "assets/pause.js": [
           215
@@ -261,10 +277,13 @@
           1110
         ],
         "assets/productivity.js": [
-          1950
+          1982
         ],
         "assets/project-tints.js": [
-          5886
+          5985
+        ],
+        "assets/protocol.js": [
+          138
         ],
         "assets/proxy.js": [
           112122
@@ -272,14 +291,20 @@
         "assets/purify.es.js": [
           64514
         ],
+        "assets/quickSearch.css": [
+          7865
+        ],
+        "assets/quickSearch.js": [
+          7313
+        ],
         "assets/release-changes-route.js": [
-          4755
+          6084
         ],
         "assets/reminder-service.js": [
           6118
         ],
         "assets/rss-notifications.js": [
-          39869
+          21369
         ],
         "assets/rss-service.js": [
           62363
@@ -288,10 +313,7 @@
           304
         ],
         "assets/save-current-window-tabs.js": [
-          31885
-        ],
-        "assets/save.js": [
-          658
+          32539
         ],
         "assets/search-text.js": [
           770
@@ -306,7 +328,7 @@
           784
         ],
         "assets/settings.js": [
-          293092
+          280680
         ],
         "assets/shield.js": [
           271
@@ -315,7 +337,7 @@
           4198
         ],
         "assets/sidepanel.js": [
-          101778
+          102222
         ],
         "assets/square.js": [
           151
@@ -324,7 +346,7 @@
           4492
         ],
         "assets/storage.js": [
-          291846
+          192634
         ],
         "assets/switch.js": [
           3844
@@ -333,10 +355,13 @@
           3797
         ],
         "assets/sync.js": [
-          16441
+          8309
+        ],
+        "assets/tab-import.js": [
+          15557
         ],
         "assets/tailwind.css": [
-          155764
+          155823
         ],
         "assets/tailwind.js": [
           143499
@@ -348,7 +373,7 @@
           263
         ],
         "assets/theme.js": [
-          1363
+          791
         ],
         "assets/timer.js": [
           242
@@ -363,25 +388,25 @@
           24860
         ],
         "locales/ar.json": [
-          236174
+          238705
         ],
         "locales/es.json": [
-          164488
+          166209
         ],
         "locales/id.json": [
-          150247
+          151775
         ],
         "locales/pt-BR.json": [
-          159403
+          161017
         ],
         "locales/tr.json": [
-          156153
+          157800
         ],
         "manifest.json": [
-          2985
+          3247
         ],
         "src/account/index.html": [
-          3344
+          3498
         ],
         "src/assets/bluetab-avatar.png": [
           9352
@@ -504,10 +529,10 @@
           343
         ],
         "src/background/service-worker.js": [
-          134196
+          141798
         ],
         "src/blocked/index.html": [
-          1918
+          2071
         ],
         "src/content/brain-dump-modal.js": [
           13632
@@ -522,10 +547,10 @@
           25797
         ],
         "src/feeds/index.html": [
-          4362
+          4516
         ],
         "src/flow/index.html": [
-          3681
+          3905
         ],
         "src/newtab/app.html": [
           1178
@@ -534,10 +559,13 @@
           433
         ],
         "src/onboarding/index.html": [
-          2653
+          3518
         ],
         "src/options/index.html": [
-          5717
+          6179
+        ],
+        "src/quick-search/index.html": [
+          1392
         ],
         "src/scripts/theme-init.js": [
           716
@@ -549,10 +577,10 @@
           811
         ],
         "src/settings/index.html": [
-          6449
+          6920
         ],
         "src/sidepanel/index.html": [
-          4190
+          4667
         ]
       },
       "permissions": [
@@ -589,37 +617,37 @@
       ]
     },
     "firefox": {
-      "total": 4594263,
+      "total": 4644578,
       "assets": {
         "_locales/ar/messages.json": [
-          880
+          959
         ],
         "_locales/en/messages.json": [
-          645
+          711
         ],
         "_locales/es/messages.json": [
-          718
+          793
         ],
         "_locales/id/messages.json": [
-          672
+          741
         ],
         "_locales/pt_BR/messages.json": [
-          709
+          779
         ],
         "_locales/tr/messages.json": [
-          713
+          782
         ],
         "assets/AINoticeDialog.js": [
-          2118
+          2115
         ],
         "assets/AIPanel.js": [
-          368422
+          368804
         ],
         "assets/BrainDumpPanel.js": [
-          20460
+          20655
         ],
         "assets/ConfirmModal.js": [
-          1800
+          1833
         ],
         "assets/FeedIcon.js": [
           3165
@@ -628,49 +656,55 @@
           2671
         ],
         "assets/IntegrationReauthBanner.js": [
-          4290
+          4293
         ],
         "assets/NotionPagePicker.js": [
-          12063
+          11646
         ],
         "assets/PomodoroStatus.js": [
-          2691
+          2718
         ],
         "assets/ProUpgradeModal.js": [
-          96069
+          92337
         ],
         "assets/ReminderQuickPicker.js": [
           4606
         ],
         "assets/TeamsPanel.js": [
-          38010
+          38189
         ],
         "assets/TextSizeService.js": [
           3855
         ],
         "assets/UpgradeToProButton.js": [
-          13556
+          13554
         ],
         "assets/account.js": [
-          15216
+          15269
+        ],
+        "assets/adhd.js": [
+          100425
         ],
         "assets/ai-brain-dump-reminder-tools.js": [
-          5787
+          5905
         ],
         "assets/ai-flow-focus-tools.js": [
-          5055
-        ],
-        "assets/ai-group-naming.js": [
-          158887
+          5275
         ],
         "assets/ai-group-organizer.js": [
-          5899
+          5896
+        ],
+        "assets/ai-notice.js": [
+          6368
         ],
         "assets/ai-service.js": [
-          126247
+          126282
         ],
         "assets/arrow-left.js": [
           169
+        ],
+        "assets/auth-service.js": [
+          8067
         ],
         "assets/auto-archive.js": [
           93
@@ -682,7 +716,7 @@
           120
         ],
         "assets/blocked.js": [
-          8010
+          8071
         ],
         "assets/bluet-bridge-service.js": [
           13177
@@ -692,6 +726,15 @@
         ],
         "assets/bluetab-avatar.png": [
           9352
+        ],
+        "assets/brain-dump-lock.js": [
+          41554
+        ],
+        "assets/brain-dump-service.js": [
+          117483
+        ],
+        "assets/brain.js": [
+          581
         ],
         "assets/calendar.js": [
           261
@@ -711,9 +754,6 @@
         "assets/ellipsis-vertical.js": [
           355
         ],
-        "assets/extension-platform.js": [
-          2868
-        ],
         "assets/external-link.js": [
           255
         ],
@@ -721,25 +761,26 @@
           1954
         ],
         "assets/feeds.js": [
-          60705
+          60758
         ],
         "assets/file-text.js": [
           389
         ],
         "assets/floating-button-content-script.js": [
-          1456
-        ],
-        "assets/flow-storage.js": [
-          7199
+          20067
         ],
         "assets/flow.js": [
-          57579
+          57661,
+          906
         ],
         "assets/focus-service.js": [
-          7743
+          7482
         ],
         "assets/focus-site-access.js": [
           395
+        ],
+        "assets/focus-state.js": [
+          362
         ],
         "assets/folder-open.js": [
           296
@@ -748,10 +789,10 @@
           385
         ],
         "assets/group-menu-labels.js": [
-          15066
+          15052
         ],
         "assets/hard-focus-service.js": [
-          2789
+          2819
         ],
         "assets/history-aggregator.js": [
           51152
@@ -769,7 +810,7 @@
           2045
         ],
         "assets/index.js": [
-          56828,
+          60596,
           3516
         ],
         "assets/keyboard.js": [
@@ -806,7 +847,10 @@
           82
         ],
         "assets/newtabApp.js": [
-          11490
+          11519
+        ],
+        "assets/normalize.js": [
+          230
         ],
         "assets/offscreen-handlers.js": [
           2744
@@ -815,19 +859,19 @@
           517
         ],
         "assets/onboarding.js": [
-          20545
+          26020
         ],
         "assets/options-layout.css": [
           3701
         ],
         "assets/options-layout.js": [
-          46293
+          46242
         ],
         "assets/options.js": [
-          191057
+          191101
         ],
         "assets/organize-open-tabs.js": [
-          3233
+          3256
         ],
         "assets/pause.js": [
           215
@@ -848,10 +892,13 @@
           1110
         ],
         "assets/productivity.js": [
-          1950
+          1982
         ],
         "assets/project-tints.js": [
-          5886
+          5985
+        ],
+        "assets/protocol.js": [
+          138
         ],
         "assets/proxy.js": [
           112122
@@ -859,26 +906,29 @@
         "assets/purify.es.js": [
           64514
         ],
+        "assets/quickSearch.css": [
+          7865
+        ],
+        "assets/quickSearch.js": [
+          7257
+        ],
         "assets/release-changes-route.js": [
-          5615
+          6925
         ],
         "assets/reminder-service.js": [
-          6175
+          6161
         ],
         "assets/rss-notifications.js": [
-          39869
+          21369
         ],
         "assets/rss-service.js": [
-          62363
+          62349
         ],
         "assets/safe-regex.js": [
           304
         ],
         "assets/save-current-window-tabs.js": [
-          31670
-        ],
-        "assets/save.js": [
-          658
+          32315
         ],
         "assets/search-text.js": [
           770
@@ -893,7 +943,7 @@
           784
         ],
         "assets/settings.js": [
-          292960
+          280583
         ],
         "assets/shield.js": [
           271
@@ -902,7 +952,7 @@
           4198
         ],
         "assets/sidepanel.js": [
-          101778
+          102204
         ],
         "assets/square.js": [
           151
@@ -911,7 +961,7 @@
           4492
         ],
         "assets/storage.js": [
-          291846
+          192634
         ],
         "assets/switch.js": [
           3844
@@ -920,10 +970,13 @@
           3797
         ],
         "assets/sync.js": [
-          16370
+          11064
+        ],
+        "assets/tab-import.js": [
+          15548
         ],
         "assets/tailwind.css": [
-          155764
+          155823
         ],
         "assets/tailwind.js": [
           143499
@@ -935,7 +988,7 @@
           263
         ],
         "assets/theme.js": [
-          1363
+          791
         ],
         "assets/timer.js": [
           242
@@ -950,25 +1003,25 @@
           24860
         ],
         "locales/ar.json": [
-          236174
+          238705
         ],
         "locales/es.json": [
-          164488
+          166209
         ],
         "locales/id.json": [
-          150247
+          151775
         ],
         "locales/pt-BR.json": [
-          159403
+          161017
         ],
         "locales/tr.json": [
-          156153
+          157800
         ],
         "manifest.json": [
-          2930
+          3222
         ],
         "src/account/index.html": [
-          3344
+          3489
         ],
         "src/assets/bluetab-avatar.png": [
           9352
@@ -1088,10 +1141,10 @@
           36096
         ],
         "src/background/service-worker.js": [
-          130272
+          137860
         ],
         "src/blocked/index.html": [
-          1918
+          2071
         ],
         "src/content/brain-dump-modal.js": [
           13383
@@ -1106,10 +1159,10 @@
           25797
         ],
         "src/feeds/index.html": [
-          4362
+          4507
         ],
         "src/flow/index.html": [
-          3681
+          3896
         ],
         "src/newtab/app.html": [
           1178
@@ -1118,10 +1171,13 @@
           433
         ],
         "src/onboarding/index.html": [
-          2653
+          3509
         ],
         "src/options/index.html": [
-          5717
+          6170
+        ],
+        "src/quick-search/index.html": [
+          1383
         ],
         "src/scripts/theme-init.js": [
           716
@@ -1133,10 +1189,10 @@
           811
         ],
         "src/settings/index.html": [
-          6449
+          6911
         ],
         "src/sidepanel/index.html": [
-          4190
+          4658
         ]
       },
       "permissions": [

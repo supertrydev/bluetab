@@ -22,5 +22,8 @@
   },
   "commandBrainDump": {
     "message": "Guardar una idea en la bandeja de Brain Dump"
+  },
+  "commandQuickSearch": {
+    "message": "Abrir la búsqueda rápida"
   }
 }

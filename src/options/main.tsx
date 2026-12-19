@@ -1,14 +1,11 @@
-import { linkRestoredBrowserGroup } from '@/services/browser-tab-groups-for-save';
 import { RESTORE_FAILURE_KEY_PREFIX, type AddressFailure } from '@/platform/open-saved-address';
-import { removeRestoredTabs, restoreBrowserTabs } from '@/services/restore-browser-tabs';
+import { restoreSavedGroup } from '@/services/restore-saved-group';
 import { showSavedAddressFailures } from '@/components/saved-address-feedback';
-import { shouldShowGroupMemoryNotice, showGroupMemoryNotice } from '@/services/group-memory-notice';
 import { consumeManagerWelcome } from '@/services/manager-welcome';
 import { ManagerWelcome } from './components/ManagerWelcome';
 import { ManagerSidePanel } from './components/ManagerSidePanel';
 import { GroupMemoryNotice } from '@/components/GroupMemoryNotice';
 import { deleteGroupsWithUndo } from '@/services/group-deletion';
-import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AlertTriangle, Sparkles } from 'lucide-react';
@@ -28,8 +25,6 @@ import { AIGroupOrganizerService } from '../services/ai-group-organizer';
 import { OfflineReadingService } from '../services/offline-reading-service';
 import type { OfflineArticle, OfflineFailureRecord } from '../types/offline-reading';
 import { migrateFromPersistentState, loadCollapsedStates, saveGroupState, removeGroupState, cleanupOrphanedStates } from '../utils/collapsed-state';
-import { GroupMemoryStorageService } from '../utils/group-memory-storage';
-import { recordGroupActivity } from '../utils/group-activity';
 import usePinManagement from '../hooks/usePinManagement';
 import { AppSidebar } from '../components/app-sidebar';
 import { Button } from '../components/ui/button';
@@ -159,6 +154,19 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
     }, []);
 
     useEffect(() => {
+        if (!groups.length || activePage !== 'groups') return;
+        const url = new URL(window.location.href);
+        const id = url.searchParams.get('group');
+        if (!id) return;
+        const card = document.querySelector<HTMLElement>(`[data-group-card="${CSS.escape(id)}"]`);
+        if (!card) return;
+        card.scrollIntoView({ block: 'center' });
+        card.focus({ preventScroll: true });
+        url.searchParams.delete('group');
+        history.replaceState(null, '', url.href);
+    }, [groups, activePage]);
+
+    useEffect(() => {
         if (activePage === 'feeds') {
             window.location.replace(chrome.runtime.getURL('src/feeds/index.html'));
         }
@@ -169,7 +177,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
     const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
         const hash = window.location.hash;
         if (hash.startsWith('#project=')) {
-            return hash.replace('#project=', '');
+            return new URLSearchParams(hash.slice(1)).get('project');
         }
         return null;
     });
@@ -762,67 +770,15 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
     const restoreGroup = async (group: TabGroup) => {
         try {
-            const storedSettings = await Storage.get<Settings>('settings') || getDefaultSettings();
-            const showNotice = await shouldShowGroupMemoryNotice(storedSettings);
-            const restoreMode = storedSettings.restoreMode || 'smart';
-            const tabGroupRestoreMode = storedSettings.tabGroupRestoreMode || 'normal';
-
-            const currentTabs = await chrome.tabs.query({ currentWindow: true });
-            let shouldCreateNewWindow = false;
-
-            switch (restoreMode) {
-                case 'newWindow':
-                    shouldCreateNewWindow = true;
-                    break;
-                case 'currentWindow':
-                    shouldCreateNewWindow = false;
-                    break;
-                case 'smart': {
-                    const nonBlueTabTabs = currentTabs.filter(tab =>
-                        tab.url && !tab.url.includes('src/options/index.html') && !tab.url.includes('src/settings/index.html')
-                    );
-                    shouldCreateNewWindow = nonBlueTabTabs.length > 0;
-                    break;
-                }
-            }
-
-            const { createdTabIds, restoredIds, failures, targetWindowId } = await restoreBrowserTabs(group.tabs, {
-                newWindow: shouldCreateNewWindow,
-                focused: !showNotice,
-                active: false,
-            });
+            const { createdTabIds, restoredIds, failures, groupingFailed, updatedGroups } = await restoreSavedGroup(group);
             showSavedAddressFailures(failures);
             if (!restoredIds.size) return;
-
-            if (tabGroupRestoreMode === 'browserGroups' && createdTabIds.length > 0) {
-                try {
-                    await new Promise(resolve => setTimeout(resolve, 150));
-                    if (targetWindowId && !showNotice) {
-                        await chrome.windows.update(targetWindowId, { focused: true });
-                        await new Promise(resolve => setTimeout(resolve, 100));
-                    }
-                    const browserGroupId = await createBrowserTabGroup({ tabIds: createdTabIds }, { title: group.name });
-                    await linkRestoredBrowserGroup(browserGroupId, group);
-                } catch (groupError) {
-                    console.error('Failed to create tab group:', groupError);
-                    ToastManager.getInstance().warning(translate('options.manager.restoreGroupingFailed', { count: createdTabIds.length }));
-                }
+            if (groupingFailed) {
+                ToastManager.getInstance().warning(translate('options.manager.restoreGroupingFailed', { count: createdTabIds.length }));
             }
-
-            const restoreBehavior = storedSettings.restoreBehavior || 'removeFromList';
-            void recordGroupActivity(group.id);
-            if (restoreBehavior === 'removeFromList') {
-                if (storedSettings.groupMemoryEnabled !== false && storedSettings.groupMemoryAutoRemember !== false) {
-                    await GroupMemoryStorageService.rememberGroup(group);
-                }
-                const updatedGroups = removeRestoredTabs(groups, group.id, restoredIds);
-                await Storage.set('groups', updatedGroups);
-                setGroups(updatedGroups);
-                ToastManager.getInstance().success(translate(failures.length ? 'options.manager.restored' : 'options.manager.restoredAndRemoved', { count: restoredIds.size, name: isolateBidi(group.name) }));
-                if (!failures.length) await showGroupMemoryNotice(storedSettings);
-            } else {
-                ToastManager.getInstance().success(translate('options.manager.restored', { count: restoredIds.size, name: isolateBidi(group.name) }));
-            }
+            if (updatedGroups) setGroups(updatedGroups);
+            const message = updatedGroups && !failures.length ? 'options.manager.restoredAndRemoved' : 'options.manager.restored';
+            ToastManager.getInstance().success(translate(message, { count: restoredIds.size, name: isolateBidi(group.name) }));
             void maybeShowReviewPrompt();
         } catch (error) {
             ToastManager.getInstance().error(translate('feedback.failedToRestoreTabs', { message: isolateBidi((error as Error).message) }));

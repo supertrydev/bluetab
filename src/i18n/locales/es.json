@@ -1085,12 +1085,13 @@
       "showInManager": "Mostrar el panel lateral en el gestor",
       "toolbarAction": {
         "label": "Acción del icono de la barra de herramientas",
-        "description": "El atajo Abrir Bluetab (Alt+T de forma predeterminada) también usa esta acción.",
+        "description": "El atajo Abrir Bluetab también ejecuta esta acción.",
         "sidePanel": "Abrir el panel lateral",
         "manager": "Abrir el gestor",
         "saveWindow": "Guardar esta ventana",
         "brainDump": "Nota de Brain Dump",
-        "saveTab": "Guardar esta pestaña"
+        "saveTab": "Guardar esta pestaña",
+        "firefoxDefault": "En Firefox, el atajo predeterminado es Alt+T."
       }
     }
   },
@@ -1152,7 +1153,8 @@
       "projectsTitle": "Proyectos",
       "projectsBody": "Agrupa conjuntos relacionados dentro de proyectos. Es ideal para separar trabajo, proyectos personales e investigación.",
       "restoreTitle": "Restaurar",
-      "restoreBody": "Haz clic en cualquier grupo para restaurar todas sus pestañas de una vez."
+      "restoreBody": "Haz clic en cualquier grupo para restaurar todas sus pestañas de una vez.",
+      "quickSearch": "Pulsa {{shortcut}} para buscar pestañas abiertas y grupos guardados."
     },
     "done": {
       "title": "¡Todo listo!",
@@ -1225,6 +1227,24 @@
       "tip": "Cuando necesites terminar algo, pulsa Hard Focus en el panel lateral.",
       "settingsHint": "Puedes cambiarlo cuando quieras en Configuración → ADHD.",
       "saveError": "No se pudieron guardar tus preferencias. Inténtalo de nuevo."
+    },
+    "importStep": {
+      "title": "Importar pestañas guardadas",
+      "description": "Opcional. Elige un archivo de OneTab, Session Buddy, Toby, los marcadores de tu navegador o Bluetab. También puedes pegar enlaces o leer tus marcadores.",
+      "paste": "Pegar enlaces",
+      "onePerLine": "Pega un enlace por línea. Puedes pegar el texto de OneTab.",
+      "linkGroup": "Enlaces importados",
+      "preview": "Previsualizar enlaces",
+      "previewLabel": "Vista previa de importación",
+      "working": "Leyendo la importación…",
+      "found": "Se encontraron {{groups}} · {{tabs}}",
+      "imported": "Se importaron {{groups}} · {{tabs}}",
+      "nothing": "No hay pestañas nuevas para importar.",
+      "failed": "No se pudo completar la importación. Inténtalo de nuevo.",
+      "unreadable": "No se encontraron pestañas legibles ni datos de respaldo.",
+      "keepSettings": "Se mantienen tus ajustes actuales.",
+      "saveSession": "Guardar como grupos las {{tabs}} pestañas abiertas de {{windows}} ventanas",
+      "confirm": "Importar"
     }
   },
   "feedback": {
@@ -1659,7 +1679,7 @@
         },
         "shortcuts": {
           "question": "¿Cuáles son los atajos de teclado?",
-          "answer": "Consulta la pestaña Atajos de arriba para ver la lista completa. Los principales son Alt+S para guardar, Alt+Q para Brain Dump y Alt+B para abrir el administrador."
+          "answer": "Consulta la pestaña Atajos de arriba para ver la lista completa. Los principales son Alt+S para guardar, Alt+Q para Brain Dump y Alt+B para abrir el administrador. Pulsa Alt+K para buscar pestañas abiertas y grupos guardados."
         },
         "reminders": {
           "question": "¿Cómo establezco un recordatorio para un grupo?",
@@ -1674,12 +1694,13 @@
           "answer": "Bluetab compara la memoria libre de tu ordenador antes de cerrar las pestañas y unos segundos después. Otras aplicaciones pueden afectar al resultado, por lo que se muestra como una estimación y solo cuando la diferencia es clara."
         }
       },
-      "shortcutIntro": "Estos atajos de teclado funcionan en todo el sistema mientras Bluetab está instalado. En navegadores basados en Chromium puedes personalizarlos en {{path}}.",
+      "shortcutIntro": "Usa estos atajos cuando el navegador esté activo.",
       "shortcutActions": {
         "openBluetab": "Abrir Bluetab",
         "saveAllTabs": "Guardar todas las pestañas",
         "openBrainDump": "Abrir Brain Dump",
-        "openManager": "Abrir administrador"
+        "openManager": "Abrir administrador",
+        "assign": "Asignar un atajo"
       },
       "feedback": {
         "supportTitle": "¿Necesitas ayuda?",
@@ -3534,6 +3555,26 @@
       "releases": "Notas de la versión",
       "connect": "Conecta Bluetab a tu aplicación de IA",
       "feedback": "Informa de un error o solicita una función"
+    }
+  },
+  "quickSearch": {
+    "title": "Búsqueda rápida",
+    "placeholder": "Buscar pestañas, grupos y proyectos",
+    "recentTabs": "Pestañas recientes",
+    "recentGroups": "Grupos recientes",
+    "results": "Resultados",
+    "empty": "No hay pestañas ni grupos recientes.",
+    "noResults": "Sin resultados.",
+    "loading": "Cargando pestañas y grupos…",
+    "opening": "Abriendo…",
+    "keys": "↑ ↓ Mover · Enter Abrir · Ctrl/⌘ + Enter Restaurar grupo · Esc Cerrar",
+    "failed": "No se pudo completar la acción. Inténtalo de nuevo.",
+    "groupingFailed": "Las pestañas se abrieron. El navegador no pudo agruparlas.",
+    "source": {
+      "open": "Pestaña abierta",
+      "saved": "Pestaña guardada",
+      "group": "Grupo guardado",
+      "project": "Proyecto"
     }
   }
 }

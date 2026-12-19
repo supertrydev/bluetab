@@ -1086,12 +1086,13 @@ export const EN_RESOURCES = {
       "showInManager": "Show the side panel in the manager",
       "toolbarAction": {
         "label": "Toolbar icon action",
-        "description": "The Open Bluetab shortcut (Alt+T by default) also uses this action.",
+        "description": "This action also runs when you use the Open Bluetab shortcut.",
         "sidePanel": "Open the side panel",
         "manager": "Open the manager",
         "saveWindow": "Save this window",
         "brainDump": "Brain Dump note",
-        "saveTab": "Save this tab"
+        "saveTab": "Save this tab",
+        "firefoxDefault": "Alt+T is the Firefox default."
       }
     }
   },
@@ -1153,7 +1154,8 @@ export const EN_RESOURCES = {
       "projectsTitle": "Projects",
       "projectsBody": "Nest related groups into projects. Perfect for separating work, side projects, and research.",
       "restoreTitle": "Restore",
-      "restoreBody": "Click any group to restore all its tabs in one shot."
+      "restoreBody": "Click any group to restore all its tabs in one shot.",
+      "quickSearch": "Press {{shortcut}} to search open tabs and saved groups."
     },
     "done": {
       "title": "You're all set!",
@@ -1226,6 +1228,24 @@ export const EN_RESOURCES = {
       "tip": "When you need to finish something, press Hard Focus in the side panel.",
       "settingsHint": "You can change this anytime in Settings \u2192 ADHD.",
       "saveError": "Could not save your preferences. Try again."
+    },
+    "importStep": {
+      "title": "Import saved tabs",
+      "description": "Optional. Choose a file from OneTab, Session Buddy, Toby, your browser bookmarks, or Bluetab. You can also paste links or read your bookmarks.",
+      "paste": "Paste links",
+      "onePerLine": "Paste one link per line. OneTab text works here.",
+      "linkGroup": "Imported links",
+      "preview": "Preview links",
+      "previewLabel": "Import preview",
+      "working": "Reading import\u2026",
+      "found": "Found {{groups}} \u00b7 {{tabs}}",
+      "imported": "Imported {{groups}} \u00b7 {{tabs}}",
+      "nothing": "There are no new tabs to import.",
+      "failed": "Could not finish the import. Try again.",
+      "unreadable": "This file or list has no readable tabs or backup data.",
+      "keepSettings": "Your current settings stay in place.",
+      "saveSession": "Save {{tabs}} open tabs from {{windows}} windows as groups",
+      "confirm": "Import"
     }
   },
   "feedback": {
@@ -1660,7 +1680,7 @@ export const EN_RESOURCES = {
         },
         "shortcuts": {
           "question": "What are the keyboard shortcuts?",
-          "answer": "Check the Shortcuts tab above for a full list of keyboard shortcuts. Key ones: Alt+S to save, Alt+Q for Brain Dump, and Alt+B to open the manager."
+          "answer": "Check the Shortcuts tab above for a full list of keyboard shortcuts. Key ones: Alt+S to save, Alt+Q for Brain Dump, and Alt+B to open the manager. Press Alt+K to search open tabs and saved groups."
         },
         "reminders": {
           "question": "How do I set a reminder for a group?",
@@ -1675,12 +1695,13 @@ export const EN_RESOURCES = {
           "answer": "Bluetab compares your computer\u2019s free memory before and a few seconds after the tabs close. Other apps can affect the result, so it is shown as an estimate and only when the difference is clear."
         }
       },
-      "shortcutIntro": "These keyboard shortcuts work system-wide while Bluetab is installed. In Chromium-based browsers, you can customize them at {{path}}.",
+      "shortcutIntro": "Use these shortcuts when your browser is active.",
       "shortcutActions": {
         "openBluetab": "Open Bluetab",
         "saveAllTabs": "Save All Tabs",
         "openBrainDump": "Open Brain Dump",
-        "openManager": "Open Manager"
+        "openManager": "Open Manager",
+        "assign": "Set a shortcut"
       },
       "feedback": {
         "supportTitle": "Need help?",
@@ -3535,6 +3556,26 @@ export const EN_RESOURCES = {
       "releases": "Release notes",
       "connect": "Connect Bluetab to your AI app",
       "feedback": "Report a bug or request a feature"
+    }
+  },
+  "quickSearch": {
+    "title": "Quick search",
+    "placeholder": "Search tabs, groups, and projects",
+    "recentTabs": "Recent tabs",
+    "recentGroups": "Recent groups",
+    "results": "Results",
+    "empty": "No recent tabs or groups.",
+    "noResults": "No matches.",
+    "loading": "Loading tabs and groups\u2026",
+    "opening": "Opening\u2026",
+    "keys": "\u2191 \u2193 Move \u00b7 Enter Open \u00b7 Ctrl/\u2318 + Enter Restore group \u00b7 Esc Close",
+    "failed": "Could not finish. Try again.",
+    "groupingFailed": "Tabs opened. The browser could not group them.",
+    "source": {
+      "open": "Open tab",
+      "saved": "Saved tab",
+      "group": "Saved group",
+      "project": "Project"
     }
   }
 } as const;

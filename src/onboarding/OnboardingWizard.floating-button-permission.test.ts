@@ -22,6 +22,11 @@ describe('OnboardingWizard onboarding steps', () => {
     expect(source.indexOf("id: 'sidepanel'")).toBeLessThan(source.indexOf("id: 'save'"));
   });
 
+  it('offers the optional import step immediately after saving', () => {
+    expect(source).toMatch(/id: 'save'[\s\S]*?content: <SaveContent \/>,\s*},\s*{\s*id: 'import'/);
+    expect(source).toContain('content: <ImportStep />');
+  });
+
   it('syncs the floating button content script after the permission is granted', () => {
     expect(source).toContain("FLOATING_BUTTON_SYNC_CONTENT_SCRIPT");
   });

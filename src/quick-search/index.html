@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bluetab</title>
+</head>
+<body hidden>
+  <main>
+    <div class="search-field">
+      <span class="search-icon" aria-hidden="true"></span>
+      <input id="query" dir="auto" type="text" role="combobox" aria-autocomplete="list" aria-controls="results"
+             aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="256">
+    </div>
+    <div id="results" role="listbox" hidden></div>
+    <div id="status" role="status"></div>
+    <div id="actions" hidden></div>
+    <footer></footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -37,6 +37,11 @@
     {
       "resources": ["src/assets/*", "src/blocked/*", "src/onboarding/*"],
       "matches": ["http://*/*", "https://*/*"]
+    },
+    {
+      "resources": ["src/quick-search/index.html"],
+      "matches": ["http://*/*", "https://*/*"],
+      "use_dynamic_url": true
     }
   ],
   "omnibox": {
@@ -69,9 +74,6 @@
   "options_page": "src/options/index.html",
   "commands": {
     "_execute_action": {
-      "suggested_key": {
-        "default": "Alt+T"
-      },
       "description": "__MSG_commandActivate__"
     },
     "save-all-tabs": {
@@ -91,6 +93,12 @@
         "default": "Alt+B"
       },
       "description": "__MSG_commandOpenManager__"
+    },
+    "quick-search": {
+      "suggested_key": {
+        "default": "Alt+K"
+      },
+      "description": "__MSG_commandQuickSearch__"
     },
     "brain-dump": {
       "suggested_key": {

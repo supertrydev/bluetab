@@ -1,10 +1,11 @@
-import { openShortcutSettings, SHORTCUTS_SETTINGS_LABEL } from '@/platform/extension-platform';
+import { IS_FIREFOX } from '@/platform/browser-target';
+import { QUICK_SEARCH_OPEN } from '@/quick-search/protocol';
+import { openShortcutSettings } from '@/platform/extension-platform';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ChevronDown, BookOpen, ExternalLink, HelpCircle, Keyboard, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { t as translate } from '@/i18n';
-import { isolateBidi } from '@/i18n/bidi';
 import { Storage } from '../../utils/storage';
 import { SUPPORT_EMAIL } from '@/utils/support-contact';
 import { getReleaseChangesVersion } from '@/utils/release-changes-route';
@@ -69,12 +70,12 @@ const FAQ_ITEMS = [
 ];
 
 // Keyboard shortcuts data
-const SHORTCUTS_SETTINGS_URL = SHORTCUTS_SETTINGS_LABEL;
 const SHORTCUTS = [
-  { keys: ['Alt', 'T'], actionKey: 'options.helpPage.shortcutActions.openBluetab' },
+  { keys: IS_FIREFOX ? ['Alt', 'T'] : [], actionKey: 'options.helpPage.shortcutActions.openBluetab' },
   { keys: ['Alt', 'S'], actionKey: 'options.helpPage.shortcutActions.saveAllTabs' },
   { keys: ['Alt', 'Q'], actionKey: 'options.helpPage.shortcutActions.openBrainDump' },
   { keys: ['Alt', 'B'], actionKey: 'options.helpPage.shortcutActions.openManager' },
+  { keys: ['Alt', 'K'], actionKey: 'quickSearch.title', open: true },
 ];
 
 const CHANGELOG = [
@@ -247,9 +248,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
             <Tabs.Content value="shortcuts" className="py-4">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-                  {t('options.helpPage.shortcutIntro', {
-                    path: isolateBidi(SHORTCUTS_SETTINGS_URL, 'ltr'),
-                  })}
+                  {t('options.helpPage.shortcutIntro')}
                 </p>
                 {/* chrome:// pages cannot be opened from an <a href>; see openShortcutSettings. */}
                 <button
@@ -263,13 +262,21 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                 </button>
               </div>
               <div className="grid grid-cols-1 manager-sm:grid-cols-2 gap-3">
-                {SHORTCUTS.map(({ keys, actionKey }) => (
+                {SHORTCUTS.map(({ keys, actionKey, open }) => (
                   <div
                     key={actionKey}
                     className="flex items-center justify-between gap-3 rounded-md bg-muted px-4 py-3"
                   >
-                    <span className="text-sm">{translate(actionKey)}</span>
+                    {open ? (
+                      <button type="button" className="text-sm text-primary hover:underline"
+                        onClick={() => { void chrome.runtime.sendMessage({ action: QUICK_SEARCH_OPEN }).catch(() => {}); }}>
+                        {translate(actionKey)}
+                      </button>
+                    ) : <span className="text-sm">{translate(actionKey)}</span>}
                     <div className="flex items-center gap-1">
+                      {!keys.length && <button type="button" className="text-xs text-primary hover:underline" onClick={openShortcutSettings}>
+                        {t('options.helpPage.shortcutActions.assign')}
+                      </button>}
                       {keys.map((k, i) => (
                         <Fragment key={k}>
                           {i > 0 && <span className="text-muted-foreground text-xs">+</span>}

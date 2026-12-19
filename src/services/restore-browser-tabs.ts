@@ -13,11 +13,15 @@ export async function restoreBrowserTabs(tabs: TabItem[], {
     newWindow = false,
     focused = true,
     active,
+    windowId,
+    incognito,
     apis = defaultApis,
 }: {
     newWindow?: boolean;
     focused?: boolean;
     active?: boolean;
+    windowId?: number;
+    incognito?: boolean;
     apis?: RestoreBrowserTabsApis;
 } = {}) {
     const createdTabIds: number[] = [];
@@ -29,14 +33,15 @@ export async function restoreBrowserTabs(tabs: TabItem[], {
     for (const tab of tabs) {
         const result = await tryOpenSavedAddress(tab.url, async () => {
             if (newWindow && !windowCreated) {
-                const window = await apis.createWindow({ url: tab.url, focused });
+                const window = await apis.createWindow({ url: tab.url, focused, ...(incognito && { incognito }) });
                 targetWindowId = window.id;
                 windowCreated = true;
                 return window.tabs?.[0]?.id;
             }
+            const destination = windowCreated ? targetWindowId : windowId;
             const opened = await apis.createTab({
                 url: tab.url,
-                ...(windowCreated && { windowId: targetWindowId }),
+                ...(destination !== undefined && { windowId: destination }),
                 ...(active !== undefined && { active }),
             });
             return opened.id;

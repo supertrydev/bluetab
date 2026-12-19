@@ -1,3 +1,4 @@
+import { IS_FIREFOX } from '@/platform/browser-target';
 import { useTranslation } from 'react-i18next';
 import { PanelRight } from 'lucide-react';
 import { Label } from '@/components/ui/label';
@@ -52,6 +53,7 @@ export function SidePanelSettings(props: SettingsSectionProps) {
                                 </Select>
                                 <p id="toolbar-action-description" className="text-sm text-text-muted">
                                     {t('settings.sidePanel.toolbarAction.description')}
+                                    {IS_FIREFOX && ' ' + t('settings.sidePanel.toolbarAction.firefoxDefault')}
                                 </p>
                             </div>
                         )}

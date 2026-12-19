@@ -53,6 +53,7 @@ describe('localized extension manifest copy', () => {
       commandSaveCurrentTab: { message: 'حفظ الصفحة الحالية' },
       commandRestoreLastGroup: { message: 'استعادة آخر مجموعة' },
       commandOpenManager: { message: 'فتح مدير Bluetab' },
+      commandQuickSearch: { message: 'فتح البحث السريع' },
       commandBrainDump: { message: 'احفظ فكرة في صندوق وارد Brain Dump' },
     });
   });

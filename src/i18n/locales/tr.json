@@ -1085,12 +1085,13 @@
       "showInManager": "Yan paneli yöneticide göster",
       "toolbarAction": {
         "label": "Araç çubuğu simgesinin işlevi",
-        "description": "Bluetab’ı Aç kısayolu (varsayılan olarak Alt+T) da bu eylemi kullanır.",
+        "description": "Bluetab’ı Aç kısayolu da bu işlemi yapar.",
         "sidePanel": "Yan paneli aç",
         "manager": "Yöneticiyi aç",
         "saveWindow": "Bu pencereyi kaydet",
         "brainDump": "Brain Dump notu",
-        "saveTab": "Bu sekmeyi kaydet"
+        "saveTab": "Bu sekmeyi kaydet",
+        "firefoxDefault": "Firefox’ta varsayılan kısayol Alt+T."
       }
     }
   },
@@ -1152,7 +1153,8 @@
       "projectsTitle": "Projeler",
       "projectsBody": "İlgili grupları projelerin içinde topla. İş, yan projeler ve araştırmayı ayırmak için idealdir.",
       "restoreTitle": "Geri yükle",
-      "restoreBody": "Tüm sekmeleri tek seferde geri yüklemek için herhangi bir gruba tıkla."
+      "restoreBody": "Tüm sekmeleri tek seferde geri yüklemek için herhangi bir gruba tıkla.",
+      "quickSearch": "Açık sekmeleri ve kayıtlı grupları aramak için {{shortcut}} tuşlarına bas."
     },
     "done": {
       "title": "Her şey hazır!",
@@ -1225,6 +1227,24 @@
       "tip": "Bir işi bitirmen gerektiğinde yan panelde Hard Focus’a bas.",
       "settingsHint": "Bunu istediğin zaman Ayarlar → ADHD bölümünden değiştirebilirsin.",
       "saveError": "Tercihlerin kaydedilemedi. Tekrar dene."
+    },
+    "importStep": {
+      "title": "Kayıtlı sekmeleri içe aktar",
+      "description": "İsteğe bağlı. OneTab, Session Buddy, Toby, tarayıcı yer imleri veya Bluetab dosyası seç. Bağlantı da yapıştırabilirsin.",
+      "paste": "Bağlantıları yapıştır",
+      "onePerLine": "Her satıra bir bağlantı yapıştır. OneTab metnini de kullanabilirsin.",
+      "linkGroup": "İçe aktarılan bağlantılar",
+      "preview": "Bağlantıları önizle",
+      "previewLabel": "İçe aktarma önizlemesi",
+      "working": "İçe aktarma okunuyor…",
+      "found": "{{groups}} · {{tabs}} bulundu",
+      "imported": "{{groups}} · {{tabs}} içe aktarıldı",
+      "nothing": "İçe aktarılacak yeni sekme yok.",
+      "failed": "İçe aktarma tamamlanamadı. Tekrar dene.",
+      "unreadable": "Okunabilir sekme veya yedek bulunamadı.",
+      "keepSettings": "Mevcut ayarların korunur.",
+      "saveSession": "{{windows}} penceredeki {{tabs}} açık sekmeyi grup olarak kaydet",
+      "confirm": "İçe aktar"
     }
   },
   "feedback": {
@@ -1659,7 +1679,7 @@
         },
         "shortcuts": {
           "question": "Klavye kısayolları neler?",
-          "answer": "Tüm kısayolların listesi için yukarıdaki Kısayollar sekmesine bak. Önemli olanlar: kaydetmek için Alt+S, Brain Dump için Alt+Q ve yöneticiyi açmak için Alt+B."
+          "answer": "Tüm kısayolların listesi için yukarıdaki Kısayollar sekmesine bak. Önemli olanlar: kaydetmek için Alt+S, Brain Dump için Alt+Q ve yöneticiyi açmak için Alt+B. Açık sekmeleri ve kayıtlı grupları aramak için Alt+K tuşlarına bas."
         },
         "reminders": {
           "question": "Bir grup için hatırlatıcı nasıl ayarlarım?",
@@ -1674,12 +1694,13 @@
           "answer": "Bluetab, sekmeler kapanmadan önceki ve kapandıktan birkaç saniye sonraki boş bilgisayar belleğini karşılaştırır. Diğer uygulamalar sonucu etkileyebildiği için bu değer tahmini olarak ve yalnızca fark belirgin olduğunda gösterilir."
         }
       },
-      "shortcutIntro": "Bluetab kurulu olduğu sürece bu klavye kısayolları sistem genelinde çalışır. Chromium tabanlı tarayıcılarda bunları {{path}} adresinden özelleştirebilirsin.",
+      "shortcutIntro": "Tarayıcın açık ve etkin olduğunda bu kısayolları kullan.",
       "shortcutActions": {
         "openBluetab": "Bluetab'i Aç",
         "saveAllTabs": "Tüm Sekmeleri Kaydet",
         "openBrainDump": "Brain Dump'i Aç",
-        "openManager": "Yöneticiyi Aç"
+        "openManager": "Yöneticiyi Aç",
+        "assign": "Kısayol ata"
       },
       "feedback": {
         "supportTitle": "Yardım mı lazım?",
@@ -3534,6 +3555,26 @@
       "releases": "Sürüm notları",
       "connect": "Bluetab’i yapay zekâ uygulamana bağla",
       "feedback": "Hata bildir veya özellik öner"
+    }
+  },
+  "quickSearch": {
+    "title": "Hızlı arama",
+    "placeholder": "Sekme, grup ve proje ara",
+    "recentTabs": "Son sekmeler",
+    "recentGroups": "Son gruplar",
+    "results": "Sonuçlar",
+    "empty": "Son kullanılan sekme veya grup yok.",
+    "noResults": "Sonuç yok.",
+    "loading": "Sekmeler ve gruplar yükleniyor…",
+    "opening": "Açılıyor…",
+    "keys": "↑ ↓ Gezin · Enter Aç · Ctrl/⌘ + Enter Grubu geri yükle · Esc Kapat",
+    "failed": "İşlem tamamlanamadı. Tekrar dene.",
+    "groupingFailed": "Sekmeler açıldı. Tarayıcı onları gruplayamadı.",
+    "source": {
+      "open": "Açık sekme",
+      "saved": "Kayıtlı sekme",
+      "group": "Kayıtlı grup",
+      "project": "Proje"
     }
   }
 }

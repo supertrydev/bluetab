@@ -126,18 +126,10 @@ async function openImport(content: string, groups?: TabGroup[]) {
   await act(async () => root.render(manualBackup(groups)));
   await act(async () => button('Import Backup').click());
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input[type=file]')!;
-  Object.defineProperty(input, 'files', { value: [new File([content], 'backup.json')] });
-  const readAsText = FileReader.prototype.readAsText;
-  await act(async () => {
-    const loaded = new Promise<void>(resolve => {
-      jest.spyOn(FileReader.prototype, 'readAsText').mockImplementationOnce(function (this: FileReader, blob) {
-        this.addEventListener('loadend', () => resolve(), { once: true });
-        readAsText.call(this, blob);
-      });
-    });
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    await loaded;
-  });
+  // jsdom has no File.text().
+  const chosen = Object.assign(new File([content], 'backup.json'), { text: async () => content });
+  Object.defineProperty(input, 'files', { value: [chosen] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
   return document.querySelector<HTMLElement>('[role="dialog"]')!;
 }
 

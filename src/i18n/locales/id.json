@@ -1085,12 +1085,13 @@
       "showInManager": "Tampilkan panel samping di pengelola",
       "toolbarAction": {
         "label": "Tindakan ikon bilah alat",
-        "description": "Pintasan Buka Bluetab (Alt+T secara default) juga menggunakan tindakan ini.",
+        "description": "Pintasan Buka Bluetab juga menjalankan tindakan ini.",
         "sidePanel": "Buka panel samping",
         "manager": "Buka pengelola",
         "saveWindow": "Simpan jendela ini",
         "brainDump": "Catatan Brain Dump",
-        "saveTab": "Simpan tab ini"
+        "saveTab": "Simpan tab ini",
+        "firefoxDefault": "Pintasan bawaan Firefox adalah Alt+T."
       }
     }
   },
@@ -1152,7 +1153,8 @@
       "projectsTitle": "Proyek",
       "projectsBody": "Masukkan grup terkait ke dalam proyek. Cocok untuk memisahkan pekerjaan, proyek sampingan, dan riset.",
       "restoreTitle": "Pulihkan",
-      "restoreBody": "Klik grup untuk memulihkan semua tab sekaligus."
+      "restoreBody": "Klik grup untuk memulihkan semua tab sekaligus.",
+      "quickSearch": "Tekan {{shortcut}} untuk mencari tab terbuka dan grup tersimpan."
     },
     "done": {
       "title": "Semuanya siap!",
@@ -1225,6 +1227,24 @@
       "tip": "Saat kamu perlu menyelesaikan sesuatu, tekan Hard Focus di panel samping.",
       "settingsHint": "Kamu bisa mengubahnya kapan saja di Pengaturan → ADHD.",
       "saveError": "Preferensimu tidak dapat disimpan. Coba lagi."
+    },
+    "importStep": {
+      "title": "Impor tab tersimpan",
+      "description": "Opsional. Pilih file dari OneTab, Session Buddy, Toby, bookmark browser, atau Bluetab. Kamu juga bisa menempelkan tautan atau membaca bookmark.",
+      "paste": "Tempel tautan",
+      "onePerLine": "Tempel satu tautan per baris. Teks OneTab juga bisa digunakan.",
+      "linkGroup": "Tautan impor",
+      "preview": "Pratinjau tautan",
+      "previewLabel": "Pratinjau impor",
+      "working": "Membaca data impor…",
+      "found": "Ditemukan {{groups}} · {{tabs}}",
+      "imported": "Diimpor {{groups}} · {{tabs}}",
+      "nothing": "Tidak ada tab baru untuk diimpor.",
+      "failed": "Impor tidak selesai. Coba lagi.",
+      "unreadable": "Tidak ditemukan tab atau data cadangan yang dapat dibaca.",
+      "keepSettings": "Setelan saat ini tetap digunakan.",
+      "saveSession": "Simpan {{tabs}} tab terbuka dari {{windows}} jendela sebagai grup",
+      "confirm": "Impor"
     }
   },
   "feedback": {
@@ -1659,7 +1679,7 @@
         },
         "shortcuts": {
           "question": "Apa saja pintasan keyboardnya?",
-          "answer": "Lihat tab Pintasan di atas untuk daftar lengkap. Pintasan utama: Alt+S untuk menyimpan, Alt+Q untuk Brain Dump, dan Alt+B untuk membuka pengelola."
+          "answer": "Lihat tab Pintasan di atas untuk daftar lengkap. Pintasan utama: Alt+S untuk menyimpan, Alt+Q untuk Brain Dump, dan Alt+B untuk membuka pengelola. Tekan Alt+K untuk mencari tab terbuka dan grup tersimpan."
         },
         "reminders": {
           "question": "Bagaimana cara mengatur pengingat untuk grup?",
@@ -1674,12 +1694,13 @@
           "answer": "Bluetab membandingkan memori kosong komputermu sebelum tab ditutup dan beberapa detik sesudahnya. Aplikasi lain dapat memengaruhi hasilnya, jadi hasil ditampilkan sebagai perkiraan dan hanya jika perbedaannya jelas."
         }
       },
-      "shortcutIntro": "Pintasan keyboard ini berfungsi di seluruh sistem selama Bluetab terpasang. Di browser berbasis Chromium, Anda dapat menyesuaikannya di {{path}}.",
+      "shortcutIntro": "Gunakan pintasan ini saat browser aktif.",
       "shortcutActions": {
         "openBluetab": "Buka Bluetab",
         "saveAllTabs": "Simpan Semua Tab",
         "openBrainDump": "Buka Brain Dump",
-        "openManager": "Buka Pengelola"
+        "openManager": "Buka Pengelola",
+        "assign": "Atur pintasan"
       },
       "feedback": {
         "supportTitle": "Butuh bantuan?",
@@ -3534,6 +3555,26 @@
       "releases": "Catatan rilis",
       "connect": "Hubungkan Bluetab ke aplikasi AI-mu",
       "feedback": "Laporkan bug atau usulkan fitur"
+    }
+  },
+  "quickSearch": {
+    "title": "Pencarian cepat",
+    "placeholder": "Cari tab, grup, dan proyek",
+    "recentTabs": "Tab terbaru",
+    "recentGroups": "Grup terbaru",
+    "results": "Hasil",
+    "empty": "Tidak ada tab atau grup terbaru.",
+    "noResults": "Tidak ada hasil.",
+    "loading": "Memuat tab dan grup…",
+    "opening": "Membuka…",
+    "keys": "↑ ↓ Pindah · Enter Buka · Ctrl/⌘ + Enter Pulihkan grup · Esc Tutup",
+    "failed": "Tindakan tidak selesai. Coba lagi.",
+    "groupingFailed": "Tab sudah dibuka. Browser tidak dapat mengelompokkannya.",
+    "source": {
+      "open": "Tab terbuka",
+      "saved": "Tab tersimpan",
+      "group": "Grup tersimpan",
+      "project": "Proyek"
     }
   }
 }

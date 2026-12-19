@@ -22,5 +22,8 @@
   },
   "commandBrainDump": {
     "message": "Capture a thought to Brain Dump Inbox"
+  },
+  "commandQuickSearch": {
+    "message": "Open Quick Search"
   }
 }

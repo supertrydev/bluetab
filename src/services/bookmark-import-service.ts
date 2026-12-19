@@ -30,15 +30,15 @@ export function parseChromeBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]):
  * Parse a Netscape Bookmark Format HTML file into our common BookmarkNode tree.
  * Handles Chrome, Firefox, Edge and Safari exports.
  */
-export function parseBookmarkHTML(html: string): BookmarkNode[] {
+export function parseBookmarkHTML(html: string, onSkipped?: (url: string) => void): BookmarkNode[] {
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, 'text/html');
     const rootDL = doc.querySelector('dl');
     if (!rootDL) return [];
-    return parseDL(rootDL);
+    return parseDL(rootDL, onSkipped);
 }
 
-function parseDL(dl: Element): BookmarkNode[] {
+function parseDL(dl: Element, onSkipped?: (url: string) => void): BookmarkNode[] {
     const nodes: BookmarkNode[] = [];
     const children = Array.from(dl.children);
     let i = 0;
@@ -63,7 +63,7 @@ function parseDL(dl: Element): BookmarkNode[] {
                 nodes.push({
                     id: crypto.randomUUID(),
                     title: h3.textContent?.trim() || 'Folder',
-                    children: subDL ? parseDL(subDL) : [],
+                    children: subDL ? parseDL(subDL, onSkipped) : [],
                 });
             } else if (a) {
                 const href = a.getAttribute('href') || '';
@@ -74,6 +74,8 @@ function parseDL(dl: Element): BookmarkNode[] {
                         title: a.textContent?.trim() || 'Untitled',
                         url: href,
                     });
+                } else {
+                    onSkipped?.(href);
                 }
             }
         }

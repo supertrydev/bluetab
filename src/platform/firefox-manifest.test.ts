@@ -51,18 +51,22 @@ describe('toFirefoxManifest', () => {
     expect(Object.keys(firefox.icons)).toEqual(expect.arrayContaining(['16', '32', '48', '128']));
   });
 
-  it('keeps everything else (version, commands, optional permissions) unchanged', () => {
+  it('keeps version, optional permissions and the regular commands unchanged', () => {
     expect(firefox.version).toBe(chromeManifest.version);
-    expect(firefox.commands).toEqual(chromeManifest.commands);
+    for (const [name, command] of Object.entries(chromeManifest.commands)) {
+      if (name !== '_execute_action') expect(firefox.commands[name]).toEqual(command);
+    }
     expect(firefox.optional_permissions).toEqual(chromeManifest.optional_permissions);
     expect(firefox.optional_host_permissions).toEqual(chromeManifest.optional_host_permissions);
   });
 
-  it('binds Alt+T to the toolbar action in both browsers', () => {
-    for (const { commands } of [chromeManifest, firefox]) {
-      expect(commands._execute_action?.suggested_key).toEqual({ default: 'Alt+T' });
-      expect(commands['open-side-panel']).toBeUndefined();
-    }
+  it('keeps Chrome within its four suggested shortcuts and keeps the Firefox toolbar default', () => {
+    expect(Object.values(chromeManifest.commands).filter(command => (command as { suggested_key?: unknown }).suggested_key).length).toBeLessThanOrEqual(4);
+    expect(chromeManifest.commands._execute_action.suggested_key).toBeUndefined();
+    expect(firefox.commands._execute_action.suggested_key).toEqual({ default: 'Alt+T' });
+    expect(chromeManifest.commands['quick-search'].suggested_key).toEqual({ default: 'Alt+K' });
+    expect(firefox.commands['quick-search']).toEqual(chromeManifest.commands['quick-search']);
+    expect(firefox.web_accessible_resources.every((entry: Record<string, unknown>) => !entry.use_dynamic_url)).toBe(true);
   });
 
   it('adds bluet.in access so Share works without CORS (Firefox origin is random per install)', () => {

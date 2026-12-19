@@ -22,5 +22,8 @@
   },
   "commandBrainDump": {
     "message": "Bir düşünceyi Brain Dump gelen kutusuna kaydet"
+  },
+  "commandQuickSearch": {
+    "message": "Hızlı aramayı aç"
   }
 }
