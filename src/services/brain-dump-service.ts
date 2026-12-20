@@ -336,19 +336,25 @@ export class BrainDumpService {
 
   /** Remove an entry by id. Returns the full new array. */
   static async delete(id: string): Promise<BrainDumpEntry[]> {
-    const { entryToDelete, next } = await withInboxWriteLock(async () => {
+    return this.deleteMany([id]);
+  }
+
+  /** Remove several entries in one write. Returns the full new array. */
+  static async deleteMany(ids: readonly string[]): Promise<BrainDumpEntry[]> {
+    const { deleted, next } = await withInboxWriteLock(async () => {
       const current = await BrainDumpService.list({ throwOnError: true });
-      const entryToDelete = current.find((e) => e.id === id);
-      const next = current.filter((e) => e.id !== id);
+      const deleted = current.filter((e) => ids.includes(e.id));
+      const next = current.filter((e) => !ids.includes(e.id));
       await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
-      await ReminderService.deletePendingForNote(id);
-      return { entryToDelete, next };
+      for (const id of ids) await ReminderService.deletePendingForNote(id);
+      return { deleted, next };
     });
 
-    // Also delete from Notion if brain dump destination is configured
-    if (entryToDelete) {
-      void BrainDumpService.deleteFromNotion(entryToDelete);
-    }
+    // Also delete from Notion if brain dump destination is configured. One at a
+    // time: Notion limits how many requests it accepts per second.
+    void trackUpdateWork(async () => {
+      for (const entry of deleted) await BrainDumpService.deleteFromNotion(entry);
+    });
 
     return next;
   }

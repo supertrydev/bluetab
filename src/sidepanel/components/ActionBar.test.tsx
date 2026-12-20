@@ -169,3 +169,18 @@ it('shows the localized allowance message with the scheduled retry time', async 
     await act(async () => button('organize').click());
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/organizeAllowanceRetry.*"time":".*2027/));
 });
+
+it('does not reuse the round selection buttons for the wide ones, so nothing grows when selection ends', async () => {
+    const render = (isSelectionMode: boolean) => act(async () => root.render(
+        <ActionBar selectedTabs={[]} isSelectionMode={isSelectionMode} groups={[]}
+            onToggleSelectionMode={jest.fn()} onClearSelection={jest.fn()} onNewGroup={jest.fn()}
+            onApplyFlow={onApplyFlow} onSaveToBlueTab={jest.fn()} onMoveToGroup={jest.fn()} />,
+    ));
+    await render(true);
+    const round = [...container.querySelectorAll('button')];
+    expect(round[round.length - 1].ariaLabel).toBe('sidepanel.actionBar.done');
+    await render(false);
+    const wide = [...container.querySelectorAll('button')];
+    expect(wide.length).toBeGreaterThan(0);
+    expect(wide.filter(node => round.includes(node))).toEqual([]);
+});

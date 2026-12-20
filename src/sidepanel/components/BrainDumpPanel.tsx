@@ -52,7 +52,9 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Calendar, Clock, Plus, Search, Settings as SettingsIcon, StickyNote } from 'lucide-react';
+import { Calendar, Check, Clock, Copy, FolderPlus, Plus, Search, Settings as SettingsIcon, SquareMousePointer, StickyNote, Trash2 } from 'lucide-react';
+import { ConfirmModal } from '@/components/ConfirmModal';
+import { formatDate } from '@/i18n/format';
 import { toast } from '@/components/Toast';
 import type { Reminder } from '@/types/productivity';
 import { ReminderService } from '@/services/reminder-service';
@@ -80,6 +82,7 @@ import { Button } from '@/components/ui/button';
 import { ReminderQuickPicker } from '@/options/components/ReminderQuickPicker';
 import { BrainDumpEntry } from './BrainDumpEntry';
 import { SearchBar } from './SearchBar';
+import { cn } from '@/lib/utils';
 // Plan 14-07 — Brain Dump destination picker (INTEG-11). Default destination
 // is "Bluetab inbox" — no implicit auto-routing. Selecting a connected
 // integration routes the saved entry to that integration via dispatchVerb.
@@ -168,6 +171,23 @@ export function buildGroupFromEntry(
     created: now,
     modified: now,
   };
+}
+
+/** One group with a tab per linked note; the notes' texts become the group's note. */
+export function buildGroupFromEntries(entries: BrainDumpEntryType[], name: string): TabGroup {
+  const groupId = crypto.randomUUID();
+  const groups = entries.map((entry) => buildGroupFromEntry(entry, { groupId, tabId: crypto.randomUUID() }));
+  return {
+    ...groups[0],
+    name,
+    tabs: groups.flatMap((group) => group.tabs),
+    notes: entries.map((entry) => entry.text).join('\n\n'),
+  };
+}
+
+/** Plain text of the notes, each followed by its link. */
+export function notesAsText(entries: BrainDumpEntryType[]): string {
+  return entries.map(({ text, tabContext }) => tabContext?.url ? `${text}\n${tabContext.url}` : text).join('\n\n');
 }
 
 /**
@@ -427,30 +447,36 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
     return undefined;
   }, [addOpen]);
 
-  const handleConvertToGroup = useCallback(async (entry: BrainDumpEntryType) => {
-    // Post-ship iteration — convert-to-group only fires for entries that
-    // have a URL (BrainDumpEntry hides the menu item otherwise). Defensive
-    // guard in case the action is invoked programmatically.
-    if (!entry.tabContext?.url) {
-      toast.error(t('components.brainDumpPanel.noLink'));
-      return;
+  /** Saves the links of the notes as one group and takes those notes out of the Inbox. */
+  const saveAsGroup = useCallback(async (notes: BrainDumpEntryType[]): Promise<boolean> => {
+    const linked = notes.filter((entry) => entry.tabContext?.url);
+    if (linked.length === 0) {
+      toast.error(t(notes.length > 1 ? 'sidepanel.brainDumpPanel.noLinks' : 'components.brainDumpPanel.noLink'));
+      return false;
     }
-
-    const newGroup = buildGroupFromEntry(entry);
+    const newGroup = linked.length === 1
+      ? buildGroupFromEntry(linked[0])
+      : buildGroupFromEntries(linked, t('contextMenu.generatedGroups.selected', { date: formatDate(Date.now()) }));
 
     try {
-      const existing = (await Storage.get<TabGroup[]>('groups')) ?? [];
-      await Storage.set('groups', [...existing, newGroup]);
+      await Storage.atomicUpdate<TabGroup[]>('groups', (current) => [...(current ?? []), newGroup], [], { throwOnError: true });
       await StatsService.recordGroupSaved();
-      await ReminderService.moveNoteToGroup(entry.id, newGroup);
-      // Remove the converted entry from the Inbox (triage is terminal).
-      await BrainDumpService.delete(entry.id);
+      for (const [index, entry] of linked.entries()) {
+        await ReminderService.moveNoteToGroup(entry.id, { ...newGroup, tabs: [newGroup.tabs[index]] });
+      }
+      // Remove the converted entries from the Inbox (triage is terminal).
+      await BrainDumpService.deleteMany(linked.map((entry) => entry.id));
       toast.success(t('components.brainDumpPanel.savedAsGroup', { name: newGroup.name }));
+      if (linked.length < notes.length) toast.info(t('sidepanel.brainDumpPanel.unlinkedKept'));
+      return true;
     } catch (err) {
       console.error('[BlueTab][BrainDumpPanel] convert-to-group error', err);
       toast.error(t('components.brainDumpPanel.saveGroupFailed'));
+      return false;
     }
   }, [t]);
+
+  const handleConvertToGroup = useCallback((entry: BrainDumpEntryType) => { void saveAsGroup([entry]); }, [saveAsGroup]);
 
   const handleConvertToReminder = useCallback((entry: BrainDumpEntryType) => {
     setReminderTarget({
@@ -503,9 +529,51 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
   useEffect(() => {
     if (!focusRequest?.entryId) return;
     setQuery('');
+    setSelectedIds(null);
     const index = notes.findIndex((entry) => entry.id === focusRequest.entryId);
     if (index >= 0) setPage(Math.floor(index / NOTES_PER_PAGE));
   }, [focusRequest, notes]);
+
+  // --- Selecting several notes --------------------------------------------
+
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string> | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const selecting = selectedIds !== null;
+  // Notes can disappear meanwhile, for example deleted on another device.
+  const selectedNotes = useMemo(() => notes.filter((entry) => selectedIds?.has(entry.id)), [notes, selectedIds]);
+  const allSelected = filteredSorted.length > 0 && filteredSorted.every((entry) => selectedIds?.has(entry.id));
+
+  const toggleSelected = useCallback((entry: BrainDumpEntryType) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(entry.id)) next.add(entry.id);
+      return next;
+    });
+  }, []);
+
+  const copySelected = async () => {
+    try {
+      await navigator.clipboard.writeText(notesAsText(selectedNotes));
+      toast.success(t('sidepanel.brainDumpPanel.copied'));
+    } catch {
+      toast.error(t('sidepanel.brainDumpPanel.copyFailed'));
+    }
+  };
+
+  const groupSelected = async () => {
+    if (await saveAsGroup(selectedNotes)) setSelectedIds(null);
+  };
+
+  const deleteSelected = async () => {
+    setConfirmDelete(false);
+    try {
+      await BrainDumpService.deleteMany(selectedNotes.map((entry) => entry.id));
+      setSelectedIds(null);
+    } catch (err) {
+      console.error('[BlueTab][BrainDumpPanel] delete error', err);
+      toast.error(t('components.brainDumpPanel.deleteFailed'));
+    }
+  };
 
   const goToPage = (nextPage: number) => {
     setPage(nextPage);
@@ -655,29 +723,78 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
     );
   }
 
+  const selectLabel = t(selecting ? 'sidepanel.actionBar.done' : 'sidepanel.brainDumpPanel.select');
+  const bulkActions = [
+    { label: t('common.copy'), icon: Copy, run: () => void copySelected() },
+    { label: t('sidepanel.brainDumpPanel.saveLinksAsGroup'), icon: FolderPlus, run: () => void groupSelected() },
+    { label: t('common.delete'), icon: Trash2, run: () => setConfirmDelete(true), danger: true },
+  ];
+
   const controlBar = (
-    <div className="sticky top-0 z-10 flex items-center gap-2 p-2 bg-glass-bg backdrop-blur-md border-b border-border-glass">
-      <div className="flex-1">
-        <SearchBar
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            goToPage(0);
-          }}
-          placeholder={t('sidepanel.brainDumpPanel.searchPlaceholder')}
-          autoFocus={false}
-          ariaLabel={t('sidepanel.brainDumpPanel.searchAria')}
-        />
+    <div className="sticky top-0 z-10 bg-glass-bg backdrop-blur-md border-b border-border-glass">
+      <div className="flex items-center gap-2 p-2">
+        <div className="min-w-0 flex-1">
+          <SearchBar
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              goToPage(0);
+            }}
+            placeholder={t('sidepanel.brainDumpPanel.searchPlaceholder')}
+            autoFocus={false}
+            ariaLabel={t('sidepanel.brainDumpPanel.searchAria')}
+          />
+        </div>
+        <Button
+          onClick={() => setSelectedIds(selecting ? null : new Set())}
+          disabled={!selecting && entries.length === 0}
+          variant="secondary"
+          className="h-9 w-9 shrink-0 p-0"
+          aria-pressed={selecting}
+          aria-label={selectLabel}
+          title={selectLabel}
+        >
+          {selecting ? <Check /> : <SquareMousePointer />}
+        </Button>
+        <Button
+          onClick={openAdd}
+          className="h-9 w-9 shrink-0 p-0"
+          aria-label={t('sidepanel.brainDumpPanel.newDump')}
+          title={t('sidepanel.brainDumpPanel.newDump')}
+        >
+          <Plus />
+        </Button>
       </div>
-      <Button
-        onClick={openAdd}
-        size="sm"
-        className="h-9 text-xs gap-1.5"
-        title={t('sidepanel.brainDumpPanel.addThoughtTitle')}
-      >
-        <Plus className="w-3 h-3" />
-        {t('sidepanel.brainDumpPanel.newDump')}
-      </Button>
+      {selecting && (
+        <div className="flex items-center gap-1.5 px-2 pb-2">
+          <span role="status" className="min-w-0 truncate ps-1 text-xs text-muted-foreground">
+            {t('sidepanel.actionBar.selectedCount', { count: selectedNotes.length })}
+          </span>
+          <Button
+            onClick={() => setSelectedIds(allSelected ? new Set() : new Set([...selectedIds, ...filteredSorted.map((entry) => entry.id)]))}
+            disabled={filteredSorted.length === 0}
+            size="sm"
+            variant="ghost"
+            className="me-auto h-7 px-2"
+          >
+            {t(allSelected ? 'sidepanel.actionBar.clear' : 'sidepanel.brainDumpPanel.selectAll')}
+          </Button>
+          {bulkActions.map(({ label, icon: Icon, run, danger }) => (
+            <Button
+              key={label}
+              onClick={run}
+              disabled={selectedNotes.length === 0}
+              size="sm"
+              variant="secondary"
+              className={cn('h-8 w-8 shrink-0 p-0', danger && 'text-danger')}
+              aria-label={label}
+              title={label}
+            >
+              <Icon />
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -914,6 +1031,8 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
               onConvertToReminder={handleConvertToReminder}
               onDelete={handleDelete}
               onSave={handleSaveEdit}
+              selected={selecting ? selectedIds.has(entry.id) : undefined}
+              onToggleSelected={toggleSelected}
             />
           ))
         )}
@@ -937,6 +1056,14 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
           createReminder={createNoteReminder}
         />
       )}
+      <ConfirmModal
+        isOpen={confirmDelete}
+        title={t('sidepanel.brainDumpPanel.deleteTitle')}
+        message={t('sidepanel.brainDumpPanel.deleteMessage', { count: selectedNotes.length })}
+        confirmText={t('common.delete')}
+        onConfirm={() => void deleteSelected()}
+        onCancel={() => setConfirmDelete(false)}
+      />
       {addDialog}
     </div>
   );

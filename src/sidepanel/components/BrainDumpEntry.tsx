@@ -33,7 +33,7 @@ import { showSavedAddressFailures } from '@/components/saved-address-feedback';
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { MoreVertical, FolderPlus, Bell, Trash2, ExternalLink } from 'lucide-react';
+import { Check, MoreVertical, FolderPlus, Bell, Trash2, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isolateBidi } from '@/i18n/bidi';
 import { cn } from '@/lib/utils';
@@ -58,6 +58,9 @@ export interface BrainDumpEntryProps {
   onDelete: (entry: BrainDumpEntryType) => void;
   /** Post-ship iteration — inline edit. Receives the new trimmed text. */
   onSave: (entry: BrainDumpEntryType, nextText: string) => Promise<void> | void;
+  /** Set while notes are being selected; the whole card then works as a checkbox. */
+  selected?: boolean;
+  onToggleSelected?: (entry: BrainDumpEntryType) => void;
 }
 
 async function openInNewTab(url: string): Promise<void> {
@@ -75,6 +78,8 @@ export function BrainDumpEntry({
   onConvertToReminder,
   onDelete,
   onSave,
+  selected,
+  onToggleSelected,
 }: BrainDumpEntryProps) {
   const { t } = useTranslation();
   const { tabContext } = entry;
@@ -157,6 +162,48 @@ export function BrainDumpEntry({
       setIsSaving(false);
     }
   };
+
+  if (selected !== undefined) {
+    const toggle = () => onToggleSelected?.(entry);
+    return (
+      <div
+        role="checkbox"
+        aria-checked={selected}
+        tabIndex={0}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key !== ' ' && e.key !== 'Enter') return;
+          e.preventDefault();
+          toggle();
+        }}
+        className={cn(
+          'flex cursor-pointer select-none gap-3 rounded-lg border p-4 transition-colors duration-fast',
+          selected
+            ? 'border-primary/40 bg-primary-muted dark:border-primary/30 dark:bg-primary/10'
+            : 'border-border bg-bg-1 hover:border-field/60',
+        )}
+        data-bluetab-brain-dump-entry
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            'mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-xs border',
+            selected ? 'border-primary bg-primary text-primary-foreground' : 'border-field bg-bg-1',
+          )}
+        >
+          {selected && <Check className="h-3 w-3" />}
+        </span>
+        <span className="min-w-0 flex-1 space-y-1.5">
+          <span dir="auto" className="block whitespace-pre-wrap break-words text-sm leading-snug text-foreground">
+            {entry.text}
+          </span>
+          {tabContext && (
+            <span className="block truncate text-xs text-muted-foreground"><bdi dir="auto">{tabContext.title}</bdi></span>
+          )}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div
