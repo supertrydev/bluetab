@@ -1,3 +1,4 @@
+import { redactSharedUrl } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { executeProviderRequest } from '../cloud-operation-client';
@@ -151,7 +152,7 @@ async function pushBrainDumpToGoogleCalendar(
 
   const text = asString(args.text) || entry.text;
   const summary = text.split('\n')[0].slice(0, 100) || 'Brain dump';
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   const description = tabUrl ? `${text}\n\n${tabUrl}` : text;
 
   return createEvent(
@@ -172,7 +173,7 @@ async function scheduleTabAsEvent(
   accountMeta: Record<string, string>
 ): Promise<{ eventId?: string; eventUrl?: string }> {
   const tabTitle = asString(args.tabTitle);
-  const tabUrl = asString(args.tabUrl);
+  const tabUrl = redactSharedUrl(asString(args.tabUrl));
   const whenIso = asString(args.when_iso);
   if (!tabTitle) {
     throw new Error('missing_tab_title');

@@ -1,3 +1,5 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
+import type { TabItem } from '@/types/models';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { TodoistSyncStorage } from '../../todoist-sync-storage';
@@ -163,7 +165,7 @@ async function sendGroupToTodoist(
   let created = 0;
   let errors = 0;
   for (let i = 0; i < group.tabs.length; i++) {
-    const tab = group.tabs[i];
+    const tab = redactTabAddress(group.tabs[i]);
     try {
       const result = await createTask(
         { content: tab.title || tab.url, description: tab.url, project_id: projectId || undefined },
@@ -210,7 +212,7 @@ async function pushBrainDumpToTodoist(
   return createTask(
     {
       content: text.slice(0, 500),
-      description: entry.tabContext?.url,
+      description: redactSharedUrl(entry.tabContext?.url),
       project_id: asString(args.project_id),
     },
     accessToken
@@ -287,7 +289,7 @@ async function syncGroupChanges(
 
   switch (action) {
     case 'add_tab': {
-      const tabData = args.tabData as any;
+      const tabData = args.tabData ? redactTabAddress(args.tabData as TabItem) : undefined;
       if (!tabData) {
         console.log('[Todoist] add_tab: no tabData');
         break;
@@ -343,7 +345,7 @@ async function syncGroupChanges(
     }
     case 'update_tab': {
       const tabId = asString(args.tabId);
-      const tabData = args.tabData as any;
+      const tabData = args.tabData ? redactTabAddress(args.tabData as TabItem) : undefined;
       if (!tabId || !tabData) break;
       const mapping = await TodoistSyncStorage.getTaskMapping(tabId);
       if (mapping) {

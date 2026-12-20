@@ -1,4 +1,6 @@
 import {
+    addBrowserTabsToExistingGroup,
+    addTabToExistingGroup,
     restoreSavedTabWithBehavior,
     saveTabsToBlueTab,
 } from './saved-tab-actions';
@@ -7,6 +9,7 @@ import { GroupMemoryStorageService } from '../utils/group-memory-storage';
 import { FlowStorageService } from '../utils/flow-storage';
 import { FlowService } from './flow-service';
 import { autoRenameSavedGroupIfUntitled } from './smart-group-naming';
+import { randomUUID } from 'node:crypto';
 import type { RememberedGroup, TabGroup } from '../types/models';
 
 jest.mock('../utils/storage', () => ({
@@ -19,6 +22,7 @@ jest.mock('../utils/storage', () => ({
 }));
 
 jest.mock('../utils/group-memory-storage', () => ({
+    ...jest.requireActual('../utils/group-memory-storage'),
     GroupMemoryStorageService: {
         getMemory: jest.fn(),
         rememberGroup: jest.fn(),
@@ -79,6 +83,7 @@ function savedGroup(overrides: Partial<TabGroup> = {}): TabGroup {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    Object.defineProperty(crypto, 'randomUUID', { value: randomUUID, configurable: true });
     (Storage.atomicUpdate as jest.Mock).mockImplementation(async (key, update, fallback) => {
         const current = await mockGet(key) ?? fallback;
         const next = await update(current);
@@ -103,12 +108,7 @@ beforeEach(() => {
     });
     mockAutoRenameSavedGroupIfUntitled.mockResolvedValue(undefined);
 
-    if (!(globalThis.crypto as Crypto | undefined)?.randomUUID) {
-        (globalThis as unknown as { crypto: Partial<Crypto> }).crypto = {
-            ...(globalThis.crypto ?? {}),
-            randomUUID: () => 'test-uuid-0000-0000-0000-000000000000',
-        };
-    }
+
 });
 
 describe('restoreSavedTabWithBehavior', () => {
@@ -263,6 +263,7 @@ describe('saveTabsToBlueTab', () => {
         mockPartitionTabsByMemory.mockImplementation(async (tabs) => ({ buckets: new Map(), remainingTabs: tabs }));
         mockGetFlowSettings.mockResolvedValue({ enabled: false, rules: [] });
 
+        mockTabsQuery.mockResolvedValueOnce([{ id: 21, url: 'https://example.com/fresh' }]);
         const result = await saveTabsToBlueTab(
             [{ id: 21, title: 'Fresh', url: 'https://example.com/fresh', pinned: false }],
             'Fresh Save',
@@ -288,6 +289,10 @@ describe('saveTabsToBlueTab', () => {
             return null;
         });
 
+        mockTabsQuery.mockResolvedValueOnce([
+            { id: 51, url: 'https://www.patika.dev/blog/gpt-4o' },
+            { id: 52, url: 'https://webrazzi.com/2025/04/07/ai-models' },
+        ]);
         const result = await saveTabsToBlueTab(
             [
                 { id: 51, title: 'Patika', url: 'https://www.patika.dev/blog/gpt-4o', pinned: false },
@@ -400,6 +405,7 @@ describe('saving browser groups', () => {
             id === 2 ? native(id, 'Session 123') : native(id));
         mockGetFlowSettings.mockResolvedValue({ enabled: true, rules: [{}] });
         settings = { pinnedTabsMode: 'exclude' };
+        mockTabsQuery.mockResolvedValueOnce([1, 2, 3, 4, 5].map(id => browserTab(id, -1, id)));
         const result = await saveTabsToBlueTab([
             browserTab(4, 2, 3), browserTab(1, 2, 0), browserTab(2, -1, 1),
             browserTab(3, 3, 2), browserTab(5, -1, 4, true),
@@ -466,12 +472,35 @@ describe('saving browser groups', () => {
         expect(groups[0].tabs).toHaveLength(3);
     });
 
+    it('reserves an exact remembered ID across native and ungrouped partitions', async () => {
+        const app = 'https://app.example/';
+        const original: RememberedGroup = {
+            id: 'original', name: 'Trip', created: NOW, rememberedAt: NOW,
+            tabs: [{ url: app + '#/a', originalId: 'a', title: 'App' }],
+        };
+        jest.mocked(GroupMemoryStorageService.getMemory).mockResolvedValue({ groups: { original }, urlIndex: {} });
+        (chrome.storage.session.get as jest.Mock).mockResolvedValueOnce({
+            'restored_native_group:2': { id: 'original', title: 'Trip' },
+        });
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(native(2, 'Trip'));
+        mockPartitionTabsByMemory.mockImplementation(async tabs => ({
+            buckets: new Map([[original.id, { group: original, tabs }]]), remainingTabs: [],
+        }));
+        await saveTabsToBlueTab([
+            { ...browserTab(1, 2, 0), url: app + '#/changed' },
+            { ...browserTab(2, -1, 1), url: app + '#/a' },
+        ], 'Window');
+        expect(groups[0].tabs.map(tab => tab.url)).toEqual([app + '#/changed', app + '#/a']);
+        expect(groups[0].tabs.filter(tab => tab.id === 'a').map(tab => tab.url)).toEqual([app + '#/a']);
+    });
+
     it('saves the tabs to the default group when the Flow rules fail', async () => {
         const error = jest.spyOn(console, 'error').mockImplementation(() => {});
         mockGetFlowSettings.mockResolvedValue({ enabled: true, rules: [{}] });
         mockProcessTabs.mockResolvedValueOnce({
             success: false, processed: 0, matched: 0, results: [], groupsCreated: [], groupsModified: [], error: 'Broken rule',
         });
+        mockTabsQuery.mockResolvedValueOnce([browserTab(1, -1, 0)]);
         const result = await saveTabsToBlueTab([browserTab(1, -1, 0)], 'Window', { closeSourceTabs: true });
         expect(groups).toMatchObject([{ name: 'Window', tabs: [{ title: 'Tab 1' }] }]);
         expect(result).toMatchObject({ defaultGroupedCount: 1, closedCount: 1 });
@@ -554,4 +583,82 @@ it('keeps a blocked single file in the saved group even in remove-from-list mode
     });
     expect(mockRememberGroup).not.toHaveBeenCalled();
     expect(mockSet).not.toHaveBeenCalled();
+});
+
+it('saves and closes six tabs with their exact addresses, including equal titles and repeated query names', async () => {
+    mockGet.mockImplementation(async key => key === 'settings' ? { groupMemoryEnabled: false, duplicateHandling: 'reject' } : null);
+    const urls = [
+        'https://mail.example/#inbox/AAA',
+        'https://docs.example/guide.pdf#page=12',
+        'https://app.example/#/project/1',
+        'https://app.example/#/project/2',
+        'https://app.example/?z=a%20b&x=2&x=1#/project/2',
+        'https://app.example/?x=1&x=2&z=a+b#/project/2',
+    ];
+    mockTabsQuery.mockResolvedValueOnce(urls.map((url, index) => ({ id: index + 1, url })));
+    const result = await saveTabsToBlueTab(urls.map((url, index) => ({
+        id: index + 1, url, title: 'App', pinned: false,
+    })), 'Session', { closeSourceTabs: true, renameDefaultGroups: false });
+    expect(result.savedGroups.flatMap(group => group.tabs.map(tab => tab.url))).toEqual(urls);
+    expect(result).toMatchObject({ processedCount: 6, closedCount: 6 });
+    expect(mockTabsRemove).toHaveBeenCalledWith([1, 2, 3, 4, 5, 6]);
+});
+
+it('saves a new route beside a legacy page and closes the tabs whose page is saved', async () => {
+    const old = savedGroup({ tabs: [{
+        id: 'legacy', url: 'https://app.example/?a=1&b=2', title: 'App', groupId: 'group-1', timestamp: 1,
+    }] });
+    let groups = [old];
+    mockSet.mockImplementation(async (key, value) => { if (key === 'groups') groups = value; });
+    mockGet.mockImplementation(async key => key === 'settings'
+        ? { groupMemoryEnabled: false, duplicateHandling: 'reject' }
+        : key === 'groups' ? groups : null);
+    const url = 'https://app.example/?b=2&a=1#/new';
+    const tabs = [
+        { id: 1, url, title: 'App', pinned: false },
+        { id: 2, url: old.tabs[0].url, title: 'App', pinned: false },
+        { id: 3, url: 'https://app.example/?b=2&a=1', title: 'App', pinned: false },
+    ];
+    mockTabsQuery.mockResolvedValueOnce(tabs);
+    const result = await saveTabsToBlueTab(tabs, 'Session', { closeSourceTabs: true, renameDefaultGroups: false });
+    expect(result.savedGroups[1].tabs).toEqual([expect.objectContaining({ url })]);
+    expect(mockTabsRemove).toHaveBeenCalledWith([1, 2, 3]);
+});
+
+it('adds distinct full tab and link addresses to an existing group and rejects a repeat', async () => {
+    let groups = [savedGroup({ tabs: [] })];
+    mockGet.mockImplementation(async key => key === 'groups' ? groups : { duplicateHandling: 'reject' });
+    mockSet.mockImplementation(async (key, value) => { if (key === 'groups') groups = value; });
+    (GroupMemoryStorageService.getMemory as jest.Mock).mockResolvedValue({ groups: {}, urlIndex: {} });
+    const a = { url: 'https://app.example/?b=a%20b&a=1#/a', title: 'App', pinned: false };
+    const b = { ...a, url: 'https://app.example/?b=a%20b&a=1#/b' };
+    const link = { ...b, title: b.url };
+    expect(await addTabToExistingGroup(a, 'group-1')).toMatchObject({ addedTab: { url: a.url } });
+    expect(await addTabToExistingGroup(link, 'group-1')).toMatchObject({ addedTab: { url: b.url } });
+    expect(await addTabToExistingGroup({ ...b, url: 'https://app.example/?a=1&b=a+b#/b' }, 'group-1')).toBeNull();
+    expect(groups[0].tabs.map(tab => tab.url)).toEqual([a.url, b.url]);
+});
+
+it('leaves a tab open if it navigates to a different route while saving', async () => {
+    mockGet.mockImplementation(async key => key === 'settings' ? { groupMemoryEnabled: false } : null);
+    const tab = { id: 1, url: 'https://app.example/#/before', title: 'App', pinned: false };
+    mockTabsQuery.mockResolvedValueOnce([{ ...tab, pendingUrl: 'https://app.example/#/after' }]);
+    const result = await saveTabsToBlueTab([tab], 'Session', { closeSourceTabs: true, renameDefaultGroups: false });
+    expect(result.savedGroups[0].tabs[0].url).toBe(tab.url);
+    expect(result.closedCount).toBe(0);
+    expect(mockTabsRemove).not.toHaveBeenCalled();
+});
+
+it('bulk adds full routes to an existing group and marks every saved page for closing', async () => {
+    const url = 'https://app.example/?a=1&b=2';
+    const target = savedGroup({ tabs: [{ id: 'old', url, title: 'App', timestamp: 1, groupId: 'group-1' }] });
+    const inputs = [url + '#/a', url + '#/b', 'https://app.example/?b=2&a=1', url].map((address, index) => ({
+        id: index + 1, url: address, title: 'App', pinned: false,
+    }));
+    mockGet.mockImplementation(async key => key === 'groups' ? [target] : { duplicateHandling: 'reject' });
+    const result = await addBrowserTabsToExistingGroup(inputs, target.id);
+    expect(result).toMatchObject({ addedCount: 2, savedSources: inputs });
+    expect(mockSet).toHaveBeenCalledWith('groups', [expect.objectContaining({
+        tabs: [target.tabs[0], expect.objectContaining({ url: inputs[0].url }), expect.objectContaining({ url: inputs[1].url })],
+    })]);
 });

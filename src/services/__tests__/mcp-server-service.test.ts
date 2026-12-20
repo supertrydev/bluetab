@@ -276,8 +276,8 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
         tabs: [
           {
             id: 't1',
-            url: 'https://example.com/?token=secret',
-            title: 'Page',
+            url: 'https://example.com/?token=secret#/page',
+            title: 'https://example.com/?token=secret#/page',
             timestamp: 1,
             groupId: 'g1',
           },
@@ -295,6 +295,8 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
     const snap = await buildSnapshot();
     expect(snap.groups[0].tabs[0].url).not.toContain('secret');
     expect(snap.groups[0].tabs[0].url).toMatch(/REDACTED/);
+    expect(snap.groups[0].tabs[0].url).not.toContain('#');
+    expect(snap.groups[0].tabs[0].title).toBe(snap.groups[0].tabs[0].url);
   });
 
   it('passes every brain-dump captured-tab URL through redactSensitiveParams', async () => {
@@ -304,7 +306,7 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
         text: 'note',
         createdAt: 1,
         tabContext: {
-          url: 'https://example.com/?session=top-secret',
+          url: 'https://example.com/?session=top-secret#id_token=private',
           title: 'Page',
         },
       },
@@ -318,6 +320,7 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
     const snap = await buildSnapshot();
     expect(snap.brain_dump[0].context?.url).not.toContain('top-secret');
     expect(snap.brain_dump[0].context?.url).toMatch(/REDACTED/);
+    expect(snap.brain_dump[0].context?.url).not.toContain('#');
   });
 
   it('emits projects with derived groupIds based on group.projectId pointers', async () => {

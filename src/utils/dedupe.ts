@@ -6,7 +6,7 @@ export function deduplicateTabs(tabs: TabItem[]): TabItem[] {
     const result: TabItem[] = [];
 
     for (const tab of tabs) {
-        const key = `${normalizeUrl(tab.url)}::${tab.title.trim().toLowerCase()}`;
+        const key = JSON.stringify([normalizeUrl(tab.url), tab.title.trim().toLowerCase()]);
         if (!seen.has(key)) {
             seen.add(key);
             result.push(tab);

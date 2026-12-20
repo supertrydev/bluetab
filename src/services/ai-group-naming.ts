@@ -1,3 +1,4 @@
+import { redactTabAddress, stripUrlFragment } from '@/utils/url-redaction';
 import { config } from '../config/config';
 import { canAccessFeature } from '../utils/feature-gate';
 import { AIAllowanceService } from './ai-allowance-service';
@@ -29,7 +30,7 @@ export async function suggestGroupName(tabs: { title: string; url: string }[]): 
       {
         method: 'POST',
         headers: await getAIRequestHeaders(),
-        body: JSON.stringify({ tabs: tabs.slice(0, 10), ...(language ? { language } : {}) }),
+        body: JSON.stringify({ tabs: tabs.slice(0, 10).map(tab => redactTabAddress(tab, stripUrlFragment)), ...(language ? { language } : {}) }),
         // The naming model thinks before it answers; 5 s cut off names the
         // server had already produced, leaving the group untitled.
         signal: AbortSignal.timeout(NAME_GROUP_TIMEOUT_MS),

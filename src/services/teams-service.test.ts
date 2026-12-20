@@ -678,7 +678,10 @@ describe('pushGroup', () => {
         })
         await joinPromise
 
-        const group = { id: 'grp-1', name: 'Work', tabs: [{ title: 'GitHub', url: 'https://github.com' }] }
+        const group = { id: 'grp-1', name: 'Work', tabs: [
+            { title: 'GitHub', url: 'https://github.com/#/work' },
+            { title: 'Auth', url: 'https://example.com/#/callback?token=private' },
+        ] }
         TeamsService.pushGroup(group)
 
         expect(ws.send).toHaveBeenCalledWith(
@@ -686,7 +689,7 @@ describe('pushGroup', () => {
         )
         const sentData = JSON.parse((ws.send as jest.Mock).mock.calls[0][0] as string)
         expect(sentData.type).toBe('GROUP_SHARE')
-        expect(sentData.group).toEqual(group)
+        expect(sentData.group).toEqual({ ...group, tabs: [group.tabs[0], { title: 'Auth', url: 'https://example.com/' }] })
     })
 
     it('is a no-op when WebSocket is not connected', async () => {

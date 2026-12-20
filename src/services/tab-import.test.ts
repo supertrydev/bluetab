@@ -23,7 +23,7 @@ it('previews OneTab text, retaining invalid and duplicate counts before writing'
     existingGroups: [], duplicateHandling: 'allow',
   });
   expect(prepareOnboardingFile(analysis, [group('https://saved.test/')])).toMatchObject({
-    groupCount: 1, tabCount: 1, skippedDuplicates: ['https://example.test/#b', 'https://saved.test/'],
+    groupCount: 1, tabCount: 2, skippedDuplicates: ['https://saved.test/'],
     skippedInvalidUrls: ['wrong'],
   });
   expect(write).not.toHaveBeenCalled();
@@ -44,16 +44,16 @@ it('checks duplicates again at the time of writing and leaves settings allow-dup
 
 it('keeps groups distinct in a Bluetab backup and skips unsafe addresses and duplicate rows', () => {
   const groups = [
-    group('https://example.test/', 'https://example.test/#duplicate', 'file:///tmp/local.html', 'javascript:alert(1)'),
+    group('https://example.test/', 'https://example.test/#route', 'https://example.test/#route', 'file:///tmp/local.html', 'javascript:alert(1)'),
     { ...group('https://example.test/'), id: 'other' },
   ];
   const source = { format: 'bluetab-backup', backupData: { groups, settings: { theme: 'dark' } } } as ImportAnalysis;
   const preview = prepareOnboardingFile(source, []);
   expect(preview).toMatchObject({
-    groupCount: 2, tabCount: 3, skippedDuplicates: ['https://example.test/#duplicate'],
+    groupCount: 2, tabCount: 4, skippedDuplicates: ['https://example.test/#route'],
     skippedInvalidUrls: ['javascript:alert(1)'],
   });
-  expect(filterImportGroups(groups).tabCount).toBe(2);
+  expect(filterImportGroups(groups).tabCount).toBe(3);
 });
 
 it('requests bookmarks permission before attempting to read the tree', async () => {

@@ -1,3 +1,4 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { GroupMemoryStorageService } from '../../../utils/group-memory-storage';
@@ -220,7 +221,7 @@ export async function syncDatabaseIncrementally(
     const currentTabIds = new Set<string>();
     let created = 0, updated = 0, deleted = 0;
 
-    for (const tab of tabs) {
+    for (const tab of tabs.map(tab => redactTabAddress(tab))) {
       const tabId = asString(tab.id);
       if (!tabId) throw new Error('missing_tab_id');
 
@@ -301,14 +302,16 @@ export async function syncDatabaseIncrementally(
   );
 
   const existingRows = data.results || [];
-  const existingTabs = new Map<string, NonNullable<NotionDatabaseQueryResponse['results']>[number]>();
+  const existingTabs = new Map<string, NonNullable<NotionDatabaseQueryResponse['results']>>();
 
   // Build map of existing rows by URL
   for (const row of existingRows) {
     try {
       const urlProp = asString(asObject(asObject(row.properties)?.URL)?.url);
       if (urlProp) {
-        existingTabs.set(urlProp, row);
+        const matches = existingTabs.get(urlProp) ?? [];
+        matches.push(row);
+        existingTabs.set(urlProp, matches);
       }
     } catch {}
   }
@@ -318,11 +321,11 @@ export async function syncDatabaseIncrementally(
   const nextState: NotionMirrorState = { version: 1, mirroredNote: '', tabs: {} };
 
   // Process each local tab
-  for (const tab of tabs) {
+  for (const tab of tabs.map(tab => redactTabAddress(tab))) {
     if (!tab.url) continue;
 
     processedUrls.add(tab.url);
-    const existingRow = existingTabs.get(tab.url);
+    const existingRow = existingTabs.get(tab.url)?.shift();
     const tabTitle = deriveTabTitle(tab);
     const description = [tab.url, tab.notes].filter(Boolean).join('\n\n');
     const tabId = asString(tab.id);
@@ -399,8 +402,9 @@ export async function syncDatabaseIncrementally(
   }
 
   // Delete rows for tabs that no longer exist locally
-  for (const [url, row] of existingTabs) {
-    if (!processedUrls.has(url)) {
+  for (const [url, rows] of existingTabs) {
+    if (processedUrls.has(url)) continue;
+    for (const row of rows) {
       try {
         await patchJson(
           `${NOTION_API_BASE}/pages/${row.id}`, { archived: true }, accessToken,
@@ -581,8 +585,9 @@ async function sendGroupToNotion(
     throw new Error('group_not_found');
   }
 
+  const sharedTabs = group.tabs.map(tab => redactTabAddress(tab));
   const settled = await Promise.allSettled(
-    group.tabs.map((tab) => {
+    sharedTabs.map((tab) => {
       const tabTitle = deriveTabTitle(tab);
       const description = [tab.url, (tab as { notes?: string }).notes].filter(Boolean).join('\n\n');
       if ('database_id' in parent) {
@@ -639,7 +644,7 @@ async function sendGroupToNotion(
     errors: settled.filter((result) => result.status === 'rejected').length,
     items: settled.flatMap((result, index) => {
       if (result.status !== 'fulfilled') return [];
-      const tab = group.tabs?.[index];
+      const tab = sharedTabs[index];
       const tabId = asString(tab?.id);
       const pageId = asString(result.value.pageId);
       if (!tab || !tabId || !pageId) return [];
@@ -673,7 +678,7 @@ async function pushBrainDumpToNotion(
   }
 
   const text = asString(args.text) || entry.text;
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   const content = tabUrl ? `${text} [${tabUrl}]` : text;
   const title = text.slice(0, 100);
 

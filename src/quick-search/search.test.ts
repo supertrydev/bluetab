@@ -92,3 +92,12 @@ it('counts matches for every filter even beyond the visible result limit', () =>
   expect(searchQuickRows(indexQuickSearch(rows), 'man', undefined, undefined, 0, counts)).toHaveLength(RESULT_LIMIT);
   expect([...counts]).toEqual([['saved', 100], ['note', 1]]);
 });
+
+it('treats an empty fragment as absent and preserves the order of repeated query values', () => {
+  const rows = [
+    row('open', 'App', { url: 'https://site.test/?x=2&x=1&z=3' }),
+    row('saved', 'App reordered names', { url: 'https://site.test/?z=3&x=2&x=1#' }),
+    row('saved', 'App reordered values', { url: 'https://site.test/?z=3&x=1&x=2#' }),
+  ];
+  expect(results(rows, 'app')).toEqual(['App', 'App reordered values']);
+});

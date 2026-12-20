@@ -133,6 +133,7 @@ describe('saveSuspendedAsGroup (grouped path)', () => {
             tab({ id: 12, discarded: true, url: 'https://b.example/', title: 'B' }),
         ];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
         jest.mocked(chrome.tabGroups.get).mockResolvedValue(group({ title: 'Research' }));
         const result = await saveSuspendedAsGroup(
             group({ id: 1, title: 'Research' }),
@@ -172,6 +173,7 @@ describe('saveSuspendedAsGroup (grouped path)', () => {
             tab({ id: 20, discarded: true, url: 'https://c.example/' }),
         ];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
         jest.mocked(chrome.tabGroups.get).mockResolvedValue(group({ title: 'Flaky' }));
         const result = await saveSuspendedAsGroup(
             group({ id: 1, title: 'Flaky' }),
@@ -241,6 +243,7 @@ describe('saveSuspendedFromUngrouped (ungrouped path)', () => {
             tab({ id: 62, discarded: true, url: 'https://u2.example/', title: 'U2' }),
         ];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
         const result = await saveSuspendedFromUngrouped(tabs, NOW);
 
         expect(result.kind).toBe('saved');
@@ -268,6 +271,7 @@ describe('saveSuspendedFromUngrouped (ungrouped path)', () => {
         mockTabsRemove.mockRejectedValueOnce(new Error('Tabs cannot be edited right now'));
         const tabs = [tab({ id: 70, discarded: true })];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
         const result = await saveSuspendedFromUngrouped(tabs, NOW);
 
         expect(result.kind).toBe('saved-but-close-failed');

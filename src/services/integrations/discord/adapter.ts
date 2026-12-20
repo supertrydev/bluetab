@@ -1,3 +1,4 @@
+import { redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { Storage } from '../../../utils/storage';
@@ -148,7 +149,8 @@ function buildGroupEmbed(
 ): DiscordEmbed {
   const title = truncate(groupName, EMBED_TITLE_LIMIT);
   const note = groupNote?.trim();
-  const tabLines = tabs.map((tab) => {
+  const tabLines = tabs.map((source) => {
+    const tab = redactTabAddress(source);
     const tabTitle = tab.title?.trim() || tab.url || 'Untitled tab';
     return `[${tabTitle}](${tab.url})`;
   });
@@ -278,8 +280,9 @@ async function pushBrainDumpToDiscord(
   }
 
   const text = (typeof args.text === 'string' && args.text) || entry.text;
-  const sourceUrl = entry.tabContext?.url;
-  const sourceTitle = entry.tabContext?.title;
+  const source = entry.tabContext && redactTabAddress(entry.tabContext);
+  const sourceUrl = source?.url;
+  const sourceTitle = source?.title;
   const embed = buildBrainDumpEmbed(text, sourceUrl, sourceTitle);
   return postWebhook(webhookUrl, { embeds: [embed] });
 }

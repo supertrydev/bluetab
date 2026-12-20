@@ -5,7 +5,7 @@ import { Storage } from '../utils/storage';
 import { getDefaultSettings } from '../utils/sorting';
 import { filterDuplicatesBySettings, deduplicateTabs } from '../utils/dedupe';
 import { normalizeUrl } from '../utils/normalize';
-import { GroupMemoryStorageService } from '../utils/group-memory-storage';
+import { GroupMemoryStorageService, memoryPageKey } from '../utils/group-memory-storage';
 import { recordGroupActivity } from '../utils/group-activity';
 import { FlowStorageService } from '../utils/flow-storage';
 import { autoRenameSavedGroupIfUntitled } from './smart-group-naming';
@@ -76,10 +76,14 @@ function isSavableUrl(url: string | undefined): url is string {
         && url !== 'about:blank';
 }
 
+function filterSavableTabs<T extends SaveableBrowserTab>(tabs: T[], settings: Settings): T[] {
+    return tabs.filter(tab => isSavableUrl(tab.url) && (settings.pinnedTabsMode !== 'exclude' || !tab.pinned));
+}
+
 function mapTabsToItems(tabs: SaveableBrowserTab[], now: number): TabItem[] {
     return tabs.map((tab) => ({
         id: crypto.randomUUID(),
-        url: normalizeUrl(tab.url || ''),
+        url: tab.url || '',
         title: tab.title || '',
         favicon: tab.favIconUrl,
         timestamp: now,
@@ -97,14 +101,12 @@ export async function addTabToExistingGroup(
 
     const storedSettings = await Storage.get<Settings>('settings');
     const settings = { ...getDefaultSettings(), ...(storedSettings || {}) };
-    const normalizedUrl = normalizeUrl(currentTab.url);
-    const rememberedGroup = await GroupMemoryStorageService.findGroupByUrl(normalizedUrl);
-    const rememberedTabId = rememberedGroup?.id === groupId
-        ? rememberedGroup.tabs.find((tab) => normalizeUrl(tab.url) === normalizedUrl)?.originalId
-        : undefined;
-    const newTabItem: TabItem = {
-        id: rememberedTabId || crypto.randomUUID(),
-        url: normalizedUrl,
+    const url = currentTab.url;
+    const normalizedUrl = normalizeUrl(url);
+    const rememberedGroup = (await GroupMemoryStorageService.getMemory()).groups[groupId];
+    let newTabItem: TabItem = {
+        id: crypto.randomUUID(),
+        url,
         title: currentTab.title || '',
         favicon: currentTab.favIconUrl,
         timestamp: now,
@@ -117,7 +119,10 @@ export async function addTabToExistingGroup(
         const groups = current ?? [];
         const group = groups.find(candidate => candidate.id === groupId);
         if (!group || group.locked || (settings.duplicateHandling === 'reject'
-            && group.tabs.some(tab => normalizeUrl(tab.url) === newTabItem.url))) return groups;
+            && group.tabs.some(tab => normalizeUrl(tab.url) === normalizedUrl))) return groups;
+        if (rememberedGroup) {
+            [newTabItem] = restoreRememberedTabIds(groups, rememberedGroup, [newTabItem]);
+        }
         targetGroup = group;
         return groups.map(candidate => candidate === group
             ? { ...group, tabs: [...group.tabs, newTabItem], modified: now } : candidate);
@@ -145,27 +150,46 @@ function appendNewGroup(
     return group;
 }
 
+function restoreRememberedTabIds(
+    groups: TabGroup[],
+    remembered: RememberedGroup,
+    tabs: TabItem[],
+    batchAddresses?: ReadonlySet<string>,
+): TabItem[] {
+    const usedIds = new Set(groups.flatMap(group => group.tabs.map(tab => tab.id)));
+    const rememberedTabs = remembered.tabs.map(tab => ({
+        id: tab.originalId, exact: normalizeUrl(tab.url), page: memoryPageKey(tab.url),
+    }));
+    const matches = new Map<string, string>();
+    // Reserve exact matches for the whole batch before a changed fragment can take an ID.
+    for (const key of ['exact', 'page'] as const) {
+        for (const tab of tabs) {
+            if (matches.has(tab.id)) continue;
+            const address = key === 'exact' ? normalizeUrl(tab.url) : memoryPageKey(tab.url);
+            const match = rememberedTabs.find(item => item[key] === address && item.id && !usedIds.has(item.id)
+                && (key === 'exact' || !batchAddresses?.has(item.exact)));
+            if (!match) continue;
+            usedIds.add(match.id);
+            matches.set(tab.id, match.id);
+        }
+    }
+    return tabs.map(tab => ({ ...tab, id: matches.get(tab.id) ?? tab.id, groupId: remembered.id }));
+}
+
 async function restoreGroupFromMemory(
     groups: TabGroup[],
     rememberedGroup: RememberedGroup,
     newTabs: TabItem[],
     now: number,
+    batchAddresses: ReadonlySet<string>,
     browserTitle?: string,
 ): Promise<{ added: number; group: TabGroup; recreated: boolean }> {
-    const rememberedTabIds = new Map(
-        rememberedGroup.tabs.map(tab => [normalizeUrl(tab.url), tab.originalId]),
-    );
-    const restoreTab = (tab: TabItem): TabItem => ({
-        ...tab,
-        id: rememberedTabIds.get(normalizeUrl(tab.url)) || tab.id,
-        groupId: rememberedGroup.id,
-    });
-
     const index = groups.findIndex(group => group.id === rememberedGroup.id);
     if (index >= 0) {
         const existing = groups[index];
         const existingUrls = new Set(existing.tabs.map(tab => normalizeUrl(tab.url)));
-        const additional = newTabs.filter(tab => !existingUrls.has(normalizeUrl(tab.url))).map(restoreTab);
+        const missing = newTabs.filter(tab => !existingUrls.has(normalizeUrl(tab.url)));
+        const additional = restoreRememberedTabIds(groups, rememberedGroup, missing, batchAddresses);
         if (additional.length || (browserTitle !== undefined && browserTitle !== existing.name)) {
             groups[index] = {
                 ...existing, name: browserTitle ?? existing.name,
@@ -186,7 +210,7 @@ async function restoreGroupFromMemory(
         pinnedAt: rememberedGroup.pinnedAt,
         projectId,
         notes: rememberedGroup.notes,
-        tabs: newTabs.map(restoreTab),
+        tabs: restoreRememberedTabIds(groups, rememberedGroup, newTabs, batchAddresses),
         created: rememberedGroup.created,
         modified: now,
     };
@@ -248,6 +272,51 @@ export async function restoreSavedTabWithBehavior({
     };
 }
 
+function tabsWithSavedAddresses<T extends SaveableBrowserTab>(tabs: T[], groups: TabGroup[]): T[] {
+    const saved = new Set(groups.flatMap(group => group.tabs.map(tab => normalizeUrl(tab.url))));
+    return tabs.filter(tab => tab.url !== undefined && saved.has(normalizeUrl(tab.url)));
+}
+
+export async function addBrowserTabsToExistingGroup<T extends SaveableBrowserTab>(
+    tabs: T[],
+    groupId: string,
+    now = Date.now(),
+) {
+    const stored = await Storage.get<Settings>('settings');
+    const settings = { ...getDefaultSettings(), ...stored };
+    const eligible = filterSavableTabs(tabs, settings);
+    const items = mapTabsToItems(eligible, now);
+    let addedCount = 0;
+    let targetName = '';
+    const savedGroups = await Storage.atomicUpdate<TabGroup[]>('groups', current => {
+        const groups = current ?? [];
+        const target = groups.find(group => group.id === groupId);
+        if (!target) return groups;
+        const additions = deduplicateTabs(filterDuplicatesBySettings(items, groups, settings))
+            .map(tab => ({ ...tab, groupId }));
+        if (!additions.length) return groups;
+        addedCount = additions.length;
+        targetName = target.name;
+        return groups.map(group => group === target
+            ? { ...group, tabs: [...group.tabs, ...additions], modified: now }
+            : group);
+    }, [], { skipUnchanged: true, throwOnError: true });
+    return addedCount ? { addedCount, targetName, savedSources: tabsWithSavedAddresses(eligible, savedGroups) } : null;
+}
+
+/** Recheck addresses because a tab can navigate while storage is being written. */
+export async function unchangedBrowserTabs<T extends { id?: number; url?: string }>(
+    tabs: T[],
+): Promise<Array<T & { id: number }>> {
+    if (!tabs.some(tab => tab.id !== undefined && tab.url)) return [];
+    const live = new Map((await chrome.tabs.query({})).map(tab => [tab.id, tab]));
+    return tabs.filter((tab): tab is T & { id: number } => {
+        const current = live.get(tab.id);
+        return tab.id !== undefined && Boolean(tab.url) && current !== undefined && current.url === tab.url
+            && (!current.pendingUrl || current.pendingUrl === tab.url);
+    });
+}
+
 export async function saveTabsToBlueTab(
     tabs: SaveableBrowserTab[],
     defaultGroupName: string,
@@ -265,8 +334,7 @@ export async function saveTabsToBlueTab(
 ): Promise<SaveTabsToBlueTabResult> {
     const storedSettings = await Storage.get<Settings>('settings');
     const settings = { ...getDefaultSettings(), ...(storedSettings || {}) };
-    const filteredTabs = tabs.filter(tab => isSavableUrl(tab.url)
-        && (settings.pinnedTabsMode !== 'exclude' || !tab.pinned));
+    const filteredTabs = filterSavableTabs(tabs, settings);
     if (preserveBrowserGroups && filteredTabs.every(tab => tab.index !== undefined)) {
         filteredTabs.sort((a, b) => (a.windowId ?? 0) - (b.windowId ?? 0) || a.index! - b.index!);
     }
@@ -283,7 +351,7 @@ export async function saveTabsToBlueTab(
     const rename: Array<{ group: TabGroup; untitled?: boolean }> = [];
     const integrations: RememberedGroup[] = [];
 
-    await Storage.atomicUpdate<TabGroup[]>('groups', async current => {
+    const savedGroups = await Storage.atomicUpdate<TabGroup[]>('groups', async current => {
         const existing = current ?? [];
         const dedupedTabs = deduplicateTabs(filterDuplicatesBySettings(items, existing, settings));
         processedCount = dedupedTabs.length;
@@ -301,6 +369,7 @@ export async function saveTabsToBlueTab(
             partitions.set(key, bucket);
         }
 
+        const batchAddresses = new Set(dedupedTabs.map(tab => normalizeUrl(tab.url)));
         const usedMemory = new Set<string>();
         for (const [key, bucket] of partitions) {
             const isBrowserGroup = key !== '';
@@ -323,7 +392,7 @@ export async function saveTabsToBlueTab(
                 let group: TabGroup;
                 if (remembered) {
                     usedMemory.add(remembered.id);
-                    const restored = await restoreGroupFromMemory(groups, remembered, bucket.tabs, now, newName);
+                    const restored = await restoreGroupFromMemory(groups, remembered, bucket.tabs, now, batchAddresses, newName);
                     memoryRestoredCount += restored.added;
                     if (restored.recreated) integrations.push(remembered);
                     group = restored.group;
@@ -338,7 +407,7 @@ export async function saveTabsToBlueTab(
 
             let remainingTabs = memory?.remainingTabs ?? bucket.tabs;
             for (const { group, tabs: rememberedTabs } of memory?.buckets.values() ?? []) {
-                const restored = await restoreGroupFromMemory(groups, group, rememberedTabs, now);
+                const restored = await restoreGroupFromMemory(groups, group, rememberedTabs, now, batchAddresses);
                 memoryRestoredCount += restored.added;
                 if (restored.recreated) integrations.push(group);
             }
@@ -382,23 +451,24 @@ export async function saveTabsToBlueTab(
     if (groupsCreated) await StatsService.recordGroupSaved(groupsCreated);
 
     if (closeSourceTabs && processedCount > 0) {
-        const tabIdsToClose = filteredTabs.flatMap(tab => tab.id === undefined ? [] : [tab.id]);
-        if (tabIdsToClose.length > 0) {
-            if (mode === 'preserve_set' && !onCloseError) {
-                const managerUrl = chrome.runtime.getURL('src/options/index.html');
-                const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
-                if (currentWindowTabs.length <= tabIdsToClose.length
-                    && !currentWindowTabs.some(tab => tab.url?.startsWith(managerUrl))) {
-                    await createUncountedTab({ url: managerUrl });
+        try {
+            const eligible = tabsWithSavedAddresses(filteredTabs, savedGroups);
+            const closing = await unchangedBrowserTabs(eligible);
+            if (closing.length) {
+                if (mode === 'preserve_set' && !onCloseError) {
+                    const managerUrl = chrome.runtime.getURL('src/options/index.html');
+                    const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
+                    if (currentWindowTabs.length <= closing.length
+                        && !currentWindowTabs.some(tab => tab.url?.startsWith(managerUrl))) {
+                        await createUncountedTab({ url: managerUrl });
+                    }
                 }
+                await chrome.tabs.remove(closing.map(tab => tab.id));
+                closedCount = closing.length;
             }
-            try {
-                await chrome.tabs.remove(tabIdsToClose);
-                closedCount = tabIdsToClose.length;
-            } catch (error) {
-                if (!onCloseError) throw error;
-                onCloseError(error);
-            }
+        } catch (error) {
+            if (!onCloseError) throw error;
+            onCloseError(error);
         }
     }
 
@@ -409,8 +479,8 @@ export async function saveTabsToBlueTab(
         });
     }
 
-    const savedGroups = (await Storage.get<TabGroup[]>('groups')) || [];
     return {
-        processedCount, memoryRestoredCount, flowMatchedCount, defaultGroupedCount, closedCount, savedGroups,
+        processedCount, memoryRestoredCount, flowMatchedCount, defaultGroupedCount, closedCount,
+        savedGroups: (await Storage.get<TabGroup[]>('groups')) ?? savedGroups,
     };
 }

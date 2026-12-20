@@ -9,7 +9,7 @@
  * fragment, ordering, non-sensitive params).
  */
 
-import { redactSensitiveParams } from '../url-redaction';
+import { redactSensitiveParams, redactSharedUrl } from '../url-redaction';
 
 const REDACTED = '[REDACTED]';
 
@@ -105,11 +105,11 @@ describe('redactSensitiveParams (MCP-04) — sensitive query parameters are stri
     expect(out).toContain('page=2');
   });
 
-  it('preserves non-param URL components: scheme, host, path, fragment', () => {
+  it('preserves scheme, host and path, and drops the fragment', () => {
     const url = 'https://example.com/some/long/path?token=abc#section-2';
     const out = decode(redactSensitiveParams(url));
     expect(out).toMatch(/^https:\/\/example\.com\/some\/long\/path/);
-    expect(out).toContain('#section-2');
+    expect(out).not.toContain('#');
     expect(out).toContain(`token=${REDACTED}`);
   });
 
@@ -147,3 +147,16 @@ describe('redactSensitiveParams (MCP-04) — sensitive query parameters are stri
     expect(redactSensitiveParams(url)).toBe(url);
   });
 });
+
+it.each(['#access_token=private', '#id_token=private', '#/callback?%74oken=private', '#/callback?mode=sign-in&apiKey=private'])(
+  'drops the entire sensitive fragment %s without changing the address before it', fragment => {
+    expect(redactSharedUrl('https://example.com/?b=a%20b&a=1' + fragment)).toBe('https://example.com/?b=a%20b&a=1');
+  },
+);
+
+it.each(['#/projects/1', '#page=12', '#/issue?view=token', '#keyboard-shortcuts', '#'])(
+  'preserves an ordinary fragment %s verbatim', fragment => {
+    const url = 'https://example.com/?b=a%20b&a=1' + fragment;
+    expect(redactSharedUrl(url)).toBe(url);
+  },
+);

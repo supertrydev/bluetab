@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { GroupMemoryStorageService } from '../../utils/group-memory-storage';
+import { GroupMemoryStorageService, memoryPageKey, rememberedPageKeys } from '../../utils/group-memory-storage';
 
 interface UseGroupMemoryReturn {
     memoryUrls: Set<string>;
@@ -15,8 +15,7 @@ export function useGroupMemory(): UseGroupMemoryReturn {
     const fetchMemory = useCallback(async () => {
         try {
             const memory = await GroupMemoryStorageService.getMemory();
-            const urls = new Set<string>(Object.keys(memory.urlIndex));
-            setMemoryUrls(urls);
+            setMemoryUrls(rememberedPageKeys(memory));
         } catch (err) {
             console.error('Failed to load group memory:', err);
         } finally {
@@ -30,7 +29,7 @@ export function useGroupMemory(): UseGroupMemoryReturn {
     }, [fetchMemory]);
 
     const isUrlInMemory = useCallback((url: string): boolean => {
-        return memoryUrls.has(url);
+        return memoryUrls.has(memoryPageKey(url));
     }, [memoryUrls]);
 
     // Initial fetch

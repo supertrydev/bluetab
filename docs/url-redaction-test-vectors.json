@@ -65,9 +65,9 @@
     "expected": "https://example.com/some/path"
   },
   {
-    "description": "Fragment preserved, sensitive param stripped",
+    "description": "Fragment dropped, sensitive param stripped",
     "input": "https://example.com/page?token=abc#section2",
-    "expected": "https://example.com/page?token=%5BREDACTED%5D#section2"
+    "expected": "https://example.com/page?token=%5BREDACTED%5D"
   },
   {
     "description": "Path segments NOT mangled (path contains 'token')",

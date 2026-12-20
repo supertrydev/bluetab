@@ -28,6 +28,7 @@
  *       Does not manage tab broadcasting interval — that lives in Plan 03 UI layer.
  */
 
+import { redactTabAddress } from '@/utils/url-redaction';
 import { createUncountedTab } from '@/services/stats-service';
 import { createBrowserTabGroup, minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { canAccessFeature, getFeatureGateMessage } from '@/utils/feature-gate'
@@ -475,7 +476,7 @@ async function broadcastTabsImpl(): Promise<void> {
 
     const tabs: SharedTab[] = filtered
         .slice(0, TAB_BROADCAST_MAX)
-        .map((t) => ({
+        .map((t) => redactTabAddress({
             id: t.id,
             title: t.title || '',
             url: t.url || '',
@@ -859,7 +860,7 @@ export class TeamsService {
      * Share a group to all session participants (no-op if not connected).
      */
     static pushGroup(group: { id: string; name: string; tabs: SharedTab[] }): void {
-        send({ type: 'GROUP_SHARE', group })
+        send({ type: 'GROUP_SHARE', group: { ...group, tabs: group.tabs.map(tab => redactTabAddress(tab)) } })
     }
 
     /**

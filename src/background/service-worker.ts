@@ -43,7 +43,6 @@ import { getBrainDumpPresentation } from './brain-dump-presentation';
 import { formatTime, getLocaleWeekInfo } from '@/i18n/format';
 import { getLanguageDirection, initI18n, t as translate } from '@/i18n';
 import { normalizeUrl } from '../utils/normalize';
-import { deduplicateTabs, filterDuplicatesBySettings } from '../utils/dedupe';
 import { getDefaultSettings } from '../utils/sorting';
 import { AuthService } from '../services/auth-service';
 import { getAccessToken } from '../utils/auth-state';
@@ -110,7 +109,7 @@ import {
     shouldCloseTabsAfterSaving,
 } from '../services/save-current-window-tabs';
 import { saveLinkToBlueTab } from '../services/save-link-to-bluetab';
-import { addTabToExistingGroup } from '../services/saved-tab-actions';
+import { addTabToExistingGroup, addBrowserTabsToExistingGroup, unchangedBrowserTabs } from '../services/saved-tab-actions';
 import type { TabGroup, TabItem, Settings, Project } from '../types/models';
 import type { FocusSettings, HardFocusState, PomodoroSettings, PomodoroState, Reminder, ReminderSettings } from '../types/productivity';
 import type { ADHDSettings as ADHDSettingsType } from '../types/adhd';
@@ -2828,45 +2827,6 @@ async function addExistingGroupsToLinkContextMenuTabs() {
     }
 }
 
-// Helper function to process tabs according to settings
-async function processTabsWithSettings(tabs: chrome.tabs.Tab[], _groupName: string): Promise<{ processedTabs: TabItem[], tabsToClose: chrome.tabs.Tab[] }> {
-    const groups = await Storage.get<TabGroup[]>('groups') || [];
-    const storedSettings = await Storage.get<Settings>('settings');
-    const settings = { ...getDefaultSettings(), ...storedSettings };
-
-    // Filter out extension pages and apply pinned tabs setting
-    let filteredTabs = tabs.filter(tab =>
-        tab.url &&
-        !tab.url.startsWith('chrome-extension://') &&
-        !tab.url.startsWith('chrome://') &&
-        !tab.url.startsWith('edge://') &&
-        !tab.url.startsWith('about:') &&
-        !tab.url.startsWith('moz-extension://') &&
-        tab.url !== 'about:blank'
-    );
-
-    // Apply pinned tabs filter
-    if (settings.pinnedTabsMode === 'exclude') {
-        filteredTabs = filteredTabs.filter(tab => !tab.pinned);
-    }
-
-    const tabItems: TabItem[] = filteredTabs.map(tab => ({
-        id: crypto.randomUUID(),
-        url: normalizeUrl(tab.url || ''),
-        title: tab.title || '',
-        favicon: tab.favIconUrl,
-        timestamp: Date.now(),
-        groupId: crypto.randomUUID(),
-        pinned: tab.pinned
-    }));
-
-    // Apply duplicate filtering based on settings
-    const filteredTabItems = filterDuplicatesBySettings(tabItems, groups, settings);
-    const dedupedTabs = deduplicateTabs(filteredTabItems);
-
-    return { processedTabs: dedupedTabs, tabsToClose: filteredTabs };
-}
-
 function saveAllTabs(windowId?: number): Promise<void> {
     return trackUpdateWork(() => saveAllTabsInWindow(windowId));
 }
@@ -3060,9 +3020,12 @@ async function addCurrentTabToExistingGroup(currentTab: chrome.tabs.Tab, groupId
 
         if (await shouldCloseTabsAfterSaving()) {
             const currentWindowTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
-            await ensureManagerTabOpenBeforeClosing(currentWindowTabs, [currentTab]);
-            if (currentTab.id && (!useSourceWindow || !currentTab.pinned || settings.pinnedTabsMode === 'include')) {
-                await chrome.tabs.remove(currentTab.id);
+            if (!useSourceWindow || !currentTab.pinned || settings.pinnedTabsMode === 'include') {
+                const [closing] = await unchangedBrowserTabs([currentTab]);
+                if (closing) {
+                    await ensureManagerTabOpenBeforeClosing(currentWindowTabs, [closing]);
+                    await chrome.tabs.remove(closing.id);
+                }
             }
         }
 
@@ -3086,11 +3049,6 @@ void maybeBootstrapContextMenusOnWorkerStart();
 
 async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: string, action: 'right' | 'left' | 'other' | 'all'): Promise<void> {
     try {
-        const groups = await Storage.get<TabGroup[]>('groups') || [];
-        const targetGroup = groups.find(group => group.id === groupId);
-
-        if (!targetGroup) return;
-
         const allTabs = await chrome.tabs.query({ currentWindow: true });
         let tabsToAdd: chrome.tabs.Tab[] = [];
 
@@ -3109,29 +3067,14 @@ async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: stri
                 break;
         }
 
-        const { processedTabs, tabsToClose } = await processTabsWithSettings(tabsToAdd, targetGroup.name);
-
-        if (processedTabs.length === 0) return;
-
-        // Update the target group
-        const updatedGroups = groups.map(group => {
-            if (group.id === groupId) {
-                return {
-                    ...group,
-                    tabs: [...group.tabs, ...processedTabs.map(tab => ({ ...tab, groupId }))],
-                    modified: Date.now()
-                };
-            }
-            return group;
-        });
-
-        await Storage.set('groups', updatedGroups);
+        const result = await addBrowserTabsToExistingGroup(tabsToAdd, groupId);
+        if (!result) return;
 
         if (await shouldCloseTabsAfterSaving()) {
-            await ensureManagerTabOpenBeforeClosing(allTabs, tabsToClose);
-            const tabIdsToClose = tabsToClose.map(tab => tab.id).filter(id => id !== undefined) as number[];
-            if (tabIdsToClose.length > 0) {
-                await chrome.tabs.remove(tabIdsToClose);
+            const closing = await unchangedBrowserTabs(result.savedSources);
+            if (closing.length) {
+                await ensureManagerTabOpenBeforeClosing(allTabs, closing);
+                await chrome.tabs.remove(closing.map(tab => tab.id));
             }
         }
 
@@ -3142,8 +3085,8 @@ async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: stri
         try {
             await createBasicNotification(
                 translate('notifications.tabsAddedToGroup', {
-                    count: processedTabs.length,
-                    group: targetGroup.name,
+                    count: result.addedCount,
+                    group: result.targetName,
                 }),
             );
         } catch (notificationError) {
@@ -3240,53 +3183,26 @@ async function addLinkToExistingGroup(linkUrl: string, groupId: string): Promise
             return;
         }
 
-        const groups = await Storage.get<TabGroup[]>('groups') || [];
-        const targetGroup = groups.find(group => group.id === groupId);
-
-        if (!targetGroup) return;
-
-        // Apply settings for duplicate handling
-        const storedSettings = await Storage.get<Settings>('settings');
-        const settings = { ...getDefaultSettings(), ...storedSettings };
-
-        const newTabItem: TabItem = {
-            id: crypto.randomUUID(),
-            url: normalizeUrl(linkUrl),
-            title: linkUrl, // Use URL as title since we don't have the link text
-            favicon: undefined,
-            timestamp: Date.now(),
-            groupId: groupId
-        };
-
-        // Check for duplicates if setting is enabled
-        if (settings.duplicateHandling === 'reject') {
-            const isDuplicate = targetGroup.tabs.some(tab =>
-                normalizeUrl(tab.url) === normalizeUrl(newTabItem.url)
-            );
-            if (isDuplicate) {
-                return; // Silently reject duplicate
-            }
-        }
-
-        // Add link to the target group
-        const updatedGroups = groups.map(group => {
-            if (group.id === groupId) {
-                return {
-                    ...group,
-                    tabs: [...group.tabs, newTabItem],
-                    modified: Date.now()
-                };
-            }
-            return group;
-        });
-
-        await Storage.set('groups', updatedGroups);
+        const settings = { ...getDefaultSettings(), ...(await Storage.get<Settings>('settings')) };
+        const urlKey = normalizeUrl(linkUrl);
+        let targetName: string | undefined;
+        await Storage.atomicUpdate<TabGroup[]>('groups', current => {
+            const groups = current ?? [];
+            const target = groups.find(group => group.id === groupId);
+            if (!target || (settings.duplicateHandling === 'reject'
+                && target.tabs.some(tab => normalizeUrl(tab.url) === urlKey))) return groups;
+            const now = Date.now();
+            const tab: TabItem = { id: crypto.randomUUID(), url: linkUrl, title: linkUrl, timestamp: now, groupId };
+            targetName = target.name;
+            return groups.map(group => group === target ? { ...group, tabs: [...group.tabs, tab], modified: now } : group);
+        }, [], { skipUnchanged: true, throwOnError: true });
+        if (targetName === undefined) return;
         await openBlueTabManagerIfEnabled();
 
         // Show notification
         try {
             await createBasicNotification(
-                translate('notifications.linkAddedToGroup', { group: targetGroup.name }),
+                translate('notifications.linkAddedToGroup', { group: targetName }),
             );
         } catch (notificationError) {
             console.error('Notification error:', notificationError);

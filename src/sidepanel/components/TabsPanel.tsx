@@ -27,7 +27,7 @@ import type { BrowserGroup, TabGroupColor as BrowserGroupColor } from '../hooks/
 import { FlowService } from '../../services/flow-service';
 import { FlowStorageService } from '../../utils/flow-storage';
 import { ArchiveService } from '../../services/archive-service';
-import { saveTabsToBlueTab } from '../../services/saved-tab-actions';
+import { saveTabsToBlueTab, unchangedBrowserTabs } from '../../services/saved-tab-actions';
 
 const listVariants: Variants = {
     visible: {
@@ -559,10 +559,9 @@ export function TabsPanel() {
         if (result.kind === 'empty') {
             toast.info(t('sidepanel.tabsPanel.noSuspendedInGroup'));
         } else if (result.kind === 'saved') {
-            toast.success(t('sidepanel.tabsPanel.savedAndClosed', {
-                count: result.count,
-                name: result.groupName,
-            }));
+            toast.success(result.closedCount === result.count
+                ? t('sidepanel.tabsPanel.savedAndClosed', { count: result.count, name: result.groupName })
+                : t('notifications.savedTabsFallback', { count: result.count }));
         } else if (result.kind === 'saved-but-close-failed') {
             toast.warning(t('sidepanel.tabsPanel.savedCloseFailed', {
                 count: result.count,
@@ -585,10 +584,9 @@ export function TabsPanel() {
         if (result.kind === 'empty') {
             toast.info(t('sidepanel.tabsPanel.noSuspendedInUngrouped'));
         } else if (result.kind === 'saved') {
-            toast.success(t('sidepanel.tabsPanel.savedAndClosed', {
-                count: result.count,
-                name: result.groupName,
-            }));
+            toast.success(result.closedCount === result.count
+                ? t('sidepanel.tabsPanel.savedAndClosed', { count: result.count, name: result.groupName })
+                : t('notifications.savedTabsFallback', { count: result.count }));
         } else if (result.kind === 'saved-but-close-failed') {
             toast.warning(t('sidepanel.tabsPanel.savedCloseFailed', {
                 count: result.count,
@@ -632,7 +630,7 @@ export function TabsPanel() {
         }
 
         if (browserSettings.closeOnSave) {
-            const tabIdsToClose = sectionTabs.map(t => t.id).filter(id => id !== undefined);
+            const tabIdsToClose = (await unchangedBrowserTabs(sectionTabs)).map(tab => tab.id);
             if (tabIdsToClose.length > 0) {
                 await chrome.tabs.remove(tabIdsToClose);
             }

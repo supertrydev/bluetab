@@ -1,3 +1,4 @@
+import { redactSharedUrl } from '@/utils/url-redaction';
 import type { IntegrationId } from './integrations/registry';
 
 export type IntegrationContextMenuKind = 'selection' | 'page' | 'link';
@@ -118,8 +119,9 @@ function buildEventRange(): { startIso: string; endIso: string } {
 export function buildIntegrationContextMenuDispatch(
   input: BuildIntegrationContextMenuDispatchInput
 ): IntegrationContextMenuDispatch | null {
-  const sourceUrl = buildSourceUrl(input);
-  const sourceTitle = buildSourceTitle(input, sourceUrl);
+  const rawUrl = buildSourceUrl(input);
+  const sourceUrl = redactSharedUrl(rawUrl);
+  const sourceTitle = buildSourceTitle(input.pageTitle === rawUrl ? { ...input, pageTitle: sourceUrl } : input, sourceUrl);
   const details = buildDetails(input, sourceTitle, sourceUrl);
 
   switch (input.integrationId) {

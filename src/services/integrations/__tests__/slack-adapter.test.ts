@@ -207,6 +207,8 @@ describe('Slack adapter', () => {
 
   describe('executeVerb send_group_to_slack', () => {
     it('reads the group via GroupMemoryStorageService and formats tabs as a bulleted list with mrkdwn links', async () => {
+      memoryStore.groups['group-1'].tabs[0].url += '#access_token=private';
+      memoryStore.groups['group-1'].tabs[1].url += '#page=12';
       fetchMock.mockResolvedValueOnce(
         new Response(
           JSON.stringify({ ok: true, ts: '1715000000.000400', channel: 'C01ABCD' }),
@@ -230,7 +232,8 @@ describe('Slack adapter', () => {
       expect(body.channel).toBe('C01ABCD');
       expect(body.text).toContain('*Reading list*');
       expect(body.text).toContain('<https://example.com/a|Article A>');
-      expect(body.text).toContain('<https://example.com/b|Article B>');
+      expect(body.text).toContain('<https://example.com/b#page=12|Article B>');
+      expect(body.text).not.toContain('private');
     });
 
     it('returns an adapter error when the group cannot be found', async () => {

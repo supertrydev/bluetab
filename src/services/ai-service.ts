@@ -1,4 +1,3 @@
-import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module services/ai-service
  *
@@ -21,6 +20,8 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *       Does not modify tabs — only reads and validates.
  */
 
+import { redactTabAddress, stripUrlFragment } from '@/utils/url-redaction';
+import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { Storage } from '../utils/storage';
 import { RingBuffer } from '../utils/ring-buffer';
 import { config } from '../config/config';
@@ -186,8 +187,7 @@ export class AIService {
       .slice(0, config.ai.maxTabsInContext)
       .map(({ tab }): TabSummary => ({
         id: tab.id ?? 0,
-        title: tab.title ?? '',
-        url: tab.url ?? '',
+        ...redactTabAddress({ title: tab.title ?? '', url: tab.url ?? '' }, stripUrlFragment),
       }));
 
     // Build group summaries from stored groups
@@ -244,8 +244,7 @@ export class AIService {
 
     const liveSummaries: TabSummary[] = liveTabs.map((t) => ({
       id: t.id ?? 0,
-      title: t.title ?? '',
-      url: t.url ?? '',
+      ...redactTabAddress({ title: t.title ?? '', url: t.url ?? '' }),
     }));
 
     if (stale.length > 0) {
@@ -355,7 +354,7 @@ export class AIService {
             matchesSearch(tab.title, queryLower) ||
             matchesSearch(tab.url, queryLower)
           ) {
-            bluetabMatches.push({ title: tab.title, url: tab.url });
+            bluetabMatches.push(redactTabAddress({ title: tab.title, url: tab.url }));
           }
         }
       }

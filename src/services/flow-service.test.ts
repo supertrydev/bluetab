@@ -1,3 +1,5 @@
+import { GroupMemoryStorageService, rememberedPageKeys } from '@/utils/group-memory-storage';
+import { saveTabsToBlueTab } from './saved-tab-actions';
 import { randomUUID } from 'node:crypto';
 import { FlowRuleSchema, getDefaultFlowSettings, type FlowRule, type FlowSettings } from '@/types/flow';
 import type { TabGroup } from '@/types/models';
@@ -91,7 +93,8 @@ it('lists only ordinary non-private pages, most recent first', () => {
 it('previews without writes, applies groups and memory together, and undoes once without reverting unrelated changes', async () => {
     const original = data.groups;
     const memory = {
-        groups: { source: { ...original[0], rememberedAt: 1 }, target: { ...original[1], rememberedAt: 1 } },
+        groups: { source: { ...original[0], rememberedAt: 1, tabs: original[0].tabs.map(item => ({ ...item, originalId: item.id })) },
+            target: { ...original[1], rememberedAt: 1, tabs: original[1].tabs.map(item => ({ ...item, originalId: item.id })) } },
         urlIndex: { [tab('source').url]: 'source', [tab('target').url]: 'target' },
     };
     data.groupMemory = memory;
@@ -146,4 +149,95 @@ it('does not move a tab again on a second create-only run', async () => {
     expect((await previewSaved()).moves).toHaveLength(0);
     await receipt!.undo();
     expect(data.groups[0].id).toBe('source');
+});
+
+it('moves full addresses in Group Memory and undoes without dropping another route from the same app', async () => {
+    const moving = { ...tab('moving'), url: 'https://example.org/app?z=a%20b&a=1#/one' };
+    const open = { ...tab('open'), url: 'https://example.org/app?a=1&z=a+b#/two' };
+    data.groups[0].tabs = [moving];
+    const memory = {
+        groups: {
+            source: { ...data.groups[0], rememberedAt: 1, tabs: [
+                { originalId: moving.id, url: 'https://example.org/app?a=1&z=a+b', title: moving.title },
+                { originalId: open.id, url: open.url, title: open.title },
+            ] },
+            target: { ...data.groups[1], rememberedAt: 1, tabs: [] },
+        },
+        urlIndex: { 'https://example.org/app?a=1&z=a+b': 'source', [open.url]: 'source' },
+    };
+    data.groupMemory = memory;
+    const receipt = await applySaved(await previewSaved());
+    expect(data.groupMemory).toMatchObject({
+        groups: { source: { tabs: [expect.objectContaining({ url: open.url })] },
+            target: { tabs: [expect.objectContaining({ url: moving.url, originalId: moving.id })] } },
+        urlIndex: { [open.url]: 'source', 'https://example.org/app?a=1&z=a+b#/one': 'target' },
+    });
+    expect(await receipt?.undo()).toBe(true);
+    expect(data.groupMemory).toEqual(memory);
+});
+
+it('remembers full addresses, prefers exact matches across groups, and uses each remembered ID once', async () => {
+    const app = 'https://app.example/';
+    const first = group('first', 'First', ['a', 'b'].map(id => ({ ...tab(id, 'first'), url: app + '#/' + id })));
+    const second = group('second', 'Second', [{ ...tab('c', 'second'), url: app + '#/c' }]);
+    await GroupMemoryStorageService.rememberGroup(first);
+    await GroupMemoryStorageService.rememberGroup(second);
+    expect((await GroupMemoryStorageService.getMemory()).groups.first.tabs.map(item => item.url)).toEqual([app + '#/a', app + '#/b']);
+    data.groups = [];
+    const urls = [app + '#/changed', app + '#/a', app + '#/b', app + '#/c'];
+    const { savedGroups } = await saveTabsToBlueTab(urls.map(url => ({ url, title: 'App', pinned: false })), 'Default');
+    const byGroup = new Map(savedGroups.map(item => [item.id, item.tabs]));
+    expect(byGroup.get('first')).toEqual([
+        expect.objectContaining({ id: 'a', url: urls[1] }),
+        expect.objectContaining({ id: 'b', url: urls[2] }),
+    ]);
+    expect(byGroup.get('second')).toEqual([
+        expect.objectContaining({ url: urls[0] }),
+        expect.objectContaining({ id: 'c', url: urls[3] }),
+    ]);
+    expect(new Set(savedGroups.flatMap(item => item.tabs.map(entry => entry.id))).size).toBe(4);
+});
+
+it('brings tabs back to their group after they were reopened one by one', async () => {
+    const urls = ['https://a.example/#one', 'https://b.example/', 'https://c.example/'];
+    const trip = group('trip', 'Trip', urls.map((url, index) => ({ ...tab(`t${index}`, 'trip'), url })));
+    // Every click remembers what the group still holds at that moment.
+    await GroupMemoryStorageService.rememberGroup(trip);
+    await GroupMemoryStorageService.rememberGroup({ ...trip, tabs: trip.tabs.slice(1) });
+    expect([...rememberedPageKeys(await GroupMemoryStorageService.getMemory())].sort())
+        .toEqual(['https://a.example/', 'https://b.example/', 'https://c.example/']);
+    data.groups = [];
+    // The web app changed the fragment of the first tab in the meantime.
+    const { savedGroups } = await saveTabsToBlueTab(
+        ['https://a.example/#two', urls[1]].map(url => ({ url, title: 'Page', pinned: false })), 'Default');
+    expect(savedGroups.map(item => [item.id, item.tabs.map(entry => entry.url)]))
+        .toEqual([['trip', ['https://a.example/#two', 'https://b.example/']]]);
+});
+
+it('uses a legacy memory ID only once and gives it to the exact match ahead of changed fragments', async () => {
+    const app = 'https://app.example/';
+    const old = { ...group('legacy', 'Legacy', []), rememberedAt: 1,
+        tabs: [{ originalId: 'old-tab', url: app, title: 'App' }] };
+    data.groups = [];
+    data.groupMemory = { groups: { legacy: old }, urlIndex: { [app]: 'legacy' } };
+    const urls = [app + '#/a', app + '#/b', app];
+    const { savedGroups } = await saveTabsToBlueTab(urls.map(url => ({ url, title: 'App', pinned: false })), 'Default');
+    expect(savedGroups).toHaveLength(1);
+    expect(savedGroups[0].id).toBe('legacy');
+    expect(savedGroups[0].tabs.map(item => item.url)).toEqual(urls);
+    expect(savedGroups[0].tabs.filter(item => item.id === 'old-tab').map(item => item.url)).toEqual([app]);
+    expect(new Set(savedGroups[0].tabs.map(item => item.id)).size).toBe(3);
+});
+
+it('recovers an older exact memory match when a newer owner of that address is forgotten', async () => {
+    const address = 'https://app.example/#/one';
+    const first = group('first', 'First', [{ ...tab('first'), url: address }]);
+    const second = group('second', 'Second', [{ ...tab('second'), url: address }]);
+    const other = group('other', 'Other', [{ ...tab('other'), url: 'https://app.example/#/other' }]);
+    await GroupMemoryStorageService.rememberGroup(first);
+    await GroupMemoryStorageService.rememberGroup(second);
+    await GroupMemoryStorageService.rememberGroup(other);
+    expect((await GroupMemoryStorageService.findGroupByUrl(address))?.id).toBe('second');
+    await GroupMemoryStorageService.forgetGroup('second');
+    expect((await GroupMemoryStorageService.findGroupByUrl(address))?.id).toBe('first');
 });

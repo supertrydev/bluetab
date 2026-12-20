@@ -516,3 +516,17 @@ describe('AIService.searchTiered()', () => {
     expect(['web', 'rss']).toContain(result.tier);
   });
 });
+
+it('omits fragments from automatic AI context but keeps safe fragments in tab tool output', async () => {
+  const base = 'https://example.com/';
+  const safe = base + '#/work';
+  const secret = base + '#/callback?id_token=private';
+  const tabs = [{ ...makeTabs(1)[0], url: safe }, { ...makeTabs(1)[0], id: 2, url: secret, title: secret }];
+  (chrome.tabs.query as jest.Mock).mockImplementation((_options, callback) => callback(tabs));
+  const context = await AIService.buildContext('');
+  expect(context.tabs.map(tab => tab.url)).toEqual([base, base]);
+  expect(AIService.buildSystemPrompt(context, true)).not.toContain('private');
+  const result = await AIService.validateTabIds([1]);
+  expect(result.liveTabs.map(tab => tab.url)).toEqual([safe, base]);
+  expect(result.liveTabs[1].title).toBe(base);
+});

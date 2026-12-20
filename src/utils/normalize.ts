@@ -1,9 +1,9 @@
 export function normalizeUrl(url: string): string {
     try {
         const parsed = new URL(url);
-        // Remove fragments and sort search params
-        parsed.hash = '';
-        parsed.search = new URLSearchParams([...parsed.searchParams].sort()).toString();
+        if (!parsed.hash) parsed.hash = '';
+        // URLSearchParams.sort is stable and sorts by name, preserving repeated-value order.
+        parsed.searchParams.sort();
         return parsed.toString();
     } catch {
         return url;

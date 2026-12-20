@@ -104,15 +104,21 @@ function moveMemory(memory: GroupMemoryData, { moves }: Plan) {
         const url = normalizeUrl(tab.url);
         const source = groups[from.id];
         if (source) {
-            const tabs = source.tabs.filter(item => item.originalId !== tab.id && item.url !== url);
+            const removed = source.tabs.filter(item => item.originalId === tab.id);
+            const tabs = source.tabs.filter(item => item.originalId !== tab.id);
             if (tabs.length) groups[from.id] = { ...source, tabs };
             else delete groups[from.id];
-            if (urlIndex[url] === from.id) delete urlIndex[url];
+            for (const key of new Set([url, ...removed.map(item => normalizeUrl(item.url))])) {
+                if (urlIndex[key] === from.id && !tabs.some(remaining => normalizeUrl(remaining.url) === key)) {
+                    delete urlIndex[key];
+                }
+            }
         }
-        const target = groups[to.id];
+        const target = memory.groups[to.id];
         if (target) {
-            const entry = { url, originalId: tab.id, title: tab.title, favicon: tab.favicon };
-            groups[to.id] = { ...target, tabs: [...target.tabs.filter(item => item.url !== url), entry] };
+            const entry = { url: tab.url, originalId: tab.id, title: tab.title, favicon: tab.favicon };
+            const tabs = groups[to.id]?.tabs ?? [];
+            groups[to.id] = { ...target, tabs: [...tabs.filter(item => item.originalId !== tab.id), entry] };
             if (!urlIndex[url]) urlIndex[url] = to.id;
         }
     }
@@ -160,8 +166,9 @@ export async function applySaved(plan: Plan) {
                 if (memory.before.groups[id]) groups[id] = memory.before.groups[id];
                 else delete groups[id];
             }
-            for (const { tab } of moves) {
-                const url = normalizeUrl(tab.url);
+            const changedUrls = new Set([...Object.keys(memory.before.urlIndex), ...Object.keys(memory.after.urlIndex)]);
+            for (const url of changedUrls) {
+                if (memory.before.urlIndex[url] === memory.after.urlIndex[url]) continue;
                 if (urlIndex[url] !== memory.after.urlIndex[url]) throw new Error('Memory changed');
                 if (memory.before.urlIndex[url]) urlIndex[url] = memory.before.urlIndex[url];
                 else delete urlIndex[url];

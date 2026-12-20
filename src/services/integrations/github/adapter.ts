@@ -1,3 +1,4 @@
+import { redactSharedUrl } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { executeProviderRequest } from '../cloud-operation-client';
@@ -163,7 +164,7 @@ async function pushBrainDumpToGitHub(
   }
 
   const text = asString(args.text) || entry.text;
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   const issueBody = tabUrl ? `${text}\n\n${tabUrl}` : text;
   const title = text.slice(0, 100);
 

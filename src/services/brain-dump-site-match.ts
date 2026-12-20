@@ -4,11 +4,7 @@ import { normalizeUrl } from '@/utils/normalize';
 export function normalizeBrainDumpLink(url: string | undefined | null): string | null {
   if (!url || !/^https?:\/\//i.test(url)) return null;
 
-  try {
-    return normalizeUrl(url);
-  } catch {
-    return null;
-  }
+  return normalizeUrl(url.split('#', 1)[0]);
 }
 
 export function hasMatchingBrainDumpSite(

@@ -1,5 +1,3 @@
-import { StatsService } from '@/services/stats-service';
-import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module services/mcp-server-service
  *
@@ -94,11 +92,13 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *       Supertry side and are never exposed by this service.
  */
 
+import { StatsService } from '@/services/stats-service';
+import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { z } from 'zod';
 
 import { Storage } from '@/utils/storage';
 import { config } from '@/config/config';
-import { redactSensitiveParams } from '@/utils/url-redaction';
+import { redactSensitiveParams, redactTabAddress } from '@/utils/url-redaction';
 import { logInvocation } from './mcp-invocation-log';
 import { KillSwitchService } from './kill-switch-service';
 import { BrainDumpService } from './brain-dump-service';
@@ -226,8 +226,7 @@ export async function buildSnapshot(): Promise<MCPSnapshot> {
     ...(g.notes ? { notes: g.notes } : {}),
     tabs: (g.tabs ?? []).map((t: TabItem) => ({
       id: t.id,
-      title: t.title,
-      url: redactSensitiveParams(t.url),
+      ...redactTabAddress({ title: t.title, url: t.url }, redactSensitiveParams),
       // TabItem in v3.0 has no per-tab `notes` field; the schema
       // declares it optional so future expansion is forward-compat.
     })),
@@ -251,12 +250,7 @@ export async function buildSnapshot(): Promise<MCPSnapshot> {
     timestamp: e.createdAt,
     ...(e.tabContext
       ? {
-          context: {
-            ...(e.tabContext.title ? { title: e.tabContext.title } : {}),
-            ...(e.tabContext.url
-              ? { url: redactSensitiveParams(e.tabContext.url) }
-              : {}),
-          },
+          context: redactTabAddress({ url: e.tabContext.url, title: e.tabContext.title }, redactSensitiveParams),
         }
       : {}),
   }));
@@ -618,8 +612,7 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
       ...(g.notes ? { notes: g.notes } : {}),
       tabs: (g.tabs ?? []).map((t) => ({
         id: t.id,
-        title: t.title,
-        url: redactSensitiveParams(t.url),
+        ...redactTabAddress({ title: t.title, url: t.url }, redactSensitiveParams),
       })),
       created: g.created,
       modified: g.modified,
@@ -646,8 +639,7 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
             group_name: g.name,
             tab: {
               id: t.id,
-              title: t.title,
-              url: redactSensitiveParams(t.url),
+              ...redactTabAddress({ title: t.title, url: t.url }, redactSensitiveParams),
             },
           });
         }
@@ -681,12 +673,7 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
       timestamp: e.createdAt,
       ...(e.tabContext
         ? {
-            context: {
-              ...(e.tabContext.title ? { title: e.tabContext.title } : {}),
-              ...(e.tabContext.url
-                ? { url: redactSensitiveParams(e.tabContext.url) }
-                : {}),
-            },
+            context: redactTabAddress({ url: e.tabContext.url, title: e.tabContext.title }, redactSensitiveParams),
           }
         : {}),
     };

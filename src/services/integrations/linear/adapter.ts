@@ -1,3 +1,5 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
+import type { TabItem } from '@/types/models';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { GroupMemoryStorageService } from '../../../utils/group-memory-storage';
@@ -314,7 +316,7 @@ async function syncGroupChangesToLinear(
   try {
     switch (action) {
       case 'add_tab': {
-        const tabData = args.tabData as any;
+        const tabData = args.tabData ? redactTabAddress(args.tabData as TabItem) : undefined;
         const teamId = asString(args.teamId) || accountMeta.team_id;
 
         if (tabData && teamId) {
@@ -372,7 +374,7 @@ async function syncGroupChangesToLinear(
 
       case 'update_tab': {
         const tabId = asString(args.tabId);
-        const tabData = args.tabData as any;
+        const tabData = args.tabData ? redactTabAddress(args.tabData as TabItem) : undefined;
 
         if (tabId && tabData) {
           const mapping = await LinearSyncStorage.getIssueMapping(tabId);
@@ -498,7 +500,8 @@ async function sendGroupToLinear(
   await LinearSyncStorage.startGroupSync(group.id, group.name, teamId, accountMeta.account_id || '');
 
   const settled = await Promise.allSettled(
-    group.tabs.map(async (tab, index) => {
+    group.tabs.map(async (source, index) => {
+      const tab = redactTabAddress(source);
       const result = await createIssue(
         {
           title: `${group.name} - ${tab.title || tab.url}`,
@@ -560,7 +563,7 @@ async function pushBrainDumpToLinear(
   }
 
   const text = asString(args.text) || entry.text;
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   return createIssue(
     {
       title: text.slice(0, 100),

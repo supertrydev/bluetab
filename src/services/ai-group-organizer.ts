@@ -1,3 +1,4 @@
+import { redactTabAddress, stripUrlFragment } from '@/utils/url-redaction';
 import { StatsService } from '@/services/stats-service';
 import { config } from '@/config/config'
 import { getResolvedLanguage } from '@/i18n'
@@ -238,8 +239,7 @@ export async function organizeGroupsSnapshot(
         for (const tab of segment.tabs) {
           batchTabs.push({
             id: nextId++,
-            title: tab.title,
-            url: tab.url,
+            ...redactTabAddress({ title: tab.title, url: tab.url }, stripUrlFragment),
             sourceGroupName: segment.group.name,
             sourceGroupId: segment.group.id,
             sourceTabId: tab.id,

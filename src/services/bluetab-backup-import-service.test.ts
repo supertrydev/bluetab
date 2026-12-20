@@ -8,6 +8,7 @@ import { textSizeService } from '@/utils/TextSizeService';
 import { canAccessFeature } from '@/utils/feature-gate';
 import { ALARM_NAMES } from '@/config/alarms';
 import { ReminderService } from './reminder-service';
+import type { TabGroup } from '@/types/models';
 import type { BackupSnapshot, Reminder } from '@/types/productivity';
 import type { ArchivedGroup, ArchiveStorage } from '@/types/archive';
 import { analyzeImportFile } from './import-format-service';
@@ -176,7 +177,7 @@ it.each([
   ['session history', true],
 ] as const)('%s keeps later tabs and restores missing tabs with replaceMatching=%s', async (path, replaceMatching) => {
   const alias = { ...tab, id: 'local-tab', url: 'https://example.test/tab?b=2&a=1#local', title: 'Edited tab title' };
-  const savedAlias = { ...tab, url: 'https://example.test/tab?a=1&b=2#backup' };
+  const savedAlias = { ...tab, url: 'https://example.test/tab?a=1&b=2#local' };
   const after = { ...tab, id: 'later', url: 'https://example.test/later', title: 'Saved later' };
   const deleted = { ...tab, id: 'deleted', url: 'https://example.test/deleted', pinned: true, title: 'Deleted tab' };
   const secondDeleted = { ...deleted, id: 'second-deleted', url: 'https://example.test/deleted-too' };
@@ -600,4 +601,30 @@ it('rejects unsafe Quick Search links inside otherwise valid backups', async () 
   } });
   expect(result.failedSections).toContain('quickSearchSettings');
   expect(data.quickSearchSettings).toBeUndefined();
+});
+
+it.each([
+  [false, '#/a'], [true, '#/a'], [false, ''], [true, ''],
+])('keeps the current route and restores backup routes with replaceMatching=%s and first fragment %j', async (replaceMatching, firstFragment) => {
+  const base = 'https://app.example/';
+  const current = { ...tab, id: 'current-route', url: base + '#/b' };
+  const saved = [
+    { ...tab, id: 'backup-route', url: base + firstFragment },
+    { ...tab, id: 'another-route', url: base + '#/c' },
+  ];
+  data.groups = [{ ...group, tabs: [current] }];
+  await importBlueTabBackup({ groups: [{ ...group, tabs: saved }] }, 'none', { replaceMatching });
+  expect((data.groups as TabGroup[])[0].tabs).toHaveLength(3);
+  expect((data.groups as TabGroup[])[0].tabs).toEqual(expect.arrayContaining([current, ...saved]));
+});
+
+it('round-trips full saved addresses in local backup files', async () => {
+  const url = 'https://app.example/?b=a%20b&a=1#/callback?token=local-only';
+  data.groups = [{ ...group, tags: [], tabs: [{ ...tab, tags: [], url }] }];
+  const { savedData } = await collectBackupPayload();
+  const file = JSON.parse(serializeBackupFile(savedData));
+  expect(file.groups[0].tabs[0].url).toBe(url);
+  data.groups = [];
+  await importBlueTabBackup(file, 'none');
+  expect((data.groups as TabGroup[])[0].tabs[0].url).toBe(url);
 });

@@ -7,10 +7,6 @@ export const RESULT_LIMIT = 30;
 const FALLBACK_LIMIT = 5;
 const DAY = 86_400_000;
 
-function addressKey(url: string) {
-  return normalizeUrl(url) + (url.includes('#') ? url.slice(url.indexOf('#')) : '');
-}
-
 function hostname(address: string | undefined): string {
   try { return new URL(address ?? '').hostname.replace(/^www\./, ''); } catch { return ''; }
 }
@@ -22,12 +18,12 @@ export function indexQuickSearch(rows: SearchRow[]) {
       openByAddress = new Map();
       rows.forEach((row, index) => {
         if (row.kind !== 'open' || !row.url) return;
-        const key = addressKey(row.url);
+        const key = normalizeUrl(row.url);
         const previous = openByAddress!.get(key);
         if (!previous || row.recent > previous.row.recent) openByAddress!.set(key, { row, index: row.index ?? index });
       });
     }
-    return openByAddress.get(addressKey(url));
+    return openByAddress.get(normalizeUrl(url));
   }
   return rows.map((row, position) => ({
     row, index: row.index ?? position,

@@ -320,6 +320,17 @@ describe('Notion adapter', () => {
     });
   });
 
+  it('never archives a second row of an address that is still in the group', async () => {
+    const row = (id: string) => ({ id, properties: {
+      Name: { title: [{ text: { content: 'Article A' } }] }, URL: { url: 'https://example.com/a' },
+    } });
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ results: [row('one'), row('two')] }), { status: 200 }));
+    await expect(syncDatabaseIncrementally('mock-tok', 'database-1',
+      [{ id: 'tab-a', url: 'https://example.com/a', title: 'Article A' }], 'Research',
+    )).resolves.toMatchObject({ created: 0, updated: 0, deleted: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   describe('XC-01 contract', () => {
     it('does not write storage directly in the adapter file', () => {
       const adapterPath = path.resolve(__dirname, '../notion/adapter.ts');
@@ -330,4 +341,23 @@ describe('Notion adapter', () => {
       expect(stripped).not.toMatch(/Storage\.set\s*\(/);
     });
   });
+});
+
+it('uses the redacted Notion address for incremental comparisons and preserves safe fragments', async () => {
+  fetchMock.mockReset();
+  global.fetch = fetchMock;
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ id: 'first' }), { status: 200 }));
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ id: 'second' }), { status: 200 }));
+  const base = 'https://app.example/';
+  const fullUrl = base + '#/callback?id_token=private';
+  const tabs = [{ id: 'first', url: fullUrl, title: fullUrl }, { id: 'second', url: base + '#/page', title: 'Page' }];
+  const first = await syncDatabaseIncrementally('token', 'db', tabs, 'App', { version: 1, tabs: {}, mirroredNote: '' });
+  expect(first.state.tabs).toMatchObject({
+    first: { pageId: 'first', title: base, url: base },
+    second: { pageId: 'second', url: base + '#/page' },
+  });
+  expect(fetchMock.mock.calls[0][1]?.body).not.toContain('private');
+  expect(fetchMock.mock.calls[1][1]?.body).toContain('#/page');
+  await expect(syncDatabaseIncrementally('token', 'db', tabs, 'App', first.state)).resolves.toMatchObject({ updated: 0 });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });

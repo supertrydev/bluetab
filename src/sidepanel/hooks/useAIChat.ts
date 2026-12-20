@@ -1,9 +1,3 @@
-import { resolveBrowserTabGroups } from '@/services/browser-tab-groups-for-save';
-import { tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
-import { showSavedAddressFailures } from '@/components/saved-address-feedback';
-import { createUncountedTab } from '@/services/stats-service';
-import { StatsService } from '@/services/stats-service';
-import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module sidepanel/hooks/useAIChat
  *
@@ -30,6 +24,13 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *       Does not handle payment — that is feature-gate.ts.
  */
 
+import { redactTabAddress } from '@/utils/url-redaction';
+import { resolveBrowserTabGroups } from '@/services/browser-tab-groups-for-save';
+import { tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
+import { createUncountedTab } from '@/services/stats-service';
+import { StatsService } from '@/services/stats-service';
+import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useChat } from '@ai-sdk/react';
@@ -48,7 +49,7 @@ import { planSettingsWrite } from '@/utils/ai-settings-write';
 import { t as translate } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 import { Storage } from '@/utils/storage';
-import { saveTabsToBlueTab } from '@/services/saved-tab-actions';
+import { saveTabsToBlueTab, unchangedBrowserTabs } from '@/services/saved-tab-actions';
 import { getAccessToken, getAuthState } from '@/utils/auth-state';
 import { normalizeFocusSettings } from '@/config/focus-presets';
 import { config } from '@/config/config';
@@ -586,8 +587,11 @@ export function useAIChat(): UseAIChatReturn {
           }
 
           if (await shouldCloseTabs()) {
-            await ensureManagerTabOpen(validTabIds);
-            try { await chrome.tabs.remove(validTabIds); } catch { /* some may already be closed */ }
+            const closing = (await unchangedBrowserTabs(tabsToArchive)).map(tab => tab.id);
+            if (closing.length) {
+              await ensureManagerTabOpen(closing);
+              try { await chrome.tabs.remove(closing); } catch { /* some may already be closed */ }
+            }
           }
 
           return {
@@ -612,7 +616,7 @@ export function useAIChat(): UseAIChatReturn {
               const url = (t.url ?? '');
               return matchesSearch(title, q) || matchesSearch(url, q);
             })
-            .map((t) => ({ id: t.id, title: t.title, url: t.url }));
+            .map((t) => redactTabAddress({ id: t.id, title: t.title, url: t.url }));
           return { matches, count: matches.length };
         }
 
@@ -782,12 +786,13 @@ export function useAIChat(): UseAIChatReturn {
                 matchesSearch(tab.title, q) ||
                 matchesSearch(tab.url, q)
               ) {
+                const { title, url } = redactTabAddress(tab);
                 results.push({
                   groupId: group.id,
                   groupName: group.name,
                   tabId: tab.id,
-                  tabTitle: tab.title,
-                  tabUrl: tab.url,
+                  tabTitle: title,
+                  tabUrl: url,
                 });
               }
             }
@@ -815,6 +820,7 @@ export function useAIChat(): UseAIChatReturn {
               return { status: 'not_found', entryId };
             }
 
+            const context = entry.tabContext && redactTabAddress(entry.tabContext);
             return {
               status: 'success',
               entry: {
@@ -822,8 +828,8 @@ export function useAIChat(): UseAIChatReturn {
                 text: entry.text,
                 createdAt: entry.createdAt,
                 updatedAt: entry.updatedAt,
-                tabTitle: entry.tabContext?.title,
-                tabUrl: entry.tabContext?.url,
+                tabTitle: context?.title,
+                tabUrl: context?.url,
               },
             };
           }
@@ -835,7 +841,10 @@ export function useAIChat(): UseAIChatReturn {
 
           return {
             status: 'success',
-            results: searchResponse.results,
+            results: searchResponse.results.map(result => {
+              const { url, title } = redactTabAddress({ url: result.tabUrl, title: result.tabTitle });
+              return { ...result, tabUrl: url, tabTitle: title };
+            }),
             count: searchResponse.totalCount,
             returnedCount: searchResponse.results.length,
             query,
@@ -914,7 +923,7 @@ export function useAIChat(): UseAIChatReturn {
             const opened = await openSearchResults(sorted, query);
 
             return {
-              results: sorted.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })),
+              results: sorted.map((r) => redactTabAddress({ title: r.title, url: r.url, snippet: r.snippet })),
               openedResults: opened.openedResults,
               openedTabIds: opened.openedTabIds,
               openedCount: opened.openedCount,

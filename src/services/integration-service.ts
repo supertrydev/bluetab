@@ -21,6 +21,7 @@
  *      Adapters MUST NOT call chrome.storage.local directly (XC-01 contract).
  */
 
+import { redactSharedUrl } from '@/utils/url-redaction';
 import { Storage } from '../utils/storage';
 import {
   getIntegrationUnavailableMessage,
@@ -712,8 +713,9 @@ export async function routeBrainDumpToNotionDestination(input: {
   const properties: Record<string, unknown> = {
     Name: { title: [{ text: { content: title } }] },
   };
-  if (input.tabUrl) properties.URL = { url: input.tabUrl };
-  const content = input.tabUrl ? `${text}\n\n${input.tabUrl}` : text;
+  const tabUrl = redactSharedUrl(input.tabUrl);
+  if (tabUrl) properties.URL = { url: tabUrl };
+  const content = tabUrl ? `${text}\n\n${tabUrl}` : text;
 
   return dispatchVerb(
     'notion',
@@ -947,7 +949,7 @@ export async function routeBrainDumpIfConfigured(entry: {
     if (!dest) return;
 
     const title = entry.text.slice(0, 100);
-    const url = entry.tabContext?.url;
+    const url = redactSharedUrl(entry.tabContext?.url);
     const properties: Record<string, unknown> = {
       Name: { title: [{ text: { content: title } }] },
     };
