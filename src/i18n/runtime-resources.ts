@@ -2339,7 +2339,7 @@ export const EN_RESOURCES = {
       "dismissCount": "Dismiss {{count}}",
       "clearAll": "Clear all",
       "loading": "Analyzing your tabs and browsing patterns...",
-      "emptyDescription": "AI analyzes your open tabs and recent browsing patterns to propose up to 3 Flow rules. You review each before accepting.",
+      "emptyDescription": "AI uses open tabs, recent unlocked saved groups and visit counts to suggest up to 3 Flow rules. Review each rule before accepting.",
       "suggestRules": "Suggest rules",
       "blockReasons": {
         "kill_switch": "AI features are temporarily unavailable. Check back later.",
@@ -3541,7 +3541,7 @@ export const EN_RESOURCES = {
       "openTabs": "Open-tab Organize sends eligible tab titles, addresses without query strings or fragments, and existing browser group names from this window.",
       "naming": "Saving a group: the titles and addresses of up to 10 tabs, to suggest a name. You can turn this off in Settings.",
       "summary": "Page summaries: the text of the page you summarize.",
-      "history": "AI rule suggestions and AI-suggested domains: your open tabs, recent groups and visit totals per site."
+      "history": "AI rule suggestions use your open tabs, recent unlocked saved groups and visit totals per site. AI domain suggestions use visit totals per site."
     },
     "processing": "Supertry sends it through OpenRouter to the AI model, currently GLM by Z.ai. The provider doesn't train on it, and we don't store your requests or the answers.",
     "privacyLink": "Privacy Policy",

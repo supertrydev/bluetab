@@ -197,3 +197,13 @@ describe('hasMinimumHistoryDays (DETECT-10)', () => {
     );
   });
 });
+
+it('requests visits only for HTTP and HTTPS history records', async () => {
+  const startTime = Date.now() - 5000;
+  const web = ['https://example.com/#route', 'http://example.org/'];
+  mockHistorySearch.mockResolvedValue([...web, 'file:///private', 'chrome-extension://id/options.html',
+    'moz-extension://id/options.html', 'ftp://example.net/', 'https://', 'about:blank'].map(url => ({ url })));
+  mockHistoryGetVisits.mockResolvedValue([makeVisit(startTime + 1000)]);
+  expect((await aggregateHistory(startTime)).map(item => item.domain)).toEqual(['example.com', 'example.org']);
+  expect(mockHistoryGetVisits.mock.calls).toEqual(web.map(url => [{ url }]));
+});

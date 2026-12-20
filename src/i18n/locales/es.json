@@ -2338,7 +2338,7 @@
       "dismissCount": "Descartar {{count}}",
       "clearAll": "Borrar todo",
       "loading": "Analizando tus pestañas y patrones de navegación...",
-      "emptyDescription": "La IA analiza tus pestañas abiertas y patrones de navegación recientes para proponer hasta 3 reglas de Flow. Puedes revisar cada una antes de aceptarla.",
+      "emptyDescription": "La IA usa tus pestañas abiertas, tus grupos guardados recientes sin bloquear y el número de visitas para sugerir hasta 3 reglas de Flow. Revisa cada regla antes de aceptarla.",
       "suggestRules": "Sugerir reglas",
       "blockReasons": {
         "kill_switch": "Las funciones de IA no están disponibles temporalmente. Vuelve más tarde.",
@@ -3540,7 +3540,7 @@
       "openTabs": "Al organizar pestañas abiertas se envían sus títulos, sus direcciones sin parámetros de consulta ni fragmentos y los nombres de los grupos existentes en esta ventana.",
       "naming": "Al guardar un grupo: los títulos y direcciones de hasta 10 pestañas, para sugerir un nombre. Puedes desactivarlo en Configuración.",
       "summary": "Resúmenes de página: el texto de la página que resumes.",
-      "history": "Sugerencias de reglas y dominios sugeridos por IA: tus pestañas abiertas, grupos recientes y el total de visitas por sitio."
+      "history": "Las sugerencias de reglas con IA usan tus pestañas abiertas, tus grupos guardados recientes sin bloquear y el total de visitas por sitio. Las sugerencias de dominios con IA usan el total de visitas por sitio."
     },
     "processing": "Supertry los envía a través de OpenRouter al modelo de IA, actualmente GLM de Z.ai. El proveedor no entrena con ellos y no guardamos tus solicitudes ni las respuestas.",
     "privacyLink": "Política de privacidad",

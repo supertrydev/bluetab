@@ -15,7 +15,8 @@
  * PROCESS-03: Does NOT modify FlowStorageService or FlowService — only calls existing API.
  */
 
-import { isBrowserInternalUrl } from '@/platform/extension-platform';
+import type { TabGroup } from '../types/models';
+import { redactTabAddress, stripUrlFragment } from '@/utils/url-redaction';
 import { z } from 'zod';
 import { Storage } from '../utils/storage';
 import { config } from '../config/config';
@@ -33,6 +34,16 @@ import { KillSwitchService } from './kill-switch-service';
 import { aggregateHistory, hasMinimumHistoryDays } from './history-aggregator';
 
 const PROPOSAL_CACHE_KEY = 'flow_proposal_cache';
+
+function isWebAddress(url: string | undefined): url is string {
+    if (!url) return false;
+    try {
+        const { protocol } = new URL(url);
+        return protocol === 'http:' || protocol === 'https:';
+    } catch {
+        return false;
+    }
+}
 
 /**
  * ProposedFlowRuleSchema — Zod schema for the shape returned by Supertry.
@@ -114,28 +125,18 @@ export class FlowDesignerService {
             return { status: 'blocked', reason: 'insufficient_history' };
         }
 
-        // Step 5a: Gather open tabs (skip browser-internal URLs)
         const allTabs = await chrome.tabs.query({});
-        const openTabs = allTabs
-            .filter((tab) => {
-                const url = tab.url || '';
-                return !isBrowserInternalUrl(url);
-            })
-            .map((tab) => ({ url: tab.url || '', title: tab.title || '' }));
+        const openTabs = allTabs.flatMap(tab => isWebAddress(tab.url)
+            ? [redactTabAddress({ url: tab.url, title: tab.title || '' }, stripUrlFragment)] : []);
 
         // Step 4b: Recent groups — take 10 most recently modified
-        const tabGroups = (await Storage.get<Array<{
-            id: string;
-            name: string;
-            modified?: number;
-            tabs?: Array<{ url?: string }>;
-        }>>('tabGroups')) || [];
-        const recentGroups = [...tabGroups]
+        const groups = (await Storage.get<TabGroup[]>('groups')) ?? [];
+        const recentGroups = groups.filter(group => !group.locked)
             .sort((a, b) => (b.modified || 0) - (a.modified || 0))
             .slice(0, 10)
             .map((g) => ({
                 name: g.name,
-                tabUrls: (g.tabs || []).map((t) => t.url || '').filter(Boolean),
+                tabUrls: (g.tabs ?? []).flatMap(tab => isWebAddress(tab.url) ? [stripUrlFragment(tab.url)] : []).slice(0, 20),
             }));
 
         // Step 4c: History aggregates — last 30 days, top 50 by visitCount

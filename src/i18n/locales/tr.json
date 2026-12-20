@@ -2338,7 +2338,7 @@
       "dismissCount": "{{count}} Kaldır",
       "clearAll": "Tümünü temizle",
       "loading": "Sekmelerin ve gezinme desenlerin analiz ediliyor...",
-      "emptyDescription": "AI açık sekmelerini ve son gezinme desenlerini analiz ederek en fazla 3 Flow kuralı önerir. Kabul etmeden önce her birini sen incelersin.",
+      "emptyDescription": "AI, açık sekmelerini, son kaydettiğin kilitli olmayan grupları ve ziyaret sayılarını kullanarak en fazla 3 Flow kuralı önerir. Her kuralı kabul etmeden önce incele.",
       "suggestRules": "Kural öner",
       "blockReasons": {
         "kill_switch": "AI özellikleri geçici olarak kullanılamıyor. Daha sonra tekrar bak.",
@@ -3540,7 +3540,7 @@
       "openTabs": "Açık sekmeleri düzenlerken uygun sekmelerin başlıkları, sorgu ve parça bilgisi çıkarılmış adresleri ve bu penceredeki mevcut tarayıcı gruplarının adları gönderilir.",
       "naming": "Grup kaydetme: isim önermek için en fazla 10 sekmenin başlığı ve adresi. Bunu Ayarlar’dan kapatabilirsin.",
       "summary": "Sayfa özetleri: özetlediğin sayfanın metni.",
-      "history": "AI kural önerileri ve AI önerili alan adları: açık sekmelerin, son grupların ve site başına ziyaret sayıları."
+      "history": "AI kural önerileri açık sekmelerini, son kaydettiğin kilitli olmayan grupları ve site başına ziyaret sayılarını kullanır. AI alan adı önerileri site başına ziyaret sayılarını kullanır."
     },
     "processing": "Supertry bu veriyi OpenRouter üzerinden AI modeline gönderir (şu an Z.ai’nin GLM modeli). Sağlayıcı bu veriyle model eğitmez; isteklerini ve yanıtları biz saklamayız.",
     "privacyLink": "Gizlilik Politikası",

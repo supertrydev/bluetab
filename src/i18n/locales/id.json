@@ -2338,7 +2338,7 @@
       "dismissCount": "Tutup {{count}}",
       "clearAll": "Hapus semua",
       "loading": "Menganalisis tab dan pola penjelajahan Anda...",
-      "emptyDescription": "AI menganalisis tab terbuka dan pola penjelajahan terbaru untuk mengusulkan hingga 3 aturan Flow. Anda meninjau setiap aturan sebelum menerimanya.",
+      "emptyDescription": "AI menggunakan tab terbuka, grup tersimpan terbaru yang tidak terkunci, dan jumlah kunjungan untuk menyarankan hingga 3 aturan Flow. Tinjau setiap aturan sebelum menerimanya.",
       "suggestRules": "Sarankan aturan",
       "blockReasons": {
         "kill_switch": "Fitur AI sedang tidak tersedia. Periksa lagi nanti.",
@@ -3540,7 +3540,7 @@
       "openTabs": "Pengaturan tab terbuka mengirim judul tab yang memenuhi syarat, alamat tanpa parameter kueri atau fragmen, serta nama grup browser yang ada di jendela ini.",
       "naming": "Saat menyimpan grup: judul dan alamat hingga 10 tab, untuk menyarankan nama. Anda bisa mematikannya di Pengaturan.",
       "summary": "Ringkasan halaman: teks halaman yang Anda ringkas.",
-      "history": "Saran aturan AI dan domain yang disarankan AI: tab yang terbuka, grup terbaru, dan total kunjungan per situs."
+      "history": "Saran aturan AI menggunakan tab terbuka, grup tersimpan terbaru yang tidak terkunci, dan jumlah kunjungan per situs. Saran domain AI menggunakan jumlah kunjungan per situs."
     },
     "processing": "Supertry mengirimnya melalui OpenRouter ke model AI, saat ini GLM dari Z.ai. Penyedia tidak melatih model dengan data ini, dan kami tidak menyimpan permintaan maupun jawabannya.",
     "privacyLink": "Kebijakan Privasi",

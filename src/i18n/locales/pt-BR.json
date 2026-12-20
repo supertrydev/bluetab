@@ -2338,7 +2338,7 @@
       "dismissCount": "Dispensar {{count}}",
       "clearAll": "Limpar tudo",
       "loading": "Analisando suas abas e seus padrões de navegação...",
-      "emptyDescription": "A IA analisa suas abas abertas e os padrões recentes de navegação para sugerir até 3 regras do Flow. Você revisa cada uma antes de aceitar.",
+      "emptyDescription": "A IA usa suas abas abertas, seus grupos salvos recentes que não estão bloqueados e o número de visitas para sugerir até 3 regras do Flow. Revise cada regra antes de aceitar.",
       "suggestRules": "Sugerir regras",
       "blockReasons": {
         "kill_switch": "Os recursos de IA estão temporariamente indisponíveis. Volte mais tarde.",
@@ -3540,7 +3540,7 @@
       "openTabs": "Ao organizar abas abertas, enviamos seus títulos, endereços sem parâmetros de consulta nem fragmentos e os nomes dos grupos existentes nesta janela.",
       "naming": "Ao salvar um grupo: os títulos e endereços de até 10 abas, para sugerir um nome. Você pode desativar isso nas Configurações.",
       "summary": "Resumos de página: o texto da página que você resume.",
-      "history": "Sugestões de regras e domínios sugeridos por IA: suas abas abertas, grupos recentes e o total de visitas por site."
+      "history": "As sugestões de regras por IA usam suas abas abertas, seus grupos salvos recentes que não estão bloqueados e o total de visitas por site. As sugestões de domínios por IA usam o total de visitas por site."
     },
     "processing": "A Supertry envia esses dados pelo OpenRouter ao modelo de IA, hoje o GLM da Z.ai. O provedor não treina modelos com eles, e não guardamos seus pedidos nem as respostas.",
     "privacyLink": "Política de Privacidade",
