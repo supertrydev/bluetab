@@ -1567,7 +1567,7 @@ async function pushInternal(_authRetried = false, upgrade?: ProjectedBaseline): 
     }
 
     if (totalPushed > 0 || upgrade) {
-      const result = await uploadSnapshots()
+      const result = await uploadSnapshotsInternal()
       if (!result.success) console.warn('[SyncEngine] Post-push snapshot upload failed:', result.error)
     }
 
@@ -2001,12 +2001,16 @@ export function handleOffline(): void {
  *
  * @param maxRetries - Maximum retries per entry (default: 3)
  */
-export async function flushOutboundQueue(maxRetries = 3): Promise<{
+export function flushOutboundQueue(maxRetries = 3) {
+  return withSyncOperation(() => flushOutboundQueueInternal(maxRetries))
+}
+
+async function flushOutboundQueueInternal(maxRetries: number): Promise<{
   success: boolean
   flushed: number
   failed: number
 }> {
-  if (!isReady() || !isOnlineState || syncPaused) {
+  if (!isReady() || !isOnlineState || syncPaused || authSuspended) {
     return { success: false, flushed: 0, failed: 0 }
   }
 
@@ -2019,7 +2023,7 @@ export async function flushOutboundQueue(maxRetries = 3): Promise<{
   const deviceId = getLocalDeviceId()
   if (deviceId && (!await getProjectedBaseline(deviceId)
     || entriesToFlush.some(entry => isProjectedKey(entry.delta.storageKey)))) {
-    const result = await push()
+    const result = await pushInternal()
     return { success: result.success, flushed: result.pushed, failed: Number(!result.success) }
   }
 
@@ -2034,8 +2038,9 @@ export async function flushOutboundQueue(maxRetries = 3): Promise<{
   const flushedIds = new Set<string>()
   const updatedEntries: Map<string, OutboundQueueEntry> = new Map()
 
-  // Push entries one by one (NOT under lock - network I/O)
+  // Keep the sync operation serialized without holding the outbound storage lock.
   for (const entry of entriesToFlush) {
+    if (syncPaused || !isOnlineState || authSuspended || !isReady()) break
     if (entry.retryCount >= maxRetries) {
       // Too many retries, discard
       console.warn(`[SyncEngine] Entry ${entry.id} exceeded max retries, discarding`)
@@ -2188,7 +2193,11 @@ export function getLastSyncAt(): number | null {
  * Upload full state snapshots to the server.
  * Used for initial sync or periodic full backups.
  */
-export async function uploadSnapshots(): Promise<{
+export function uploadSnapshots() {
+  return withSyncOperation(uploadSnapshotsInternal)
+}
+
+async function uploadSnapshotsInternal(): Promise<{
   success: boolean
   uploaded: number
   error?: string
