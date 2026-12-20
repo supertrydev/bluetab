@@ -165,7 +165,7 @@ export function BrainDumpEntry({
         // set apart by a soft accent surface, not by a heavier edge.
         'group flex gap-2 rounded-lg border p-4 transition-colors duration-fast',
         relatedToPage
-          ? 'border-primary/40 bg-primary-muted'
+          ? 'border-primary/40 bg-primary-muted dark:border-primary/30 dark:bg-primary/10'
           : 'border-border bg-bg-1 hover:border-field/60',
         highlightedRequest !== undefined && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
       )}
