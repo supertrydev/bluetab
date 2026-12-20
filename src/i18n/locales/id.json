@@ -2903,6 +2903,13 @@
     }
   },
   "brainDumpModal": {
+    "remindMe": "Ingatkan saya",
+    "reminderTime": "Waktu pengingat",
+    "pickReminderTime": "Pilih waktu",
+    "reminderDateTime": "Tanggal dan waktu",
+    "reminderFutureError": "Pilih waktu yang akan datang.",
+    "reminderMissing": "Catatan tersimpan. Pengingat tidak dapat dibuat.",
+    "reminderPending": "Pengingat dijadwalkan",
     "title": "Brain Dump",
     "close": "Tutup Brain Dump",
     "textareaPlaceholder": "Apa yang sedang Anda pikirkan?",

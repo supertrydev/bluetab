@@ -1,4 +1,5 @@
 import { getBrainDumpSiteMatchForUrl } from './brain-dump-site-indicator';
+import { createUncountedTab } from './stats-service';
 
 export const SIDE_PANEL_ACTIVE_TAB_KEY = 'sidepanelActiveTab';
 const FOCUS_REQUEST_LIFETIME_MS = 15_000;
@@ -20,6 +21,17 @@ export function isCurrentBrainDumpFocus(request: BrainDumpFocusRequest | undefin
     return request !== undefined && Date.now() - request.requestedAt < FOCUS_REQUEST_LIFETIME_MS;
 }
 
+async function requestManagerBrainDump(tabId: number, request: BrainDumpFocusRequest): Promise<void> {
+    await chrome.storage.session.set({ [managerBrainDumpFocusKey(tabId)]: request });
+}
+
+export async function openBrainDumpNote(entryId: string): Promise<void> {
+    const url = new URL(chrome.runtime.getURL('src/options/index.html'));
+    url.searchParams.set('brainDump', '');
+    const tab = await createUncountedTab({ url: url.href, active: true });
+    if (tab.id !== undefined) await requestManagerBrainDump(tab.id, { entryId, requestedAt: Date.now() });
+}
+
 export async function openRelatedBrainDump(
     tab: chrome.tabs.Tab,
     openPanel: (options: { tabId: number }) => Promise<void>,
@@ -30,7 +42,7 @@ export async function openRelatedBrainDump(
     if (openManager) {
         const [managerTabId, { entryId }] = await Promise.all([openManager(), getBrainDumpSiteMatchForUrl(tab.url)]);
         if (managerTabId !== undefined) {
-            await chrome.storage.session.set({ [managerBrainDumpFocusKey(managerTabId)]: { entryId, requestedAt } });
+            await requestManagerBrainDump(managerTabId, { entryId, requestedAt });
         }
         return;
     }

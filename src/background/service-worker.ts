@@ -78,9 +78,10 @@ import { AutoSuspendService } from '../services/auto-suspend-service';
 import { ENABLE_READINGS } from '../config/feature-flags';
 import { AdhdTabActivityTracker } from './adhd-activity-tracker';
 import { ADHDService } from '../services/adhd-service';
-import { BrainDumpService, skipsConfiguredRouting } from '../services/brain-dump-service';
+import { BrainDumpService, InvalidNoteReminderTime, skipsConfiguredRouting } from '../services/brain-dump-service';
 import { getBrainDumpSiteMatchForUrl } from '../services/brain-dump-site-indicator';
-import { openRelatedBrainDump } from '../services/brain-dump-focus';
+import type { NoteReminderTiming } from '../utils/reminder-presets';
+import { openBrainDumpNote, openRelatedBrainDump } from '../services/brain-dump-focus';
 import { AIPageSummaryError, AIPageSummaryService } from '../services/ai-page-summary-to-dump';
 import { KillSwitchService } from '../services/kill-switch-service';
 import { VisibleTabLimitService, isHiddenGroupTitle, onHiddenGroupUserExpanded, forgetRemovedGroup } from '../services/visible-tab-limit-service';
@@ -399,7 +400,8 @@ async function saveBrainDumpEntryWithRouting(options: {
     destinationOverride?: BrainDumpDestinationOverride;
     calendarStartIso?: string;
     calendarDurationMinutes?: number;
-}): Promise<void> {
+    reminder?: NoteReminderTiming;
+}): Promise<boolean> {
     const dest = options.destinationOverride;
     const unavailableMessage = dest
         ? getIntegrationUnavailableMessage(dest.integrationId)
@@ -408,17 +410,15 @@ async function saveBrainDumpEntryWithRouting(options: {
         throw new Error(unavailableMessage);
     }
 
-    const inboxAfter = await BrainDumpService.add({
+    const { entries: inboxAfter, reminderMissing } = await BrainDumpService.capture({
         text: options.text,
         tabContext: options.tabContext,
         skipConfiguredRouting: skipsConfiguredRouting(dest),
-    });
+    }, options.reminder);
 
     if (dest && dest.integrationId && dest.accountId) {
         try {
-            const existing = await BrainDumpService.getPrefs();
             await BrainDumpService.setPrefs({
-                ...existing,
                 destinationOverride: {
                     integrationId: dest.integrationId,
                     accountId: dest.accountId,
@@ -464,17 +464,17 @@ async function saveBrainDumpEntryWithRouting(options: {
                 console.debug('[BlueTab][BrainDump] integration dispatch failed', err);
             }
         });
-        return;
+        return reminderMissing;
     }
 
     if (dest === null) {
         try {
-            const existing = await BrainDumpService.getPrefs();
-            await BrainDumpService.setPrefs({ ...existing, destinationOverride: null });
+            await BrainDumpService.setPrefs({ destinationOverride: null });
         } catch {
             // best-effort
         }
     }
+    return reminderMissing;
 }
 
 async function enforceHardFocusOnUrlChange(tabId: number, nextUrl?: string): Promise<void> {
@@ -977,7 +977,7 @@ chrome.notifications.onButtonClicked?.addListener(async (notificationId, buttonI
             // Pomodoro notifications are informational; just clear
             await chrome.notifications.clear(notificationId);
         } else if (notificationId.startsWith('reminder-')) {
-            const reminderId = notificationId.replace('reminder-', '');
+            const reminderId = ReminderService.idFromNotification(notificationId);
             if (buttonIndex === 0) {
                 // Snooze 15 minutes
                 await ReminderService.snooze(reminderId, 15);
@@ -1002,11 +1002,7 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
         if (notificationId.startsWith('pomodoro-')) {
             await chrome.notifications.clear(notificationId);
         } else if (notificationId.startsWith('reminder-')) {
-            const reminderId = notificationId.replace('reminder-', '');
-            console.log('[BlueTab][Reminder] Clicked, dismissing:', reminderId);
-            // Tabs are already opened by handleFired; just dismiss the reminder
-            await ReminderService.dismiss(reminderId);
-            await chrome.notifications.clear(notificationId);
+            await ReminderService.handleNotificationClick(notificationId, openBrainDumpNote);
         } else if (notificationId.startsWith('rss-')) {
             const meta = await getRssNotificationMeta(notificationId);
             if (meta?.type === 'single' && meta.link) {
@@ -1077,6 +1073,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.action === 'brain-dump:save') {
         trackUpdateWork(() => saveBrainDumpEntryWithRouting({
             text: String(message.text ?? ''),
+            reminder: message.reminder,
             tabContext: message.tabContext,
             destinationOverride: message.destinationOverride as BrainDumpDestinationOverride,
             calendarStartIso: typeof message.calendarStartIso === 'string' ? message.calendarStartIso : undefined,
@@ -1084,10 +1081,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 ? message.calendarDurationMinutes
                 : undefined,
         }))
-            .then(() => sendResponse({ success: true }))
-            .catch((err: unknown) =>
-                sendResponse({ success: false, error: err instanceof Error ? err.message : String(err) }),
-            );
+            .then(reminderMissing => sendResponse({ success: true, reminderMissing }))
+            .catch((err: unknown) => sendResponse(err instanceof InvalidNoteReminderTime
+                ? { success: false, code: 'invalid_reminder_time' }
+                : { success: false, error: err instanceof Error ? err.message : String(err) }));
         return true; // async response
     }
 
@@ -1123,8 +1120,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     html: typeof message.html === 'string' ? message.html : undefined,
                 });
 
-                await saveBrainDumpEntryWithRouting({
+                const reminderMissing = await saveBrainDumpEntryWithRouting({
                     text: result.summary,
+                    reminder: message.reminder,
                     tabContext: message.tabContext,
                     destinationOverride: message.destinationOverride as BrainDumpDestinationOverride,
                     calendarStartIso: typeof message.calendarStartIso === 'string' ? message.calendarStartIso : undefined,
@@ -1133,8 +1131,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                         : undefined,
                 });
 
-                sendResponse({ success: true, summary: result.summary });
+                sendResponse({ success: true, summary: result.summary, reminderMissing });
             } catch (error) {
+                if (error instanceof InvalidNoteReminderTime) {
+                    sendResponse({ success: false, code: 'invalid_reminder_time' });
+                    return;
+                }
                 await notifyAiPageSummaryFailure(error);
                 sendResponse({
                     success: false,
@@ -1194,9 +1196,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.action === 'brain-dump:set-prefs') {
         void (async () => {
             try {
-                const existing = await BrainDumpService.getPrefs();
-                const next = { ...existing, tabContextDefault: !!message.tabContextDefault };
-                await BrainDumpService.setPrefs(next);
+                await BrainDumpService.setPrefs({ tabContextDefault: !!message.tabContextDefault });
                 sendResponse({ success: true });
             } catch (err: unknown) {
                 sendResponse({ success: false, error: err instanceof Error ? err.message : String(err) });

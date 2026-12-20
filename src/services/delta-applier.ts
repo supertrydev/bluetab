@@ -277,6 +277,8 @@ async function applyArrayDelta(
 ): Promise<void> {
   if (storageKey === 'brain_dump_inbox') {
     await withInboxWriteLock(() => writeArrayDelta(storageKey, payload))
+  } else if (storageKey === 'reminders') {
+    await Storage.withKeyLock(storageKey, () => writeArrayDelta(storageKey, payload))
   } else {
     await writeArrayDelta(storageKey, payload)
   }
@@ -434,6 +436,7 @@ export async function applySnapshot(
     await Storage.set(storageKey, data)
   }
   if (storageKey === 'brain_dump_inbox') await withInboxWriteLock(write)
+  else if (storageKey === 'reminders') await Storage.withKeyLock(storageKey, write)
   else await write()
 }
 

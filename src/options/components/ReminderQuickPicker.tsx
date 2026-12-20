@@ -19,6 +19,7 @@
  *       Does not handle notifications -- that is service-worker.ts.
  */
 
+import { REMINDER_PRESETS, getReminderPresetTime, isFutureReminderTime } from '@/utils/reminder-presets';
 import { toLocalDateTimeInputValue } from '@/utils/local-date';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,12 +42,7 @@ export interface ReminderQuickPickerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   group: TabGroup;
-}
-
-interface PresetOption {
-  label: string;
-  getFireAt: () => number;
-  icon: typeof Clock;
+  createReminder?: (fireAt: number, recurring?: Reminder['recurring']) => Promise<void>;
 }
 
 // datetime-local values are local wall-clock time; toISOString() would be UTC.
@@ -54,54 +50,42 @@ function getDefaultCustomDateTime(): string {
   return toLocalDateTimeInputValue(Date.now() + 60000);
 }
 
-function getTomorrow9am(): number {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(9, 0, 0, 0);
-  return tomorrow.getTime();
-}
-
-export function ReminderQuickPicker({ open, onOpenChange, group }: ReminderQuickPickerProps) {
+export function ReminderQuickPicker({ open, onOpenChange, group, createReminder }: ReminderQuickPickerProps) {
   const { t } = useTranslation();
   const [customDateTime, setCustomDateTime] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recurring, setRecurring] = useState<Reminder['recurring'] | undefined>(undefined);
   const [existingReminder, setExistingReminder] = useState<Reminder | null>(null);
-  const presets: PresetOption[] = [
-    { label: t('options.reminderQuickPicker.presets.minutes30'), getFireAt: () => Date.now() + 30 * 60000, icon: Clock },
-    { label: t('options.reminderQuickPicker.presets.hour1'), getFireAt: () => Date.now() + 60 * 60000, icon: Clock },
-    { label: t('options.reminderQuickPicker.presets.hours2'), getFireAt: () => Date.now() + 120 * 60000, icon: Clock },
-    { label: t('options.reminderQuickPicker.presets.tomorrow9am'), getFireAt: getTomorrow9am, icon: Calendar },
-  ];
 
   useEffect(() => {
     if (open && group) {
-      ReminderService.findByTargetId(group.id).then(setExistingReminder);
+      if (!createReminder) ReminderService.findByTargetId(group.id).then(setExistingReminder);
       setCustomDateTime(getDefaultCustomDateTime());
     } else {
       setExistingReminder(null);
       setRecurring(undefined);
       setCustomDateTime('');
     }
-  }, [open, group]);
+  }, [open, group, createReminder]);
 
   const handleSelect = async (fireAt: number) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
 
     try {
-      // Replace existing reminder on this group
-      if (existingReminder) {
-        await ReminderService.dismiss(existingReminder.id);
+      if (createReminder) {
+        await createReminder(fireAt, recurring);
+      } else {
+        if (existingReminder) await ReminderService.dismiss(existingReminder.id);
+        await ReminderService.create({
+          targetType: 'group',
+          targetId: group.id,
+          targetName: group.name,
+          targetUrls: group.tabs.map((t) => t.url),
+          fireAt,
+          recurring,
+        });
       }
-      await ReminderService.create({
-        targetType: 'group',
-        targetId: group.id,
-        targetName: group.name,
-        targetUrls: group.tabs.map((t) => t.url),
-        fireAt,
-        recurring,
-      });
 
       ToastManager.getInstance().success(
         t('options.reminderQuickPicker.setSuccess', {
@@ -112,7 +96,7 @@ export function ReminderQuickPicker({ open, onOpenChange, group }: ReminderQuick
       setCustomDateTime('');
     } catch (error) {
       ToastManager.getInstance().error(
-        (error as Error).message || t('options.reminderQuickPicker.setError'),
+        (!createReminder && (error as Error).message) || t('options.reminderQuickPicker.setError'),
       );
     } finally {
       setIsSubmitting(false);
@@ -122,7 +106,7 @@ export function ReminderQuickPicker({ open, onOpenChange, group }: ReminderQuick
   const handleCustomSubmit = () => {
     if (!customDateTime) return;
     const fireAt = new Date(customDateTime).getTime();
-    if (fireAt <= Date.now()) {
+    if (!isFutureReminderTime(fireAt)) {
       ToastManager.getInstance().error(t('options.reminderQuickPicker.futureError'));
       return;
     }
@@ -166,17 +150,20 @@ export function ReminderQuickPicker({ open, onOpenChange, group }: ReminderQuick
 
           {/* Quick Presets Grid */}
           <div className="grid grid-cols-2 gap-2">
-            {presets.map((preset) => (
-              <button
-                key={preset.label}
-                onClick={() => handleSelect(preset.getFireAt())}
-                disabled={isSubmitting}
-                className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium rounded-full border border-border bg-bg-1 text-foreground hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <preset.icon className="w-4 h-4 text-muted-foreground" />
-                {preset.label}
-              </button>
-            ))}
+            {REMINDER_PRESETS.map(({ id, label, minutes }) => {
+              const Icon = minutes === null ? Calendar : Clock;
+              return (
+                <button
+                  key={id}
+                  onClick={() => handleSelect(getReminderPresetTime(id))}
+                  disabled={isSubmitting}
+                  className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium rounded-full border border-border bg-bg-1 text-foreground hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Icon className="w-4 h-4 text-muted-foreground" />
+                  {t(label)}
+                </button>
+              );
+            })}
           </div>
 
           {/* Custom date selection */}

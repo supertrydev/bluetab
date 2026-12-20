@@ -3215,6 +3215,13 @@
     }
   },
   "brainDumpModal": {
+    "remindMe": "ذكّرني",
+    "reminderTime": "وقت التذكير",
+    "pickReminderTime": "اختر وقتًا",
+    "reminderDateTime": "التاريخ والوقت",
+    "reminderFutureError": "اختر وقتًا في المستقبل.",
+    "reminderMissing": "تم حفظ الملاحظة. تعذّر ضبط التذكير.",
+    "reminderPending": "تم ضبط التذكير",
     "title": "Brain Dump",
     "close": "إغلاق Brain Dump",
     "textareaPlaceholder": "بماذا تفكر؟",

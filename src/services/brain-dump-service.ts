@@ -46,6 +46,10 @@ import { getValidToken } from './integration-token-storage';
 import { trackUpdateWork } from '@/utils/update-work';
 import { getBrainDumpDestination, routeBrainDumpIfConfigured } from './integration-service';
 import { executeProviderRequest } from './integrations/cloud-operation-client';
+import { ReminderService } from './reminder-service';
+import type { Reminder } from '@/types/productivity';
+import type { TabGroup } from '@/types/models';
+import { getReminderPresetTime, isFutureReminderTime, isReminderPreset, type NoteReminderTiming } from '@/utils/reminder-presets';
 
 const LOG_PREFIX = '[BlueTab][BrainDumpService]';
 
@@ -74,6 +78,8 @@ export interface AddBrainDumpInput {
   tabContext?: BrainDumpEntry['tabContext'];
   skipConfiguredRouting?: boolean;
 }
+
+export class InvalidNoteReminderTime extends Error {}
 
 /**
  * The Settings "auto-route to Notion" toggle covers every capture, including
@@ -200,13 +206,25 @@ export class BrainDumpService {
    * add a second thought to the first capture, not double-up."
    */
   static async add(input: AddBrainDumpInput): Promise<BrainDumpEntry[]> {
+    return (await this.capture(input)).entries;
+  }
+
+  static async capture(input: AddBrainDumpInput, timing?: NoteReminderTiming): Promise<{
+    entries: BrainDumpEntry[];
+    reminderMissing: boolean;
+  }> {
     const trimmed = input.text.trim();
     if (trimmed.length === 0) {
       throw new Error('Brain Dump entry requires thought text.');
     }
 
-    const next = await withInboxWriteLock(async () => {
-      const current = await BrainDumpService.list();
+    const { entries, reminderMissing } = await withInboxWriteLock(async () => {
+      const selection = timing && typeof timing === 'object' ? timing : undefined;
+      const preset = selection && 'preset' in selection && isReminderPreset(selection.preset) ? selection.preset : undefined;
+      const fireAt = preset ? getReminderPresetTime(preset) : selection && 'fireAt' in selection ? selection.fireAt : NaN;
+      if (timing && !isFutureReminderTime(fireAt)) throw new InvalidNoteReminderTime();
+
+      const current = await BrainDumpService.list({ throwOnError: true });
       const newUrl = input.tabContext?.url;
       const existingIdx = newUrl ? current.findIndex((entry) => entry.tabContext?.url === newUrl) : -1;
       const existing = current[existingIdx];
@@ -219,9 +237,20 @@ export class BrainDumpService {
       if (existing) updated.splice(existingIdx, 1);
       updated.push(entry);
       await Storage.set(BRAIN_DUMP_INBOX_KEY, updated);
-      return updated;
+      let reminderMissing = false;
+      if (timing) {
+        try {
+          await ReminderService.createForNote(entry.id, trimmed, fireAt);
+        } catch {
+          reminderMissing = true;
+        }
+        if (preset && !reminderMissing) {
+          await BrainDumpService.setPrefs({ reminderPreset: preset }).catch(() => {});
+        }
+      }
+      return { entries: updated, reminderMissing };
     });
-    console.log(`${LOG_PREFIX} captured entry (${next.length})`);
+    console.log(`${LOG_PREFIX} captured entry (${entries.length})`);
 
     // Best-effort Notion auto-route. Off by default; only fires when the
     // user enabled the Settings checkbox + picked a destination. Errors
@@ -229,14 +258,36 @@ export class BrainDumpService {
     if (!input.skipConfiguredRouting) {
       void trackUpdateWork(async () => {
         try {
-          await routeBrainDumpIfConfigured(next[next.length - 1]);
+          await routeBrainDumpIfConfigured(entries[entries.length - 1]);
         } catch {
           /* fire-and-forget */
         }
       });
     }
 
-    return next;
+    return { entries, reminderMissing };
+  }
+
+  static async setNoteReminder(
+    id: string, fireAt: number, recurring?: Reminder['recurring'], pageTarget?: Pick<TabGroup, 'id' | 'name'>,
+  ): Promise<void> {
+    await withInboxWriteLock(async () => {
+      const entry = await this.getEntry(id);
+      if (!entry) throw new Error('Brain Dump entry no longer exists.');
+      if (pageTarget && entry.tabContext?.url) {
+        await ReminderService.create({
+          targetType: 'group',
+          targetId: pageTarget.id,
+          targetName: pageTarget.name,
+          targetUrls: [entry.tabContext.url],
+          noteId: id,
+          fireAt,
+          recurring,
+        });
+      } else {
+        await ReminderService.createForNote(id, entry.text, fireAt, recurring);
+      }
+    });
   }
 
   /** Read the Inbox. Returns [] when storage is unset. */
@@ -286,10 +337,11 @@ export class BrainDumpService {
   /** Remove an entry by id. Returns the full new array. */
   static async delete(id: string): Promise<BrainDumpEntry[]> {
     const { entryToDelete, next } = await withInboxWriteLock(async () => {
-      const current = await BrainDumpService.list();
+      const current = await BrainDumpService.list({ throwOnError: true });
       const entryToDelete = current.find((e) => e.id === id);
       const next = current.filter((e) => e.id !== id);
       await Storage.set(BRAIN_DUMP_INBOX_KEY, next);
+      await ReminderService.deletePendingForNote(id);
       return { entryToDelete, next };
     });
 
@@ -356,8 +408,10 @@ export class BrainDumpService {
    * or the default-on feature gate.
    */
   static async setPrefs(prefs: Partial<BrainDumpPrefs>): Promise<void> {
-    const current = await BrainDumpService.getPrefs();
-    await Storage.set(BRAIN_DUMP_PREFS_KEY, { ...current, ...prefs });
+    await Storage.withKeyLock(BRAIN_DUMP_PREFS_KEY, async () => {
+      const current = await BrainDumpService.getPrefs();
+      await Storage.set(BRAIN_DUMP_PREFS_KEY, { ...current, ...prefs });
+    });
   }
 
   static subscribePrefs(listener: (prefs: BrainDumpPrefs) => void): () => void {

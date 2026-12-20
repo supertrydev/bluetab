@@ -6,6 +6,8 @@ import { Storage } from '@/utils/storage';
 import { getBrainDumpDestinations } from '@/services/integration-service';
 import { BrainDumpEntry } from './BrainDumpEntry';
 import { BrainDumpPanel } from './BrainDumpPanel';
+import { ReminderService } from '@/services/reminder-service';
+import type { Reminder } from '@/types/productivity';
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/services/integration-service', () => ({ getBrainDumpDestinations: jest.fn() }));
@@ -121,5 +123,49 @@ it('renders one page of a 5,000-note inbox and can focus a note on the last page
         get.mockRestore();
         isEnabled.mockRestore();
         list.mockRestore();
+    }
+});
+
+it('adds a note with the remembered reminder choice after opt-in, then resets the checkbox', async () => {
+    const note = { id: 'note', text: 'A new thought', createdAt: 1 };
+    jest.mocked(getBrainDumpDestinations).mockResolvedValue([]);
+    const list = jest.spyOn(BrainDumpService, 'list').mockResolvedValue([note]);
+    const get = jest.spyOn(Storage, 'get').mockImplementation(async key =>
+        key === 'brain_dump_prefs' ? { enabled: true, tabContextDefault: true, reminderPreset: 'hours2' } : null);
+    const capture = jest.spyOn(BrainDumpService, 'capture').mockResolvedValue({ entries: [note], reminderMissing: false });
+    const getReminders = jest.spyOn(ReminderService, 'getAll').mockResolvedValue([
+        { noteId: note.id, fireAt: Date.now() + 60_000 } as Reminder,
+    ]);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const checkbox = () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const open = () => Array.from(host.querySelectorAll('button'))
+        .find(button => button.title === 'sidepanel.brainDumpPanel.addThoughtTitle')!.click();
+
+    try {
+        await act(async () => root.render(<BrainDumpPanel embedded />));
+        expect(host.textContent).toContain('brainDumpModal.reminderPending');
+        await act(async () => open());
+        expect(checkbox().checked).toBe(false);
+        await act(async () => checkbox().click());
+        expect(document.querySelector<HTMLSelectElement>('select[aria-label="brainDumpModal.reminderTime"]')?.value)
+            .toBe('hours2');
+        const input = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="brainDumpModal.textareaAria"]')!;
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(input, note.text);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+        expect(capture).toHaveBeenCalledWith(expect.objectContaining({ text: note.text }), { preset: 'hours2' });
+        await act(async () => open());
+        expect(checkbox().checked).toBe(false);
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+        get.mockRestore();
+        list.mockRestore();
+        capture.mockRestore();
+        getReminders.mockRestore();
     }
 });

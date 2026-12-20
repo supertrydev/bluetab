@@ -2903,6 +2903,13 @@
     }
   },
   "brainDumpModal": {
+    "remindMe": "Hatırlat",
+    "reminderTime": "Hatırlatma zamanı",
+    "pickReminderTime": "Zaman seç",
+    "reminderDateTime": "Tarih ve saat",
+    "reminderFutureError": "İleri bir zaman seç.",
+    "reminderMissing": "Not kaydedildi. Hatırlatma ayarlanamadı.",
+    "reminderPending": "Hatırlatma ayarlandı",
     "title": "Brain Dump",
     "close": "Brain Dump'i Kapat",
     "textareaPlaceholder": "Aklında ne var?",

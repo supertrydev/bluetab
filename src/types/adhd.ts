@@ -137,6 +137,7 @@ export interface BrainDumpPrefs {
   /** Feature gate for shortcut injection, sidepanel tab, and capture modal. Default: true. */
   enabled: boolean;
   tabContextDefault: boolean;
+  reminderPreset?: import('@/utils/reminder-presets').ReminderPreset;
   /** Highlights the floating button when the current page exactly matches a linked Brain Dump entry. */
   linkedPageIndicatorEnabled?: boolean;
   /** TRUE once the shortcut-binding nudge has been surfaced from Settings. */

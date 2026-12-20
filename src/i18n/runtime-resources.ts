@@ -2904,6 +2904,13 @@ export const EN_RESOURCES = {
     }
   },
   "brainDumpModal": {
+    "remindMe": "Remind me",
+    "reminderTime": "Reminder time",
+    "pickReminderTime": "Pick a time",
+    "reminderDateTime": "Date and time",
+    "reminderFutureError": "Choose a future time.",
+    "reminderMissing": "Note saved. Reminder could not be set.",
+    "reminderPending": "Reminder set",
     "title": "Brain Dump",
     "close": "Close Brain Dump",
     "textareaPlaceholder": "What's on your mind?",

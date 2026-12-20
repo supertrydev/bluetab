@@ -2903,6 +2903,13 @@
     }
   },
   "brainDumpModal": {
+    "remindMe": "Recuérdame",
+    "reminderTime": "Hora del recordatorio",
+    "pickReminderTime": "Elegir una hora",
+    "reminderDateTime": "Fecha y hora",
+    "reminderFutureError": "Elige una fecha y hora futuras.",
+    "reminderMissing": "Nota guardada. No se pudo programar el recordatorio.",
+    "reminderPending": "Recordatorio programado",
     "title": "Brain Dump",
     "close": "Cerrar Brain Dump",
     "textareaPlaceholder": "¿Qué tienes en mente?",

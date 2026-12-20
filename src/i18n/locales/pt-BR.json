@@ -2903,6 +2903,13 @@
     }
   },
   "brainDumpModal": {
+    "remindMe": "Lembre-me",
+    "reminderTime": "Horário do lembrete",
+    "pickReminderTime": "Escolher um horário",
+    "reminderDateTime": "Data e hora",
+    "reminderFutureError": "Escolha uma data e hora futuras.",
+    "reminderMissing": "Nota salva. Não foi possível agendar o lembrete.",
+    "reminderPending": "Lembrete agendado",
     "title": "Brain Dump",
     "close": "Fechar Brain Dump",
     "textareaPlaceholder": "O que você está pensando?",

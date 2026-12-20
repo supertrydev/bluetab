@@ -238,7 +238,8 @@ it('matches tabs by ID even if their URL changed, without touching a group that 
 it('preserves edited projects, tags, rules, archives, memory, shared links and reminder schedules by default', async () => {
   const reminder = {
     id: 'rem', fireAt: NOW + 60_000, targetType: 'tab', targetId: tab.id, targetName: 'Saved',
-    targetUrls: [tab.url], createdAt: 1, alarmName: ALARM_NAMES.REMINDER_PREFIX + 'rem',
+    targetUrls: [], noteId: 'note-id', notificationOnly: true, notificationBody: 'Saved thought',
+    createdAt: 1, alarmName: ALARM_NAMES.REMINDER_PREFIX + 'rem',
   };
   const editedReminder = { ...reminder, targetName: 'New name', fireAt: NOW + 120_000 };
   const editedArchive = { ...archive, metadata: { ...archive.metadata, archiveReason: 'Edited' } };

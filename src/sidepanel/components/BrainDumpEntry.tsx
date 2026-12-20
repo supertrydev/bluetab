@@ -50,6 +50,7 @@ import type { BrainDumpEntry as BrainDumpEntryType } from '@/types/adhd';
 export interface BrainDumpEntryProps {
   entry: BrainDumpEntryType;
   relatedToPage?: boolean;
+  pendingReminder?: boolean;
   focusRequestedAt?: number;
   onFocusHandled?: (requestedAt: number) => void;
   onConvertToGroup: (entry: BrainDumpEntryType) => void;
@@ -67,6 +68,7 @@ async function openInNewTab(url: string): Promise<void> {
 export function BrainDumpEntry({
   entry,
   relatedToPage = false,
+  pendingReminder,
   focusRequestedAt,
   onFocusHandled,
   onConvertToGroup,
@@ -173,6 +175,12 @@ export function BrainDumpEntry({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span dir="ltr">{formatRelativeTime(entry.createdAt)}</span>
           {entry.updatedAt ? <span>{t('sidepanel.brainDumpEntry.edited')}</span> : null}
+          {pendingReminder && (
+            <span className="inline-flex items-center gap-1">
+              <Bell aria-hidden="true" className="h-3 w-3" />
+              {t('brainDumpModal.reminderPending')}
+            </span>
+          )}
           {relatedToPage && (
             <span
               id={relatedLabelId}

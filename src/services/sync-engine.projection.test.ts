@@ -97,6 +97,7 @@ function device(deviceId: string, lastSeq = 0) {
   let encryption!: typeof import('./sync-crypto');
   const storage = {
     get: async (key: string) => structuredClone(values.get(key) ?? null),
+    withKeyLock: async (_key: string, write: () => Promise<unknown>) => write(),
     set: async (key: string, value: unknown) => storage.setMany({ [key]: value }),
     setMany: async (writes: Record<string, unknown>) => {
       const changes = Object.fromEntries(Object.entries(writes).map(([key, newValue]) => {
@@ -644,6 +645,20 @@ it('waits for a concurrent Brain Dump inbox capture before reading the inbox for
   expect(await apply).toMatchObject({ success: true });
   await capture;
   expect(a.values.get('brain_dump_inbox')).toEqual([local, remote]);
+});
+
+it('keeps the note association in reminder snapshots and deltas', async () => {
+  const a = device('a');
+  const reminder = { id: 'reminder', noteId: 'note', fireAt: 1234, notificationBody: 'A new thought' };
+  await a.applier.applySnapshot('reminders', [reminder]);
+  const data = { ...reminder, fireAt: 5678 };
+  const encrypted = await a.encryption.encryptDelta({ entityId: reminder.id, entityOp: 'update', data });
+  const result = await a.applier.applyDelta({
+    id: '1', userId: 'user', deviceId: 'b', storageKey: 'reminders', seq: 1,
+    clientTimestamp: 1, serverTimestamp: 1, encryptedPayload: encrypted.encryptedData, payloadIv: encrypted.iv,
+  });
+  expect(result).toMatchObject({ success: true });
+  expect(a.values.get('reminders')).toEqual([data]);
 });
 
 it('converges when both devices upload a baseline for different local IDs at the same time', async () => {
