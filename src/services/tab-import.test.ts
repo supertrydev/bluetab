@@ -42,17 +42,19 @@ it('checks duplicates again at the time of writing and leaves settings allow-dup
   expect(groups).toHaveLength(2);
 });
 
-it('keeps groups distinct in a Bluetab backup and skips unsafe addresses and duplicate rows', () => {
+it('keeps every tab of a Bluetab backup and skips only unsafe addresses and repeated IDs', () => {
+  const saved = group('https://example.test/', 'https://example.test/#route', 'https://example.test/#route', 'file:///tmp/local.html', 'javascript:alert(1)');
   const groups = [
-    group('https://example.test/', 'https://example.test/#route', 'https://example.test/#route', 'file:///tmp/local.html', 'javascript:alert(1)'),
+    { ...saved, tabs: [...saved.tabs, saved.tabs[0]] },
     { ...group('https://example.test/'), id: 'other' },
   ];
   const source = { format: 'bluetab-backup', backupData: { groups, settings: { theme: 'dark' } } } as ImportAnalysis;
   const preview = prepareOnboardingFile(source, []);
   expect(preview).toMatchObject({
-    groupCount: 2, tabCount: 4, skippedDuplicates: ['https://example.test/#route'],
+    groupCount: 2, tabCount: 5, skippedDuplicates: ['https://example.test/'],
     skippedInvalidUrls: ['javascript:alert(1)'],
   });
+  expect((preview.backupData as { groups: TabGroup[] }).groups[0].tabs.map(tab => tab.id)).toEqual(['0', '1', '2', '3']);
   expect(filterImportGroups(groups).tabCount).toBe(3);
 });
 

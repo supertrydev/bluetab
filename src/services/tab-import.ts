@@ -45,7 +45,6 @@ export function filterImportGroups(groups: TabGroup[], existing: TabGroup[] = []
   const seen = new Set(existing.flatMap(group => group.tabs.map(tab => normalizeUrl(tab.url))));
   const filtered = groups.flatMap(group => {
     if (backup) seen.clear(); // Preserve the backup's separate groups and their identities.
-    const ids = new Set<string>();
     const tabs = (Array.isArray(group.tabs) ? group.tabs : []).filter(tab => {
       const address = tab?.url;
       if (typeof address !== 'string' || !isBackupSessionUrl(address)
@@ -53,13 +52,13 @@ export function filterImportGroups(groups: TabGroup[], existing: TabGroup[] = []
         skippedInvalidUrls.push(address ?? '');
         return false;
       }
-      const key = normalizeUrl(address);
-      if (seen.has(key) || (backup && ids.has(tab.id))) {
+      // A backup returns every saved tab, as in Settings; only a repeated ID is skipped.
+      const key = backup ? tab.id : normalizeUrl(address);
+      if (seen.has(key)) {
         skippedDuplicates.push(address);
         return false;
       }
       seen.add(key);
-      ids.add(tab.id);
       return true;
     });
     return tabs.length || (backup && group.tabs?.length === 0) ? [{ ...group, tabs }] : [];
