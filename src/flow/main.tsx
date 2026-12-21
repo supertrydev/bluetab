@@ -20,7 +20,7 @@ import { hasHistoryPermission, requestHistoryPermission } from '@/services/histo
 import { FLOW_TEMPLATES } from '@/config/flow-templates';
 import type { FlowRule, FlowTemplate } from '@/types/flow';
 import { Toaster, toast } from '@/components/Toast';
-import { initI18n, setDocumentTitle, t } from '@/i18n';
+import { initI18n, reloadOnLanguageChange, setDocumentTitle, t } from '@/i18n';
 import { useDirection } from '@radix-ui/react-direction';
 import { useAuth } from '@/components/auth/useAuth';
 import { UpgradeToProButton } from '@/components/auth/UpgradeToProButton';
@@ -295,6 +295,7 @@ function FlowPage() {
 
 async function mountFlowPage(): Promise<void> {
     await initI18n();
+    reloadOnLanguageChange();
     setDocumentTitle('document.flowTitle');
 
     try {

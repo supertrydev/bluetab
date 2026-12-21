@@ -17,7 +17,7 @@ import { ToastManager } from '../components/Toast';
 import { CWSReviewPrompt } from '../components/CWSReviewPrompt';
 import { Toaster, toast } from '@/components/Toast';
 import { LocaleDirectionProvider } from '@/components/LocaleDirectionProvider';
-import { initI18n, setDocumentTitle, t as translate } from '@/i18n';
+import { initI18n, reloadOnLanguageChange, setDocumentTitle, t as translate } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
 import { useDirection } from '@radix-ui/react-direction';
 import { AIAllowanceService, formatAllowancePercent } from '../services/ai-allowance-service';
@@ -1291,6 +1291,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 
 async function mountOptionsPage(): Promise<void> {
     await initI18n();
+    reloadOnLanguageChange();
     setDocumentTitle('document.optionsTitle');
 
     const rootElement = document.getElementById('root');

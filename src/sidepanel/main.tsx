@@ -19,7 +19,7 @@ import { saveCurrentWindowTabsFromSidepanel } from './save-current-window-tabs';
 import { Loader2, PanelTop, Layers, Sparkles, Gift, Users, StickyNote } from 'lucide-react';
 import { Toaster, toast } from '@/components/Toast';
 import { LocaleDirectionProvider } from '@/components/LocaleDirectionProvider';
-import { getLanguageDirection, initI18n, setDocumentTitle } from '@/i18n';
+import { getLanguageDirection, initI18n, reloadOnLanguageChange, setDocumentTitle } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 // Plan 14-07 — INTEG-07. Reauth banner mounted above the sidepanel so any
 // 401 from any integration during AI tool calls / sidepanel buttons /
@@ -318,6 +318,7 @@ function SidePanel() {
 
 async function mountSidepanel(): Promise<void> {
     await initI18n();
+    reloadOnLanguageChange();
     setDocumentTitle('document.sidepanelTitle');
     ThemeManager.initializeTheme();
 

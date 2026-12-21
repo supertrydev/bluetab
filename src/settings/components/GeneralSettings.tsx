@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { AUTO_ARCHIVE_DAY_OPTIONS, resolveAutoArchiveDays } from '@/config/auto-archive';
-import { applyLanguagePreference, getLocaleTag, setTimeFormatPreference, type LanguagePreference } from '@/i18n';
+import { getLocaleTag, setTimeFormatPreference, type LanguagePreference } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
 import { formatTime } from '@/i18n/format';
 import { Storage } from '@/utils/storage';
@@ -46,10 +46,9 @@ export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionP
     const handleLanguageChange = async (value: LanguagePreference) => {
         const updatedSettings = { ...settings, language: value };
         try {
+            // Every open Bluetab page, this one included, reloads in the new language.
             await Storage.set('settings', updatedSettings);
             onSettingsChange(updatedSettings);
-            await applyLanguagePreference(value);
-            ToastManager.getInstance().success({ key: 'language.updated' });
         } catch (error) {
             ToastManager.getInstance().error({
                 key: 'feedback.settingSaveFailed',

@@ -9,7 +9,7 @@ import type { Settings, TabGroup, Project } from '../types/models';
 import { textSizeService } from '../utils/TextSizeService';
 import { Toaster } from '@/components/Toast';
 import { LocaleDirectionProvider } from '@/components/LocaleDirectionProvider';
-import { getLanguageDirection, initI18n, setDocumentTitle } from '@/i18n';
+import { getLanguageDirection, initI18n, reloadOnLanguageChange, setDocumentTitle } from '@/i18n';
 import { AppSidebar } from '../components/app-sidebar';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '../components/ui/sidebar';
 import { Separator } from '../components/ui/separator';
@@ -630,6 +630,8 @@ function SettingsPage() {
 
 async function mountSettingsPage(): Promise<void> {
     await initI18n();
+    // Also covers a change made on this page: everything reloads in the new language.
+    reloadOnLanguageChange();
     setDocumentTitle('document.settingsTitle');
 
     const container = document.getElementById('root');

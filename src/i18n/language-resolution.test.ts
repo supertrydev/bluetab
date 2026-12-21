@@ -3,6 +3,7 @@ import {
   getLocaleTag,
   getResolvedLanguage,
   initI18n,
+  reloadOnLanguageChange,
   resolveLanguagePreference,
   t,
 } from './index';
@@ -320,5 +321,24 @@ describe('resolveLanguagePreference', () => {
         });
       }
     }
+  });
+});
+
+describe('reloadOnLanguageChange', () => {
+  it('reloads an open page only when the language setting resolves to another language', async () => {
+    await initI18n({ language: 'tr' });
+    type Listener = Parameters<typeof chrome.storage.onChanged.addListener>[0];
+    const listeners: Listener[] = [];
+    jest.spyOn(chrome.storage.onChanged, 'addListener').mockImplementation(listener => { listeners.push(listener); });
+    const reload = jest.fn();
+    reloadOnLanguageChange(reload);
+    const change = (language: unknown, area: chrome.storage.AreaName = 'local') =>
+      listeners.forEach(listener => listener({ settings: { newValue: { theme: 'dark', language } } }, area));
+
+    change('tr');
+    change('en', 'sync');
+    expect(reload).not.toHaveBeenCalled();
+    change('en');
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
