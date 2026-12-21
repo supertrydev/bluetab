@@ -19,7 +19,9 @@ export function mountQuickSearch(url: string, title: string, portName: string): 
 
   const frame = document.createElement('iframe');
   frame.title = title;
-  frame.style.cssText = 'display:block;width:100%;height:100%;border:0;color-scheme:normal';
+  // The frame and its page must name the same color scheme. Otherwise the browser
+  // paints the frame opaque and hides the site, for example on a dark Google page.
+  frame.style.cssText = 'display:block;width:100%;height:100%;border:0;color-scheme:light';
   frame.referrerPolicy = 'no-referrer';
   frame.src = url;
   dialog.append(frame);

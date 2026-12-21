@@ -4,7 +4,9 @@
 
 * { box-sizing: border-box; min-width: 0; }
 [hidden], #context:empty, #status:empty, footer:empty, .side:empty, .matches:empty { display: none !important; }
-html:root { color-scheme: normal; }
+/* Must match the frame in overlay.ts, or the site behind turns into a blank sheet. */
+html:root { color-scheme: light; }
+.dark main { color-scheme: dark; }
 body {
   --line: 1px solid var(--border);
   margin: 0;
