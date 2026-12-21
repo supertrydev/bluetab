@@ -1,6 +1,7 @@
-/** URL policies at outbound boundaries. MCP snapshots omit all fragments and
- * redact sensitive query values. User-initiated sharing keeps navigation
- * fragments unless they contain a sensitive parameter.
+/** URL policies at outbound boundaries. MCP snapshots keep a fragment only when
+ * it names a place in the page, and redact sensitive query values.
+ * User-initiated sharing keeps navigation fragments unless they contain a
+ * sensitive parameter.
  */
 
 /**
@@ -19,8 +20,34 @@
 const SENSITIVE_PARAM_REGEX =
   /(token|session|key|password|passwd|pwd|auth|code|secret|credential|bearer|csrf|xsrf|apikey|api_key|access_token|refresh_token|id_token|session_id|sid|jwt|oauth|signature)/i;
 
+/** A word, a number, or a word with a number, such as `Kurulum`, `42` or `step3`. Random keys rarely look like this. */
+const PLAIN_PIECE =
+  /^(?:\p{Lu}?\p{Ll}{1,24}|\p{Lu}{1,10}|[\p{Lo}\p{M}]+|\p{Lu}?\p{Ll}{0,24}\d{1,10}|\d{1,3}\p{Ll}{1,12})$/u;
+
 /**
- * Strip the values of sensitive query parameters from a URL.
+ * AI apps may see the part after `#` only when it clearly names a place in the
+ * page: a heading, a page number or an app route. Browsers never send it to a
+ * server, and it can hold sign-in tokens or decryption keys, so anything
+ * unrecognised is left out. Gmail message links are the one exception: their
+ * IDs open nothing without signing in.
+ */
+function isPageLocation(url: URL): boolean {
+  let fragment: string;
+  try {
+    fragment = decodeURIComponent(url.hash.slice(1)).normalize('NFC');
+  } catch {
+    return false;
+  }
+  if (fragment.length > 200) return false;
+  // `token=…`, `token:…` and `/token/…`: a sensitive name followed by its value.
+  if (fragment.split(/[/?&;:=]/).slice(0, -1).some((name) => SENSITIVE_PARAM_REGEX.test(name))) return false;
+  if (url.hostname === 'mail.google.com') return true;
+  return fragment.split(/[^\p{L}\p{M}\p{N}]+/u).every((piece) => !piece || PLAIN_PIECE.test(piece));
+}
+
+/**
+ * Strip the values of sensitive query parameters from a URL, and its fragment
+ * unless that names a place in the page.
  *
  * @param rawUrl - The URL to redact
  * @returns The URL with sensitive param values replaced by `[REDACTED]`,
@@ -29,7 +56,7 @@ const SENSITIVE_PARAM_REGEX =
 export function redactSensitiveParams(rawUrl: string): string {
   try {
     const url = new URL(rawUrl);
-    url.hash = '';
+    if (!isPageLocation(url)) url.hash = '';
     const params = url.searchParams;
     // Collect first to avoid mutating the iterator.
     const toRedact: string[] = [];

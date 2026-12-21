@@ -9,7 +9,20 @@
  * fragment, ordering, non-sensitive params).
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { redactSensitiveParams, redactSharedUrl } from '../url-redaction';
+
+// The web app keeps a copy of this file, because it repeats the redaction on the server.
+const vectors: Array<{ description: string; input: string; expected: string }> = JSON.parse(
+  readFileSync(join(process.cwd(), 'docs/url-redaction-test-vectors.json'), 'utf8'),
+);
+
+it.each(vectors.map(({ description, input, expected }) => [description, input, expected]))(
+  'shared vector: %s', (_description, input, expected) => {
+    expect(redactSensitiveParams(input)).toBe(expected);
+  },
+);
 
 const REDACTED = '[REDACTED]';
 
@@ -105,11 +118,11 @@ describe('redactSensitiveParams (MCP-04) — sensitive query parameters are stri
     expect(out).toContain('page=2');
   });
 
-  it('preserves scheme, host and path, and drops the fragment', () => {
+  it('preserves scheme, host, path and a heading', () => {
     const url = 'https://example.com/some/long/path?token=abc#section-2';
     const out = decode(redactSensitiveParams(url));
     expect(out).toMatch(/^https:\/\/example\.com\/some\/long\/path/);
-    expect(out).not.toContain('#');
+    expect(out).toMatch(/#section-2$/);
     expect(out).toContain(`token=${REDACTED}`);
   });
 

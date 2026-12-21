@@ -276,8 +276,8 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
         tabs: [
           {
             id: 't1',
-            url: 'https://example.com/?token=secret#/page',
-            title: 'https://example.com/?token=secret#/page',
+            url: 'https://example.com/?token=secret#id_token=private',
+            title: 'https://example.com/?token=secret#id_token=private',
             timestamp: 1,
             groupId: 'g1',
           },
@@ -438,7 +438,7 @@ describe('MCPServerService.dispatchTool — write tools route through services (
 
 describe('MCPServerService.dispatchTool — links read from Bluetab keep their saved address', () => {
   const ctx = { source_client_id: 'claude', invocationId: 'inv-address' };
-  const mail = 'https://mail.example/u/0/#inbox/ABC';
+  const mail = 'https://notes.example/view#k3Jd9PqLm2NvRtYw8ZsAbX';
   const secret = 'https://files.example/a b?token=s3cret&page=2';
   let store: Record<string, unknown>;
 
@@ -468,6 +468,13 @@ describe('MCPServerService.dispatchTool — links read from Bluetab keep their s
       expect((await shown('to')).url).toBe(url);
     });
 
+  it('shows a place in the page to AI apps and finds it in a search', async () => {
+    (store.groups as TabGroup[]).push(saved('app', ['Profile', 'https://app.example/#/settings/profile']));
+    expect((await shown('app')).url).toBe('https://app.example/#/settings/profile');
+    expect((await buildSnapshot()).groups.flatMap((g) => g.tabs.map((t) => t.url)))
+      .toEqual(['https://notes.example/view', expect.stringContaining('token=%5BREDACTED%5D'), 'https://app.example/#/settings/profile']);
+  });
+
   it('copies links into a new group and into a note', async () => {
     const tabs = [await shown('from', 0), { title: 'Renamed file', url: (await shown('from', 1)).url.replace(/%5B(.*)%5D/, '[$1]') }]
       .map(({ title, url }) => ({ title, url }));
@@ -480,17 +487,17 @@ describe('MCPServerService.dispatchTool — links read from Bluetab keep their s
   });
 
   it('finds the address of a page that is only linked to a note', async () => {
-    store.brain_dump_inbox = [{ id: 'n', text: 'read', createdAt: 1, tabContext: { title: 'Doc', url: 'https://doc.example/#part' } }];
+    store.brain_dump_inbox = [{ id: 'n', text: 'read', createdAt: 1, tabContext: { title: 'Doc', url: 'https://doc.example/#key=part' } }];
     await MCPServerService.dispatchTool('save_tab_group', { name: 'copy', tabs: [{ title: 'Doc', url: 'https://doc.example' }] }, ctx);
-    expect(addresses('copy')).toEqual(['https://doc.example/#part']);
+    expect(addresses('copy')).toEqual(['https://doc.example/#key=part']);
   });
 
   it('does not guess: another title, several fitting tabs and a full address stay as sent', async () => {
-    (store.groups as TabGroup[]).push(saved('two', ['Mail', 'https://two.example/#a'], ['Mail', 'https://two.example/#b']));
+    (store.groups as TabGroup[]).push(saved('two', ['Mail', 'https://two.example/#key=a'], ['Mail', 'https://two.example/#key=b']));
     const tabs = [
-      { title: 'Mail home', url: 'https://mail.example/u/0/' },
+      { title: 'Notes home', url: 'https://notes.example/view' },
       { title: 'Mail', url: 'https://two.example/' },
-      { title: 'Invoice', url: 'https://mail.example/u/0/#sent' },
+      { title: 'Invoice', url: 'https://notes.example/view#summary' },
       { title: 'File', url: 'https://files.example/a b?token=mine&page=2' },
     ];
     await MCPServerService.dispatchTool('save_tab_group', { name: 'new', tabs }, ctx);
