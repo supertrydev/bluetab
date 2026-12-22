@@ -39,6 +39,11 @@ it('labels a related note, scrolls to it, focuses its text, and clears the tempo
             .toBe('sidepanel.brainDumpEntry.thisSite');
         expect(host.querySelector('[data-bluetab-brain-dump-entry]')?.className).toContain('ring-ring');
 
+        // Opening the note draws no focus ring on its text; using the keyboard does.
+        expect(text.className).not.toContain('focus-visible:ring-1');
+        act(() => { text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true })); });
+        expect(text.className).toContain('focus-visible:ring-1');
+
         act(() => jest.advanceTimersByTime(2000));
         expect(host.querySelector('[data-bluetab-brain-dump-entry]')?.className).not.toContain('ring-ring');
 

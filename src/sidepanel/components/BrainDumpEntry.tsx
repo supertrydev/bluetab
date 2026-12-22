@@ -100,11 +100,14 @@ export function BrainDumpEntry({
   const noteRef = useRef<HTMLParagraphElement>(null);
   const relatedLabelId = useId();
   const [highlightedRequest, setHighlightedRequest] = useState<number>();
+  // Focus given by opening the note, not by the keyboard: no ring until a key is used.
+  const [quietFocus, setQuietFocus] = useState(false);
 
   useEffect(() => {
     if (focusRequestedAt === undefined) return;
     const target = noteRef.current ?? textareaRef.current;
     target?.scrollIntoView?.({ block: 'nearest' });
+    setQuietFocus(true);
     target?.focus({ preventScroll: true });
     setHighlightedRequest(focusRequestedAt);
     onFocusHandled?.(focusRequestedAt);
@@ -281,14 +284,22 @@ export function BrainDumpEntry({
             dir="auto"
             tabIndex={0}
             onClick={beginEdit}
+            onBlur={(e) => {
+              // Switching windows also blurs, but the note stays the active element.
+              if (document.activeElement !== e.currentTarget) setQuietFocus(false);
+            }}
             onKeyDown={(e) => {
+              setQuietFocus(false);
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 beginEdit();
               }
             }}
             title={t('sidepanel.brainDumpEntry.clickToEdit')}
-            className="text-sm text-foreground whitespace-pre-wrap break-words leading-snug cursor-text rounded-sm hover:bg-bg-1/40 px-0.5 -mx-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            className={cn(
+              'text-sm text-foreground whitespace-pre-wrap break-words leading-snug cursor-text rounded-sm hover:bg-bg-1/40 px-0.5 -mx-0.5 focus-visible:outline-none',
+              !quietFocus && 'focus-visible:ring-1 focus-visible:ring-primary',
+            )}
           >
             <NoteText text={entry.text} />
           </p>
