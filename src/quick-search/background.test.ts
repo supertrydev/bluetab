@@ -13,7 +13,7 @@ import { candidate } from './targets';
 import { loadCoreRows, loadHistory, loadLateRows, missingReferences, queryCandidates } from './sources';
 import { defaultQuickSearchSettings, referenceKey } from './preferences';
 import { createQuickSearchSession } from './session';
-import type { SearchResponse } from './protocol';
+import type { SearchResponse, SearchRow } from './protocol';
 
 const makeTab = (id: number, extra: Partial<chrome.tabs.Tab> = {}) => ({
   id, windowId: 10, index: id, url: 'https://tab.test/' + id, title: 'Tab ' + id,
@@ -364,4 +364,67 @@ it('rejects stale query revisions and source-tab commands in inline mode', async
   expect(await performChoice(candidate({ kind: 'command', id: 'pinTab' }, 'Pin'), source, product, new Map()))
     .toEqual({ response: { type: 'failed' } });
   expect(chrome.tabs.update).not.toHaveBeenCalled();
+});
+
+describe('opening Brain Dump', () => {
+  const note = { id: 'note', text: 'Buy milk', createdAt: 0 };
+  const open = jest.fn(async () => {});
+
+  async function choose(settings: object, source: chrome.tabs.Tab, matches: (row: SearchRow) => boolean) {
+    jest.spyOn(Storage, 'get').mockImplementation(async key => key === 'settings' ? settings as never : null);
+    jest.spyOn(BrainDumpService, 'list').mockResolvedValue([note]);
+    jest.spyOn(BrainDumpService, 'getEntry').mockResolvedValue(note);
+    jest.spyOn(Storage, 'atomicUpdate').mockResolvedValue(undefined as never);
+    Object.assign(chrome, { sidePanel: { open } });
+    jest.mocked(chrome.tabs.create).mockResolvedValue({ id: 32 } as never);
+    tabs = [source];
+    const work: Promise<void>[] = [];
+    const messages: SearchResponse[] = [];
+    const close = jest.fn();
+    const session = createQuickSearchSession({ source, product, close, active: () => true, busy: jest.fn(), inline: true,
+      send: message => messages.push(message), trackWork: item => work.push(item()) });
+    session.refresh();
+    session.receive({ type: 'query', text: '', revision: 1 });
+    await Promise.all(work);
+    const row = messages.flatMap(message => message.type === 'rows' ? message.rows : []).find(matches)!;
+    session.receive({ type: 'choose', index: row.index, revision: 1 });
+    const openedAtOnce = open.mock.calls.length;
+    await Promise.all(work);
+    session.dispose();
+    return { openedAtOnce, close, last: messages[messages.length - 1] };
+  }
+
+  it.each([
+    ['command', (row: SearchRow) => row.label === 'command.brainDump', undefined],
+    ['note', (row: SearchRow) => row.kind === 'note', 'note'],
+  ])('uses the browser side panel for the %s while the manager has none', async (_name, matches, entryId) => {
+    const { openedAtOnce, close } = await choose({ showSidePanelInManager: false }, origin, matches);
+    expect(openedAtOnce).toBe(1);
+    expect(open).toHaveBeenCalledWith({ windowId: 10 });
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(chrome.storage.session.set).toHaveBeenCalledWith({
+      'brainDumpFocus:10': { entryId, requestedAt: expect.any(Number) },
+    });
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('uses the manager when its side panel is on', async () => {
+    await choose({ showSidePanelInManager: true }, origin, row => row.kind === 'note');
+    expect(open).not.toHaveBeenCalled();
+    expect(chrome.tabs.create).toHaveBeenCalledWith(expect.objectContaining({
+      url: expect.stringMatching(/\/src\/options\/index\.html$/),
+    }));
+    expect(chrome.storage.session.set).toHaveBeenCalledWith({
+      'managerBrainDumpFocus:32': { entryId: 'note', requestedAt: expect.any(Number) },
+    });
+  });
+
+  it('leaves the new tab page open beside the panel', async () => {
+    const source = makeTab(1, { url: chrome.runtime.getURL('src/newtab/app.html') });
+    const { close, last } = await choose({}, source, row => row.kind === 'note');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(last).toEqual({ type: 'opened' });
+  });
 });

@@ -1287,7 +1287,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
         </SidebarProvider>
     );
 
-    return <ManagerSidePanel enabled={settings.showSidePanelInManager === true || new URLSearchParams(location.search).has('brainDump')}>{manager}</ManagerSidePanel>;
+    return <ManagerSidePanel enabled={settings.showSidePanelInManager === true}>{manager}</ManagerSidePanel>;
 }
 
 async function mountOptionsPage(): Promise<void> {

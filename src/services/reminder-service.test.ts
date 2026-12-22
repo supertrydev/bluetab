@@ -75,9 +75,10 @@ describe('ReminderService', () => {
 
     // Simulate the note and its reminder being removed before the click.
     mockedStorage.get.mockResolvedValue([]);
+    (chrome.storage.local.get as jest.Mock).mockImplementationOnce((_key, done) => done({ settings: { showSidePanelInManager: true } }));
     await ReminderService.handleNotificationClick(notificationId, openBrainDumpNote);
     expect(chrome.tabs.create).toHaveBeenCalledWith(expect.objectContaining({
-      url: expect.stringContaining('/src/options/index.html?brainDump='),
+      url: expect.stringMatching(/\/src\/options\/index\.html$/),
       active: true,
     }));
     expect(chrome.storage.session.set).toHaveBeenCalledWith({

@@ -360,6 +360,13 @@ export function mountSearch(port?: chrome.runtime.Port, earlyKeys: string[] = []
         input.focus();
         break;
       }
+      case 'opened':
+        choosing = false;
+        menu = undefined;
+        filter = undefined;
+        input.value = '';
+        updateQuery();
+        break;
       case 'compose':
         menu = undefined;
         choosing = false;

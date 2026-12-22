@@ -1,4 +1,5 @@
-import { actionsFor, currentSource, performChoice, resolveCandidate, type QuickSearchProductActions } from './choices';
+import { isSidePanelInManager, openBrowserBrainDump } from '@/services/brain-dump-focus';
+import { actionsFor, currentSource, notePanelRequest, performChoice, resolveCandidate, type QuickSearchProductActions } from './choices';
 import { getLocaleTag, getResolvedLanguage } from '@/i18n';
 import { EMPTY_ORDER, quickQueryKey, type SearchOrder } from './order';
 import { readReference, type QuickSearchSettings } from './preferences';
@@ -41,6 +42,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
   let order: SearchOrder = EMPTY_ORDER;
   let decimal: '.' | ',' = '.';
   let notesEnabled = false;
+  let browserPanel = false;
   let historyReady = false;
   let painted = inline;
   let fileAccessFailed = false;
@@ -185,15 +187,16 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
     lateStarted = false;
     void trackWork(async () => {
       try {
-        const [initial, commands, prefs, learned, language] = await Promise.all([
+        const [initial, commands, prefs, learned, language, inManager] = await Promise.all([
           loadCoreRows(source), chrome.commands.getAll(), source.incognito ? undefined : getQuickSearchSettings(),
-          source.incognito ? EMPTY_ORDER : getQuickSearchOrder(), getResolvedLanguage(),
+          source.incognito ? EMPTY_ORDER : getQuickSearchOrder(), getResolvedLanguage(), isSidePanelInManager(),
         ]);
         if (!active() || generation !== version) return;
         for (const command of commands) if (command.name && command.shortcut) shortcuts.set(command.name, command.shortcut);
         core = initial;
         settings = prefs;
         order = learned;
+        browserPanel = !inManager;
         decimal = new Intl.NumberFormat(getLocaleTag(language)).format(1.5).includes(',') ? ',' : '.';
         // An ungrouped address may match several open tabs. Star only the most recently used copy.
         const representative = new Map<string, SearchCandidate>();
@@ -236,7 +239,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
     });
   }
 
-  async function choose(index: number, item: SearchCandidate, action?: string, value?: string) {
+  async function choose(index: number, item: SearchCandidate, action?: string, value?: string, panel?: Promise<void>) {
     const priorQuery = query?.text ?? '';
     const destination = action && groupSource === index ? groupDestinations.get(action) : undefined;
     if (action === 'saveGroup' && !destination) {
@@ -256,7 +259,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
       send({ type: 'actions', index, actions, level: 'groups' });
       return;
     }
-    const result = await performChoice(item, source, product, shortcuts, destination ? 'saveGroup' : action, value, destination);
+    const result = await performChoice(item, source, product, shortcuts, destination ? 'saveGroup' : action, value, destination, panel);
     if (result.learn && item.key && !source.incognito) {
       await recordQuickSearchChoice(item.key, priorQuery).catch(() => {});
     }
@@ -320,9 +323,11 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
         }
         choosing = true;
         busy(true);
+        const note = browserPanel && !source.incognito ? notePanelRequest(item, action) : undefined;
+        const panel = note && openBrowserBrainDump(source.windowId, note.entryId);
         void trackWork(async () => {
           try {
-            await choose(index, item, action, value);
+            await choose(index, item, action, value, panel);
           } catch {
             send({ type: 'failed' });
           } finally {

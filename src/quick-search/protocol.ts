@@ -53,7 +53,7 @@ export type SearchResponse =
   | { type: 'actions'; index: number; actions: SearchAction[]; level?: 'groups' }
   | { type: 'sources'; bookmarks: boolean; history: boolean; attachment?: string }
   | { type: 'clipboard'; text: string; number?: boolean }
-  | { type: 'compose' }
+  | { type: 'compose' | 'opened' }
   | { type: 'done'; label: string; undoUntil?: number }
   | { type: 'failed' }
   | { type: 'addresses'; failures: AddressFailure[]; groupingFailed?: boolean }

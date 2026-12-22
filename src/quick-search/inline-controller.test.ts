@@ -42,4 +42,8 @@ it('shows the first results even if they arrive before the language file', async
   expect(text).toHaveLength(2);
   expect(text[0]).toContain('searchWeb');
   expect(text[1]).toContain('Ferry times');
+
+  // The side panel opened beside the page: the next search starts empty.
+  answer({ type: 'opened' });
+  expect(input.value).toBe('');
 });

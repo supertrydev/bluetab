@@ -6,7 +6,7 @@ import { ADHDService } from '@/services/adhd-service';
 import { AutoSuspendService, canDiscardTab } from '@/services/auto-suspend-service';
 import { ArchiveService } from '@/services/archive-service';
 import { BrainDumpService } from '@/services/brain-dump-service';
-import { managerBrainDumpFocusKey } from '@/services/brain-dump-focus';
+import { requestManagerBrainDump } from '@/services/brain-dump-focus';
 import { FocusService } from '@/services/focus-service';
 import { PomodoroService } from '@/services/pomodoro-service';
 import { restoreSavedGroup } from '@/services/restore-saved-group';
@@ -218,11 +218,20 @@ async function openPage(source: chrome.tabs.Tab, path: string, parameters?: Reco
 
 const MANAGER = 'src/options/index.html';
 
-async function openNote(source: chrome.tabs.Tab, note?: BrainDumpEntry) {
-  const tab = await openPage(source, MANAGER, { brainDump: '' });
-  if (tab?.id !== undefined) await chrome.storage.session.set({
-    [managerBrainDumpFocusKey(tab.id)]: { entryId: note?.id, requestedAt: Date.now() },
-  });
+/** The browser only opens its side panel during the user action, before the choice is checked. */
+export function notePanelRequest(item: SearchCandidate, requested?: string): { entryId?: string } | undefined {
+  if (item.target.kind === 'command' && item.target.id === 'brainDump' && (requested ?? 'run') === 'run') return {};
+  if (item.target.kind === 'note' && (requested ?? 'showNote') === 'showNote') return { entryId: item.target.id };
+}
+
+async function openNote(source: chrome.tabs.Tab, panel?: Promise<void>, note?: BrainDumpEntry): Promise<ChoiceOutcome> {
+  if (panel) {
+    await panel;
+    return { learn: true, ...(isNewTabPage(source.url) && { response: { type: 'opened' } }) };
+  }
+  const tab = await openPage(source, MANAGER);
+  if (tab?.id !== undefined) await requestManagerBrainDump(tab.id, { entryId: note?.id, requestedAt: Date.now() });
+  return { learn: true };
 }
 
 async function openHttp(source: chrome.tabs.Tab, url: string, active: boolean, preferOpen = false) {
@@ -257,7 +266,8 @@ async function closeTabs(tabs: chrome.tabs.Tab[], source: chrome.tabs.Tab): Prom
     : done('nothingToClose');
 }
 
-async function runCommand(id: CommandId, source: chrome.tabs.Tab, product: QuickSearchProductActions): Promise<ChoiceOutcome> {
+async function runCommand(id: CommandId, source: chrome.tabs.Tab, product: QuickSearchProductActions,
+  panel?: Promise<void>): Promise<ChoiceOutcome> {
   const tabId = source.id!;
   switch (id) {
     case 'saveAll':
@@ -306,7 +316,7 @@ async function runCommand(id: CommandId, source: chrome.tabs.Tab, product: Quick
       if (isNewTabPage(source.url)) return updated();
       break;
     case 'manager': await openPage(source, MANAGER); break;
-    case 'brainDump': await openNote(source); break;
+    case 'brainDump': return openNote(source, panel);
     case 'flow': await openPage(source, 'src/flow/index.html'); break;
     case 'archive': await openPage(source, MANAGER, { archive: '' }); break;
     case 'settings': await openPage(source, 'src/settings/index.html'); break;
@@ -341,7 +351,8 @@ async function putArchiveInLibrary(id: string) {
 }
 
 export async function performChoice(item: SearchCandidate, source: chrome.tabs.Tab, product: QuickSearchProductActions,
-  shortcuts: ReadonlyMap<string, string>, requested?: string, value?: string, destination?: string): Promise<ChoiceOutcome> {
+  shortcuts: ReadonlyMap<string, string>, requested?: string, value?: string, destination?: string,
+  panel?: Promise<void>): Promise<ChoiceOutcome> {
   const live = await currentSource(source);
   if (!live) return failed;
   const target = item.target;
@@ -357,7 +368,7 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
   const keepSaved = Boolean(item.row.favorite || item.row.shortName);
 
   switch (id) {
-    case 'run': return target.kind === 'command' ? runCommand(target.id, live, product) : failed;
+    case 'run': return target.kind === 'command' ? runCommand(target.id, live, product, panel) : failed;
     case 'switchTab':
       if (!tab) return failed;
       await chrome.tabs.update(tab.id, { active: true });
@@ -436,7 +447,7 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
       await closeNewTab(live);
       break;
     }
-    case 'showNote': await openNote(live, note); break;
+    case 'showNote': return openNote(live, panel, note);
     case 'showArchive':
       if (target.kind !== 'archive' && target.kind !== 'archivedTab') return failed;
       await openPage(live, MANAGER, { archive: target.kind === 'archive' ? target.id : target.archiveId });
