@@ -1,3 +1,4 @@
+import { listenForBrainDumpShortcut } from '@/services/own-page-brain-dump';
 import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { StrictMode, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -93,6 +94,7 @@ function AccountPage() {
 
 async function mountAccountPage(): Promise<void> {
     await initI18n();
+    listenForBrainDumpShortcut();
     setDocumentTitle('document.accountTitle');
 
     try {

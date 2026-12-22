@@ -40,6 +40,7 @@ if (typeof (globalThis as { window?: unknown }).window === 'undefined') {
 
 import { Storage } from '../utils/storage';
 import { getBrainDumpPresentation } from './brain-dump-presentation';
+import { openBrainDumpOnOwnPage } from '@/services/own-page-brain-dump';
 import { formatTime, getLocaleWeekInfo } from '@/i18n/format';
 import { getLanguageDirection, initI18n, t as translate } from '@/i18n';
 import { normalizeUrl } from '../utils/normalize';
@@ -1536,6 +1537,8 @@ async function handleBrainDumpCommand(clickedTab?: chrome.tabs.Tab): Promise<voi
 
     const tab = clickedTab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab?.id) return;
+
+    if (await openBrainDumpOnOwnPage(tab)) return;
 
     if (isBrainDumpRestricted(tab.url)) {
         // Restricted-page fallback (09-CONTEXT.md locked): surface a toast

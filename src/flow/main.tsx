@@ -1,3 +1,4 @@
+import { listenForBrainDumpShortcut } from '@/services/own-page-brain-dump';
 import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { StrictMode, useState, useEffect, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -296,6 +297,7 @@ function FlowPage() {
 async function mountFlowPage(): Promise<void> {
     await initI18n();
     reloadOnLanguageChange();
+    listenForBrainDumpShortcut();
     setDocumentTitle('document.flowTitle');
 
     try {

@@ -31,7 +31,8 @@
  *         listeners can't swallow the key.
  *       - Tab-context captured from document.title / location.href /
  *         <link rel~=icon> at modal-mount time — the SW already validated
- *         this tab is not a restricted URL before injection.
+ *         this tab is not a restricted URL before injection. Bluetab's own
+ *         pages load this script themselves and attach nothing.
  *
  * NOT:  Does not read/write chrome.storage directly — all persistence flows
  *         through the SW via chrome.runtime.sendMessage. Keeps the content
@@ -74,6 +75,9 @@ declare const __BLUETAB_BROWSER__: string | undefined;
     return link?.href || undefined;
   }
 
+  // On a Bluetab page there is no site to attach or summarize.
+  const onOwnPage = /^(chrome|moz)-extension:$/.test(location.protocol);
+
   const tabContext = {
     url: location.href,
     title: document.title || location.href,
@@ -81,7 +85,7 @@ declare const __BLUETAB_BROWSER__: string | undefined;
   };
 
   // Runtime state — mutated by UI interactions, read at save time.
-  let attached = true; // Seeded below via getPrefs handshake.
+  let attached = !onOwnPage; // Seeded below via getPrefs handshake.
   let canSummarizePageToDump = false;
   let savePending = false;
   let finished = false;
@@ -102,7 +106,10 @@ declare const __BLUETAB_BROWSER__: string | undefined;
 
   // --- DOM ----------------------------------------------------------------
 
-  const isDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  // Bluetab pages follow the theme chosen in Bluetab, sites follow the system.
+  const isDark = onOwnPage
+    ? document.documentElement.classList.contains('dark')
+    : window.matchMedia?.('(prefers-color-scheme: dark)').matches;
 
   // Matches --ring in styles/tokens/colors.css.
   const ringColor = isDark ? 'hsl(226 82% 74%)' : 'hsl(226 68% 46%)';
@@ -643,8 +650,7 @@ declare const __BLUETAB_BROWSER__: string | undefined;
   card.appendChild(remindLabel);
   card.appendChild(reminderRow);
   card.appendChild(reminderError);
-  card.appendChild(chip);
-  card.appendChild(chipRestore);
+  if (!onOwnPage) card.append(chip, chipRestore);
   card.appendChild(errorStrip);
   card.appendChild(footerRow);
   backdrop.appendChild(card);
@@ -783,7 +789,7 @@ declare const __BLUETAB_BROWSER__: string | undefined;
           }
           return;
         }
-        if (!summarize) {
+        if (!summarize && !onOwnPage) {
           // Remember the attach choice used for this capture.
           void Promise.resolve().then(() => chrome.runtime.sendMessage({
             action: 'brain-dump:set-prefs',
@@ -866,10 +872,10 @@ declare const __BLUETAB_BROWSER__: string | undefined;
       (response?: { prefs?: { tabContextDefault?: boolean; reminderPreset?: unknown }; canSummarizePageToDump?: boolean }) => {
         if (chrome.runtime.lastError || finished) return;
         const next = response?.prefs?.tabContextDefault;
-        if (typeof next === 'boolean') setAttached(next);
+        if (typeof next === 'boolean' && !onOwnPage) setAttached(next);
         const preset = response?.prefs?.reminderPreset;
         if (!remindCheck.checked && isReminderPreset(preset)) reminderPreset.value = preset;
-        canSummarizePageToDump = response?.canSummarizePageToDump === true;
+        canSummarizePageToDump = !onOwnPage && response?.canSummarizePageToDump === true;
         updateActions();
       },
     );

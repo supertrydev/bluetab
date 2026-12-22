@@ -1,3 +1,4 @@
+import { listenForBrainDumpShortcut } from '@/services/own-page-brain-dump';
 import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { normalizeForSearch } from '@/utils/search-text';
 import { StrictMode, type KeyboardEvent, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
@@ -632,6 +633,7 @@ async function mountSettingsPage(): Promise<void> {
     await initI18n();
     // Also covers a change made on this page: everything reloads in the new language.
     reloadOnLanguageChange();
+    listenForBrainDumpShortcut();
     setDocumentTitle('document.settingsTitle');
 
     const container = document.getElementById('root');

@@ -2,6 +2,7 @@ import { RESTORE_FAILURE_KEY_PREFIX, type AddressFailure } from '@/platform/open
 import { restoreSavedGroup } from '@/services/restore-saved-group';
 import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 import { consumeManagerWelcome } from '@/services/manager-welcome';
+import { listenForBrainDumpShortcut } from '@/services/own-page-brain-dump';
 import { ManagerWelcome } from './components/ManagerWelcome';
 import { ManagerSidePanel } from './components/ManagerSidePanel';
 import { GroupMemoryNotice } from '@/components/GroupMemoryNotice';
@@ -1292,6 +1293,7 @@ function TabManagerContent({ groups, setGroups }: TabManagerContentProps) {
 async function mountOptionsPage(): Promise<void> {
     await initI18n();
     reloadOnLanguageChange();
+    listenForBrainDumpShortcut();
     setDocumentTitle('document.optionsTitle');
 
     const rootElement = document.getElementById('root');

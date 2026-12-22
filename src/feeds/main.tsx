@@ -1,3 +1,4 @@
+import { listenForBrainDumpShortcut } from '@/services/own-page-brain-dump';
 import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -91,6 +92,7 @@ function FeedsStandalonePage() {
 async function mountFeedsPage(): Promise<void> {
     await initI18n();
     reloadOnLanguageChange();
+    listenForBrainDumpShortcut();
     setDocumentTitle('components.feeds.documentTitle');
 
     try {
