@@ -42,6 +42,15 @@ function toPlainText(markdown) {
         .trim();
 }
 
+/** Firefox Add-ons refuses notes over 3000 characters: keep whole items and link to the rest. */
+function fitStoreNotes(text, version, limit = 3000) {
+    if (text.length <= limit) return text;
+    const more = `\n\nAll changes: https://github.com/supertrydev/bluetab/blob/main/CHANGELOG.md (${version})`;
+    const lines = text.split('\n');
+    while (lines.length && (lines.join('\n').length + more.length > limit || !lines.at(-1).startsWith('•'))) lines.pop();
+    return (lines.join('\n') + more).trim();
+}
+
 if (require.main === module) {
     const [version, ...flags] = process.argv.slice(2);
     if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) {
@@ -54,7 +63,7 @@ if (require.main === module) {
         console.error(`CHANGELOG.md has no section for ${version}.`);
         process.exit(1);
     }
-    process.stdout.write(`${flags.includes('--text') ? toPlainText(section) : section}\n`);
+    process.stdout.write(`${flags.includes('--text') ? fitStoreNotes(toPlainText(section), version) : section}\n`);
 }
 
-module.exports = { changelogSection, toPlainText };
+module.exports = { changelogSection, toPlainText, fitStoreNotes };

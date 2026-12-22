@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const CWS_PUBLISH = fileURLToPath(new URL('./cws-publish.mjs', import.meta.url));
-const { changelogSection, toPlainText } = require('./changelog-section.cjs');
+const { changelogSection, toPlainText, fitStoreNotes } = require('./changelog-section.cjs');
 const { compare, setPackageVersion, setManifestVersion } = require('./prepare.cjs');
 
 const changelog = `# Changelog
@@ -44,6 +44,14 @@ test('changelogSection finds a version, a dated heading and a Firefox-only secti
 test('toPlainText unwraps bullets and drops markdown marks', () => {
     assert.equal(toPlainText(changelogSection(changelog, '2.2.0')),
         'Archive:\n\n• A timeline with filters: date, protection and tags.\n• See the docs (https://example.com).');
+});
+
+test('fitStoreNotes keeps whole items within the Firefox Add-ons limit', () => {
+    assert.equal(fitStoreNotes('• Short.', '2.4.0'), '• Short.');
+    const long = `Archive:\n\n${'• An item of the list.\n'.repeat(200)}\nFixes:\n\n• Last.`;
+    const notes = fitStoreNotes(long, '2.4.0');
+    assert.ok(notes.length <= 3000 && notes.length > 2900);
+    assert.match(notes, /• An item of the list\.\n\nAll changes: https:\S+ \(2\.4\.0\)$/);
 });
 
 test('version helpers', () => {
