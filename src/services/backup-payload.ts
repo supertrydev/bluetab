@@ -1,3 +1,4 @@
+import { validateNewTabHome } from '@/config/new-tab';
 import { QUICK_SEARCH_SETTINGS_KEY, validateQuickSearchSettings } from '@/quick-search/preferences';
 import type { RSSBackup } from '@/types/rss';
 import type { ArchiveStorage } from '@/types/archive';
@@ -71,6 +72,9 @@ function forWriting(data: BackupSavedData): BackupSavedData {
   if (saved.ai_settings) {
     const { alwaysAllowIntegrationActions: _allow, ...preferences } = saved.ai_settings;
     saved.ai_settings = preferences;
+  }
+  if (saved.settings?.newTabHome !== undefined) {
+    saved.settings = { ...saved.settings, newTabHome: validateNewTabHome(saved.settings.newTabHome) };
   }
   if (saved.quickSearchSettings !== undefined) {
     saved.quickSearchSettings = validateQuickSearchSettings(saved.quickSearchSettings);

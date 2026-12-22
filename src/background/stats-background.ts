@@ -1,3 +1,5 @@
+import { consumeReplacementRemoval, replacingNewTab } from './replace-new-tab';
+import { isNewTabPage } from '@/newtab/identity';
 import { IS_FIREFOX } from '@/platform/browser-target';
 import { rememberStatsIcon, STATS_ICONS_KEY } from '@/platform/stats-icon';
 import { ALARM_NAMES } from '@/config/alarms';
@@ -179,8 +181,9 @@ export function registerStatistics(): void {
   chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
     const at = Date.now();
     const tab = chrome.tabs.get(tabId);
+    const replacing = replacingNewTab(windowId);
     void tab.then(({ url, pendingUrl, incognito }) =>
-      IS_FIREFOX && incognito ? undefined : tracker.record({ kind: 'tab', event: 'activated', url: url ?? pendingUrl }, at)).catch(() => {});
+      (IS_FIREFOX && incognito || replacing && isNewTabPage(pendingUrl || url)) ? undefined : tracker.record({ kind: 'tab', event: 'activated', url: url ?? pendingUrl }, at)).catch(() => {});
     refresh(Promise.all([tab, chrome.windows.get(windowId)]).then(([current, window]) =>
       window.focused ? activeTab({ ...current, active: true }) : focusedTab()));
   });
@@ -200,7 +203,7 @@ export function registerStatistics(): void {
       startupTabs.delete(tabId);
       uncountedIds.delete(tabId);
     }
-    void tracker.record({ kind: 'tab', event: 'removed' }).catch(report);
+    if (!consumeReplacementRemoval(tabId)) void tracker.record({ kind: 'tab', event: 'removed' }).catch(report);
     refresh(focusedTab().then(tab => tab?.tabId === tabId || (info.isWindowClosing && tab?.windowId === info.windowId)
       ? undefined : tab));
   });

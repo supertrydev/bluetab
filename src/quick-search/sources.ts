@@ -1,3 +1,5 @@
+import { isNewTabPage } from '@/newtab/identity';
+import { groupRecency } from '@/utils/group-recency';
 import { ArchiveStorageService } from '@/utils/archive-storage';
 import { BrainDumpService } from '@/services/brain-dump-service';
 import { FocusService } from '@/services/focus-service';
@@ -24,7 +26,7 @@ export const readGroups = async () => await Storage.get<TabGroup[]>('groups', { 
 export const readProjects = async () => await Storage.get<Project[]>('projects', { throwOnError: true }) ?? [];
 
 export function isVisibleTab(tab: chrome.tabs.Tab, source: chrome.tabs.Tab): tab is chrome.tabs.Tab & { id: number; url: string } {
-  return tab.id !== undefined && Boolean(tab.url && tab.url !== 'about:blank' && !isBrowserNewTabUrl(tab.url)
+  return tab.id !== undefined && Boolean(tab.url && tab.url.split('#')[0] !== 'about:blank' && !isBrowserNewTabUrl(tab.url) && !isNewTabPage(tab.url) && !isNewTabPage(tab.pendingUrl)
     && !tab.url.split(/[?#]/)[0].endsWith('/' + QUICK_SEARCH_PAGE)) && samePrivacy(tab, source);
 }
 
@@ -47,7 +49,7 @@ export async function loadCoreRows(source: chrome.tabs.Tab) {
   for (const group of groups) {
     const { locked } = group;
     rows.push(candidate({ kind: 'group', id: group.id }, group.name, projectNames.get(group.projectId ?? '') ?? '',
-      Math.max(activity?.[group.id] ?? 0, group.modified ?? group.created),
+      groupRecency(group, activity),
       locked ? { locked } : { tabCount: group.tabs.length, extra: [group.notes, ...(group.tags ?? []).map(id => tagNames.get(id))].filter(Boolean).join(' ') },
       referenceKey('group', group.id)));
     // A locked group can be shown in the Manager, but its tabs cannot be opened until it is unlocked.
@@ -70,7 +72,7 @@ export async function loadCommands(source: chrome.tabs.Tab, groups?: TabGroup[])
       BrainDumpService.isEnabled(), groups ?? readGroups(),
     ]);
   const last = saved[saved.length - 1];
-  return availableCommands({ tab: source, focus, hardFocus, timer, notes, lastGroup: Boolean(last && !last.locked), theme: settings?.theme ?? 'system' });
+  return availableCommands({ tab: source, focus, hardFocus, timer, notes, lastGroup: Boolean(last && !last.locked), theme: settings?.theme ?? 'system', inline: isNewTabPage(source.url) });
 }
 
 export function publicArchiveGroup(archive: ArchivedGroup | null | undefined): TabGroup | undefined {

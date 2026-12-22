@@ -267,6 +267,17 @@
         }
       },
       "customNewTab": {
+        "focus": {
+          "title": "Fokus saat dibuka",
+          "searchBox": "Kotak pencarian Bluetab",
+          "addressBar": "Bilah alamat browser"
+        },
+        "sections": {
+          "clock": "Jam",
+          "recentGroups": "Grup terbaru",
+          "quickNote": "Catatan cepat Brain Dump",
+          "nextReminder": "Pengingat berikutnya"
+        },
         "title": "Halaman Tab Baru Khusus",
         "enableLabel": "Aktifkan Halaman Tab Baru Khusus",
         "enableDescription": "Tampilkan halaman Bluetab khusus saat membuka tab baru",
@@ -1390,9 +1401,13 @@
     }
   },
   "newTab": {
-    "searchPlaceholder": "Cari grup, tab, atau web...",
-    "groupLabel": "Grup",
-    "tabLabel": "Tab",
+    "searchPlaceholder": "Cari di Bluetab atau di web",
+    "recentGroups": "Lanjutkan dari terakhir kali",
+    "openAll": "Buka semua tab",
+    "quickNote": "Catat sesuatu",
+    "noteSaved": "Catatan disimpan",
+    "noteFailed": "Catatan gagal disimpan",
+    "groupFailed": "Grup gagal dibuka",
     "tabsCount_one": "{{count}} tab",
     "tabsCount_other": "{{count}} tab"
   },

@@ -1,3 +1,4 @@
+export const QUICK_SEARCH_INLINE = 'bluetab:quick-search-inline';
 import type { AddressFailure } from '@/platform/open-saved-address';
 import type { Filter } from './query';
 
@@ -42,9 +43,10 @@ export type SearchRequest =
   | { type: 'painted' | 'close' | 'undo' | 'fileSettings' }
   | { type: 'query'; text: string; filter?: Filter; revision: number }
   | { type: 'actions'; index: number }
-  | { type: 'choose'; index: number; action?: string; value?: string };
+  | { type: 'choose'; index: number; revision?: number; action?: string; value?: string };
 
 export type SearchResponse =
+  | { type: 'settled' }
   | { type: 'ready'; privateWindow: boolean; toolbar?: boolean }
   | { type: 'rows'; rows: SearchRow[]; shortcut?: string; replace?: boolean }
   | { type: 'queryRows'; rows: SearchRow[]; revision: number; lastIndex?: number }

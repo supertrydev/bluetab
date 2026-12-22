@@ -271,6 +271,17 @@
         }
       },
       "customNewTab": {
+        "focus": {
+          "title": "التركيز عند الفتح",
+          "searchBox": "مربع بحث Bluetab",
+          "addressBar": "شريط عناوين المتصفح"
+        },
+        "sections": {
+          "clock": "الساعة",
+          "recentGroups": "المجموعات الأخيرة",
+          "quickNote": "ملاحظة سريعة في Brain Dump",
+          "nextReminder": "التذكير التالي"
+        },
         "title": "صفحة علامة تبويب جديدة مخصصة",
         "enableLabel": "تفعيل صفحة علامة تبويب جديدة مخصصة",
         "enableDescription": "إظهار صفحة Bluetab مخصصة عند فتح علامات تبويب جديدة",
@@ -1506,15 +1517,19 @@
     }
   },
   "newTab": {
-    "searchPlaceholder": "ابحث في المجموعات أو علامات التبويب أو الويب...",
-    "groupLabel": "مجموعة",
-    "tabLabel": "علامة تبويب",
-    "tabsCount_zero": "لا توجد علامات تبويب ({{count}})",
-    "tabsCount_one": "علامة تبويب واحدة ({{count}})",
-    "tabsCount_two": "علامتا تبويب ({{count}})",
+    "searchPlaceholder": "ابحث في Bluetab أو على الويب",
+    "recentGroups": "تابع من حيث توقفت",
+    "openAll": "افتح كل علامات التبويب",
+    "quickNote": "دوّن شيئًا",
+    "noteSaved": "حُفظت الملاحظة",
+    "noteFailed": "تعذّر حفظ الملاحظة",
+    "groupFailed": "تعذّر فتح المجموعة",
+    "tabsCount_zero": "{{count}} علامة تبويب",
+    "tabsCount_one": "{{count}} علامة تبويب",
+    "tabsCount_two": "{{count}} علامتا تبويب",
     "tabsCount_few": "{{count}} علامات تبويب",
     "tabsCount_many": "{{count}} علامة تبويب",
-    "tabsCount_other": "{{count}} من علامات التبويب"
+    "tabsCount_other": "{{count}} علامة تبويب"
   },
   "popup": {
     "saveAllTabs": "حفظ جميع علامات التبويب",

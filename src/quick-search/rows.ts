@@ -1,6 +1,5 @@
 import { getLocaleTag, t } from '@/i18n';
-import { IS_FIREFOX } from '@/platform/browser-target';
-import { siteFaviconUrl } from '@/platform/extension-platform';
+import { localFaviconUrl } from '@/platform/local-favicon';
 import { findSearchMatch, normalizeForSearch } from '@/utils/search-text';
 import { icon, type Icon } from './icons';
 import type { SearchAction, SearchKind, SearchRow } from './protocol';
@@ -86,9 +85,7 @@ function glyph(row: SearchRow, size = 18) {
   const command = row.label?.split('.')[1];
   const fallback = icon(command ? symbols[command] ?? 'Save' : kinds[row.kind], size);
   if (!['open', 'saved', 'archivedTab', 'bookmark', 'history', 'link', 'address'].includes(row.kind)) return fallback;
-  const dataIcon = row.favicon && /^data:image\/(?:png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,/i.test(row.favicon);
-  const favicon = dataIcon ? row.favicon : !IS_FIREFOX && /^https?:/i.test(row.url ?? '')
-    ? siteFaviconUrl(row.url!, 16) : undefined;
+  const favicon = localFaviconUrl(row.url, row.favicon);
   if (favicon) {
     const image = document.createElement('img');
     image.alt = '';

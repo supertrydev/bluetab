@@ -1,3 +1,4 @@
+import { NEW_TAB_FOCUS_OPTIONS, NEW_TAB_SECTIONS, resolveNewTabFocus, validateNewTabHome } from '@/config/new-tab';
 import { AlertTriangle, Archive, Globe, Link, MousePointer, Rocket, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToastManager } from '@/components/Toast';
@@ -24,6 +25,7 @@ const TIME_FORMAT_SAMPLE = new Date(2000, 0, 1, 13, 30);
 
 export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionProps) {
     const { t } = useTranslation();
+    const home = validateNewTabHome(settings.newTabHome);
     const { saveSettings, updateSetting } = useSettingsUpdater({ settings, onSettingsChange });
 
     const updateAutoArchive = async (
@@ -197,6 +199,35 @@ export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionP
                             )}
                         />
                     </div>
+                    {settings.customNewTabEnabled && (
+                        <div className="space-y-2 px-4">
+                            <Label htmlFor="new-tab-focus">{t('settings.general.customNewTab.focus.title')}</Label>
+                            <Select
+                                value={resolveNewTabFocus(home.focus)}
+                                onValueChange={value => updateSetting('newTabHome', { ...home, focus: resolveNewTabFocus(value) })}
+                            >
+                                <SelectTrigger id="new-tab-focus" className="w-full manager-sm:w-64">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {NEW_TAB_FOCUS_OPTIONS.map(value => (
+                                        <SelectItem key={value} value={value}>
+                                            {t(`settings.general.customNewTab.focus.${value}`)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+                    {settings.customNewTabEnabled && NEW_TAB_SECTIONS.map(section => (
+                        <label key={section} className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
+                            {t(`settings.general.customNewTab.sections.${section}`)}
+                            <Switch
+                                checked={home[section] !== false}
+                                onCheckedChange={checked => updateSetting('newTabHome', { ...home, [section]: checked })}
+                            />
+                        </label>
+                    ))}
                 </div>
             </div>
 

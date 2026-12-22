@@ -18,8 +18,13 @@ const privateCommands: ReadonlySet<CommandId> = new Set([
   'closeDuplicates', 'suspendOthers', 'pinTab', 'unpinTab', 'muteTab', 'unmuteTab', 'copyTabAddress', 'copyTabMarkdown',
 ]);
 
+const sourceTabCommands = new Set<CommandId>([
+  'saveTab', 'saveLeft', 'saveRight', 'saveOthers', 'pinTab', 'unpinTab', 'muteTab', 'unmuteTab',
+  'copyTabAddress', 'copyTabMarkdown',
+]);
+
 export function availableCommands({
-  tab, focus, hardFocus, timer, notes, lastGroup, theme,
+  tab, focus, hardFocus, timer, notes, lastGroup, theme, inline,
 }: {
   tab: chrome.tabs.Tab;
   focus?: Pick<FocusState, 'isActive' | 'source'>;
@@ -28,8 +33,10 @@ export function availableCommands({
   notes?: boolean;
   lastGroup?: boolean;
   theme?: string;
+  inline?: boolean;
 }): CommandId[] {
   return COMMANDS.filter(id => {
+    if (inline && sourceTabCommands.has(id)) return false;
     if (tab.incognito && !privateCommands.has(id)) return false;
     const timerLocked = hardFocus?.isActive || (timer?.isActive && (timer.mode === 'flowtime' || timer.mode === 'flowtime-break'));
     switch (id) {

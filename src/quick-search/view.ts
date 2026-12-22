@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { normalizeForSearch } from '@/utils/search-text';
 import { QUERY_LIMIT, type SearchAction, type SearchResponse, type SearchRow } from './protocol';
-import { isFallback, searchQuickRows, type indexQuickSearch } from './search';
+import { inlineSearchRows, isFallback, searchQuickRows, type indexQuickSearch } from './search';
 import { FILTERS, type Filter } from './query';
 import { actionShortcuts } from './shortcuts';
 import type { createList, Option } from './list';
@@ -28,6 +28,10 @@ export interface Menu {
 }
 
 interface View {
+  inline?: boolean;
+  home?: boolean;
+  paused?: boolean;
+  movedSelection?: boolean;
   list: ReturnType<typeof createList>;
   base: ReturnType<typeof indexQuickSearch>;
   dynamic: ReturnType<typeof indexQuickSearch>;
@@ -57,7 +61,7 @@ interface View {
 }
 
 export function renderView({
-  list, base, dynamic, receivedLast, menu, filter, sources, settings, privateWindow, notesEnabled, loaded,
+  inline, home, paused, movedSelection, list, base, dynamic, receivedLast, menu, filter, sources, settings, privateWindow, notesEnabled, loaded,
   writing, picking, editingName, detached, undo, feedback, setFilter, pick, write, toggleAttachment, enter,
   openMenu, back, runMenuAction, requestChoice,
 }: View, reset: boolean) {
@@ -65,7 +69,7 @@ export function renderView({
     lead.replaceChildren();
     tools.replaceChildren();
     const nested = menu || writing || picking;
-    const prompt = label(writing ? 'noteInput' : editingName ? 'shortNameInput' : menu?.parent ? 'chooseGroup'
+    const prompt = inline && !nested ? t('newTab.searchPlaceholder') : label(writing ? 'noteInput' : editingName ? 'shortNameInput' : menu?.parent ? 'chooseGroup'
       : menu ? 'filterActions' : picking ? 'findFilter' : 'placeholder');
     input.hidden = writing;
     note.hidden = !writing;
@@ -83,7 +87,7 @@ export function renderView({
         icon(filterIcon(filter), 15), element('name', filterTitle(filter)), icon('X', 14));
       chip.className = 'chip';
       lead.append(chip);
-    } else {
+    } else if (!inline) {
       const logo = new Image(23, 23);
       logo.alt = '';
       logo.src = chrome.runtime.getURL('src/assets/icon48.png');
@@ -91,7 +95,7 @@ export function renderView({
     }
     if (input.value) tools.append(button(label('clear'), () => setFilter(filter), icon('X', 17)));
     else if (!filter) tools.append(button(label('filters'), pick, icon('ListFilter', 16), label('all'), keys('/')));
-    if (settings) tools.append(button(label('preferences.title'), () => requestChoice(settings), icon('Settings2', 17)));
+    if (settings && !home) tools.append(button(label('preferences.title'), () => requestChoice(settings), icon('Settings2', 17)));
   }
 
   function renderFooter(option?: Option) {
@@ -149,6 +153,10 @@ export function renderView({
 
   function renderSearch() {
     const query = input.value.trim();
+    if (inline) {
+      list.group(list.results, inlineSearchRows(base, dynamic, query, filter, receivedLast).map(result));
+      return true;
+    }
     const counts = new Map<SearchRow['kind'], number>();
     const matches = searchQuickRows(dynamic.length ? [...base, ...dynamic] : base, query, filter, receivedLast, Date.now(), counts);
     if (!query && !filter) {
@@ -188,12 +196,17 @@ export function renderView({
   }
 
   const selected = list.current?.row;
-  const previous = reset || !selected || isFallback(selected) ? undefined : selected.index;
+  const previous = reset || !selected || (inline ? !movedSelection : isFallback(selected)) ? undefined : selected.index;
   const hadFocus = box.contains(document.activeElement);
-  box.className = undo ? 'done' : writing ? 'note' : menu ? 'menu' : picking ? 'filter' : filter || input.value ? 'search' : 'home';
+  box.className = undo ? 'done' : writing ? 'note' : menu ? 'menu' : picking ? 'filter' : !home && (filter || input.value) ? 'search' : 'home';
   context.replaceChildren();
   list.clear(reset);
   renderHeader();
+  if (home || paused) {
+    list.finish(true, () => footer.replaceChildren());
+    status.textContent = feedback;
+    return;
+  }
   let startOnResults = false;
   if (undo) {
     context.append(icon('CircleCheck', 25), element('', feedback, 'strong'));

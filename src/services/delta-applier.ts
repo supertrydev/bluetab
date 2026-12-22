@@ -1,3 +1,4 @@
+import { validateNewTabHome } from '@/config/new-tab';
 /**
  * @module services/delta-applier
  *
@@ -397,6 +398,8 @@ async function applyObjectDelta(
     ...payload.data,
   }
 
+  if (storageKey === 'settings' && updated.newTabHome !== undefined) updated.newTabHome = validateNewTabHome(updated.newTabHome)
+
   // Register expected write so onChanged handler skips this sync-applied change
   registerExpectedSyncWrite(storageKey, updated)
   // Save updated data
@@ -432,6 +435,9 @@ export async function applySnapshot(
     return
   }
   const write = async () => {
+    if (storageKey === 'settings' && data && typeof data === 'object' && 'newTabHome' in data) {
+      data = { ...data, newTabHome: validateNewTabHome(data.newTabHome) }
+    }
     registerExpectedSyncWrite(storageKey, data)
     await Storage.set(storageKey, data)
   }

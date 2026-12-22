@@ -145,11 +145,7 @@ export interface BrainDumpPrefs {
   destinationOverride?: { integrationId: string; accountId: string; target?: string | null } | null;
 }
 
-/** chrome.storage.local key for the Brain Dump Inbox (BrainDumpEntry[]). */
-export const BRAIN_DUMP_INBOX_KEY = 'brain_dump_inbox' as const;
-
-/** chrome.storage.local key for the Brain Dump preferences (BrainDumpPrefs). */
-export const BRAIN_DUMP_PREFS_KEY = 'brain_dump_prefs' as const;
+export { BRAIN_DUMP_INBOX_KEY, BRAIN_DUMP_PREFS_KEY } from '@/services/brain-dump-keys';
 
 // ---------------------------------------------------------------------------
 // Phase 12 sub-feature settings interfaces + Zod schemas

@@ -1,4 +1,6 @@
 jest.mock('@/platform/browser-target', () => ({ IS_FIREFOX: false }));
+import { openCustomNewTab } from './replace-new-tab';
+import { NEW_TAB_PAGE } from '@/newtab/identity';
 import { registerStatistics } from './stats-background';
 import { createUncountedTab, createUncountedWindow, StatsService } from '@/services/stats-service';
 
@@ -124,4 +126,28 @@ it('remembers the Firefox icon after the favicon update, skips private tabs, and
   } finally {
     target.IS_FIREFOX = false;
   }
+});
+
+it('counts a replaced browser new tab as one creation and no removal', async () => {
+  registerStatistics();
+  await jest.advanceTimersByTimeAsync(0);
+  const onCreated = jest.mocked(chrome.tabs.onCreated.addListener).mock.calls[0][0];
+  const onRemoved = jest.mocked(chrome.tabs.onRemoved.addListener).mock.calls[0][0];
+  const original = browserTab(2, 'chrome://newtab/');
+  const replacement = browserTab(3, chrome.runtime.getURL(NEW_TAB_PAGE));
+  jest.mocked(chrome.tabs.get).mockImplementation(async id => id === 2 ? original : replacement);
+  jest.mocked(chrome.tabs.create).mockImplementation(async () => {
+    onCreated(replacement);
+    return replacement;
+  });
+  jest.mocked(chrome.tabs.remove).mockImplementation(async () => {
+    onRemoved(2, { windowId: 1, isWindowClosing: false });
+  });
+
+  onCreated(original);
+  await openCustomNewTab(original, () => 'searchBox');
+  await jest.advanceTimersByTimeAsync(0);
+
+  expect(chrome.tabs.remove).toHaveBeenCalledWith(2);
+  expect((await StatsService.getState()).daily[0]).toMatchObject({ tabsCreated: 1, tabsRemoved: 0 });
 });

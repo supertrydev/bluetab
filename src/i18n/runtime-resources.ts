@@ -268,6 +268,17 @@ export const EN_RESOURCES = {
         }
       },
       "customNewTab": {
+        "focus": {
+          "title": "Focus on open",
+          "searchBox": "Bluetab search box",
+          "addressBar": "Browser address bar"
+        },
+        "sections": {
+          "clock": "Clock",
+          "recentGroups": "Recent groups",
+          "quickNote": "Brain Dump quick note",
+          "nextReminder": "Next reminder"
+        },
         "title": "Custom New Tab Page",
         "enableLabel": "Enable Custom New Tab Page",
         "enableDescription": "Show a custom Bluetab page when opening new tabs",
@@ -1391,9 +1402,13 @@ export const EN_RESOURCES = {
     }
   },
   "newTab": {
-    "searchPlaceholder": "Search groups, tabs, or the web...",
-    "groupLabel": "Group",
-    "tabLabel": "Tab",
+    "searchPlaceholder": "Search Bluetab or the web",
+    "recentGroups": "Pick up where you left off",
+    "openAll": "Open all tabs",
+    "quickNote": "Jot something down",
+    "noteSaved": "Note saved",
+    "noteFailed": "Could not save the note",
+    "groupFailed": "Could not open the group",
     "tabsCount_one": "{{count}} tab",
     "tabsCount_other": "{{count}} tabs"
   },

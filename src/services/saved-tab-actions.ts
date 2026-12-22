@@ -26,6 +26,7 @@ export interface RestoreSavedTabOptions {
     active?: boolean;
     windowId?: number;
     keepSaved?: boolean;
+    replaceTabId?: number;
     /** False where the one-time Group Memory explanation cannot be shown, such as the background. */
     memoryNotice?: boolean;
     settingsFallback?: Partial<Settings>;
@@ -227,12 +228,15 @@ export async function restoreSavedTabWithBehavior({
     windowId,
     memoryNotice = true,
     keepSaved = false,
+    replaceTabId,
     settingsFallback = {},
 }: RestoreSavedTabOptions): Promise<RestoreSavedTabResult> {
     const storedSettings = await Storage.get<Settings>('settings');
     const settings = { ...getDefaultSettings(), ...settingsFallback, ...(storedSettings || {}) };
     const showNotice = memoryNotice && await shouldShowGroupMemoryNotice(settings);
-    const result = await tryOpenSavedAddress(url, () => chrome.tabs.create({ url, active: active && !showNotice, ...(windowId !== undefined && { windowId }) }));
+    const result = await tryOpenSavedAddress(url, () => replaceTabId === undefined
+        ? chrome.tabs.create({ url, active: active && !showNotice, ...(windowId !== undefined && { windowId }) })
+        : chrome.tabs.update(replaceTabId, { url }));
     if (result.failure) return { updatedGroups: groups, removedFromList: false, failure: result.failure };
     const openedTab = result.opened;
     await recordGroupActivity(groupId);

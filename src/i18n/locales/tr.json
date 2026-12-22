@@ -267,6 +267,17 @@
         }
       },
       "customNewTab": {
+        "focus": {
+          "title": "Yeni sekmede odak",
+          "searchBox": "Bluetab arama kutusu",
+          "addressBar": "Tarayıcı adres çubuğu"
+        },
+        "sections": {
+          "clock": "Saat",
+          "recentGroups": "Son gruplar",
+          "quickNote": "Hızlı Brain Dump notu",
+          "nextReminder": "Sıradaki hatırlatıcı"
+        },
         "title": "Özel Yeni Sekme Sayfası",
         "enableLabel": "Özel Yeni Sekme Sayfasını Etkinleştir",
         "enableDescription": "Yeni sekmeler açıldığında özel Bluetab sayfasını göster",
@@ -1390,9 +1401,13 @@
     }
   },
   "newTab": {
-    "searchPlaceholder": "Grupları, sekmeleri veya web'i ara...",
-    "groupLabel": "Grup",
-    "tabLabel": "Sekme",
+    "searchPlaceholder": "Bluetab'de veya web'de ara",
+    "recentGroups": "Kaldığın yerden devam et",
+    "openAll": "Tüm sekmeleri aç",
+    "quickNote": "Bir şey not et",
+    "noteSaved": "Not kaydedildi",
+    "noteFailed": "Not kaydedilemedi",
+    "groupFailed": "Grup açılamadı",
     "tabsCount_one": "{{count}} sekme",
     "tabsCount_other": "{{count}} sekme"
   },

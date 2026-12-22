@@ -1,3 +1,4 @@
+import type { NewTabHomeSettings } from '@/config/new-tab';
 export interface Tag {
     id: string;
     name: string;
@@ -179,6 +180,7 @@ export interface Settings {
      * @default false
      */
     customNewTabEnabled?: boolean;
+    newTabHome?: NewTabHomeSettings;
     /**
      * Auto-archive inactive groups
      * - When on, unlocked and unpinned saved groups with no activity

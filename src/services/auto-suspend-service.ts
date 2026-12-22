@@ -52,6 +52,7 @@
  *       Task 9-02-02.
  */
 
+import { isNewTabPage } from '@/newtab/identity';
 import { ADHDService } from '@/services/adhd-service';
 import { Storage } from '@/utils/storage';
 import type { SuspendedTabRecord } from '@/types/adhd';
@@ -208,6 +209,7 @@ export const SuspendedSessionCache = {
 
 export function canDiscardTab(tab: chrome.tabs.Tab, whitelistDomains: string[] = []): boolean {
   return typeof tab.id === 'number' && !tab.active && !tab.pinned && !tab.audible && !tab.discarded
+    && !isNewTabPage(tab.pendingUrl || tab.url)
     && !whitelistDomains.some(domain => domain && tab.url?.includes(domain));
 }
 
@@ -278,7 +280,7 @@ export class AutoSuspendService {
     let favicon: string | undefined;
     try {
       const tab = await chrome.tabs.get(tabId);
-      if (canStillSuspend && !canStillSuspend(tab)) return;
+      if (isNewTabPage(tab.pendingUrl || tab.url) || (canStillSuspend && !canStillSuspend(tab))) return;
       title = tab.title ?? '';
       url = tab.url ?? '';
       favicon = tab.favIconUrl ?? undefined;

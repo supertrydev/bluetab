@@ -163,6 +163,14 @@ beforeEach(() => {
 describe('AutoSuspendService.findEligible', () => {
   const farPastActivity = { '1': NOW - 2 * THIRTY_MIN_MS };
 
+  it('keeps Bluetab new tabs out of the inactivity scan', async () => {
+    const url = chrome.runtime.getURL('src/newtab/app.html');
+    jest.mocked(chrome.tabs.query).mockResolvedValue([makeTab(1, { url })]);
+    mockStorageGet.mockResolvedValue(farPastActivity);
+
+    expect(await AutoSuspendService.findEligible(NOW)).toEqual([]);
+  });
+
   it('filters out active tabs (ADHD-05)', async () => {
     (chrome.tabs.query as jest.Mock).mockResolvedValue([makeTab(1, { active: true })]);
     mockStorageGet.mockResolvedValue(farPastActivity);

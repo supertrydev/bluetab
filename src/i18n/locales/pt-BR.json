@@ -267,6 +267,17 @@
         }
       },
       "customNewTab": {
+        "focus": {
+          "title": "Foco ao abrir",
+          "searchBox": "Busca do Bluetab",
+          "addressBar": "Barra de endereços"
+        },
+        "sections": {
+          "clock": "Relógio",
+          "recentGroups": "Grupos recentes",
+          "quickNote": "Nota rápida do Brain Dump",
+          "nextReminder": "Próximo lembrete"
+        },
         "title": "Página de nova aba personalizada",
         "enableLabel": "Ativar página de nova aba personalizada",
         "enableDescription": "Mostrar uma página personalizada do Bluetab ao abrir novas abas",
@@ -1390,9 +1401,13 @@
     }
   },
   "newTab": {
-    "searchPlaceholder": "Pesquisar grupos, abas ou na web...",
-    "groupLabel": "Grupo",
-    "tabLabel": "Aba",
+    "searchPlaceholder": "Pesquise no Bluetab ou na web",
+    "recentGroups": "Continue de onde parou",
+    "openAll": "Abrir todas as abas",
+    "quickNote": "Anote algo",
+    "noteSaved": "Nota salva",
+    "noteFailed": "Não foi possível salvar a nota",
+    "groupFailed": "Não foi possível abrir o grupo",
     "tabsCount_one": "{{count}} aba",
     "tabsCount_other": "{{count}} abas"
   },

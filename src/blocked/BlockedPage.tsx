@@ -203,7 +203,7 @@ const BlockedPage = () => {
 
   // Go Back: navigate to newtab (NOT history.back to avoid redirect loops)
   const handleGoBack = useCallback(() => {
-    const newtabUrl = chrome.runtime.getURL('src/newtab/index.html');
+    const newtabUrl = chrome.runtime.getURL('src/newtab/app.html');
     window.location.href = newtabUrl;
   }, []);
 

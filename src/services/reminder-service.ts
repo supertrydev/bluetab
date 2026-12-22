@@ -1,3 +1,4 @@
+import { activeReminders } from '@/utils/reminder-display';
 /**
  * @module services/reminder-service
  *
@@ -461,11 +462,7 @@ export class ReminderService {
    */
   static async listActive(): Promise<Reminder[]> {
     const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
-    const now = Date.now();
-
-    return reminders
-      .filter((r) => r.fireAt > now)
-      .sort((a, b) => a.fireAt - b.fireAt);
+    return activeReminders(reminders);
   }
 
   /**

@@ -1,3 +1,4 @@
+import { isNewTabPage } from '@/newtab/identity';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import type { Settings, TabGroup } from '@/types/models';
 import { recordGroupActivity } from '@/utils/group-activity';
@@ -21,7 +22,7 @@ export async function restoreSavedGroup(group: TabGroup, { windowId, incognito, 
   const currentTabs = await chrome.tabs.query(windowId === undefined ? { currentWindow: true } : { windowId });
   const restoreMode = settings.restoreMode || 'smart';
   const newWindow = restoreMode === 'newWindow' || (restoreMode === 'smart' && currentTabs.some(tab =>
-    tab.url && !tab.url.includes('src/options/index.html') && !tab.url.includes('src/settings/index.html')
+    tab.url && !isNewTabPage(tab.url) && !tab.url.includes('src/options/index.html') && !tab.url.includes('src/settings/index.html')
   ));
 
   const { createdTabIds, restoredIds, failures, targetWindowId } = await restoreBrowserTabs(group.tabs, {

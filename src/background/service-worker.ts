@@ -1,4 +1,6 @@
 import { removeInvalidGroupProjects } from '@/services/group-project-cleanup';
+import { resolveNewTabFocus, type NewTabFocus } from '@/config/new-tab';
+import { openCustomNewTab, replacingNewTab } from './replace-new-tab';
 import { registerQuickSearch, toggleQuickSearch } from '@/quick-search/background';
 import { RESTORE_FAILURE_KEY_PREFIX, tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
 import { restoreBrowserTabs } from '@/services/restore-browser-tabs';
@@ -91,7 +93,6 @@ import { ensureReason as ensureOffscreenReason } from '../services/offscreen-man
 import { IS_FIREFOX } from '../platform/browser-target';
 import {
     configureToolbar,
-    isBrowserNewTabUrl,
     openSidePanel,
     playBundledSound,
     RESTRICTED_STORE_HOSTS,
@@ -1483,30 +1484,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 });
 
-// Intercept new tab pages and redirect to BlueTab (avoids Brave's NTP footer)
-chrome.tabs.onCreated.addListener(async (tab) => {
-    // Check if custom new tab is enabled
-    const settings = await Storage.getSettings();
-    if (!settings.customNewTabEnabled) {
-        return; // Don't intercept if disabled
-    }
+// Read the opening preference once per worker lifetime, then follow storage changes.
+type NewTabOpenMode = NewTabFocus | false;
+let newTabOpenMode: NewTabOpenMode | undefined;
+let newTabSettingsRead: Promise<NewTabOpenMode> | undefined;
 
-    // Check multiple URL patterns that indicate a new tab
-    // IMPORTANT: Don't intercept extension pages or other valid URLs
-    // Firefox has no pendingUrl: every tab (also links opened in a new tab)
-    // starts as about:blank there, so only about:newtab/about:home count.
-    const isNewTab = isBrowserNewTabUrl(tab.pendingUrl) ||
-        isBrowserNewTabUrl(tab.url) ||
-        (!IS_FIREFOX && tab.url === 'about:blank' && !tab.pendingUrl);
+function readNewTabOpenMode(settings?: Partial<Settings>): NewTabOpenMode {
+    return settings?.customNewTabEnabled === true ? resolveNewTabFocus(settings.newTabHome?.focus) : false;
+}
 
-    if (tab.id && isNewTab) {
-        const bluetabUrl = chrome.runtime.getURL('src/newtab/index.html');
-        try {
-            await chrome.tabs.update(tab.id, { url: bluetabUrl });
-        } catch (error) {
-            console.error('Failed to update new tab:', error);
-        }
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.settings) {
+        newTabOpenMode = readNewTabOpenMode(changes.settings.newValue);
     }
+});
+function getNewTabOpenMode() {
+    if (newTabOpenMode !== undefined) return newTabOpenMode;
+    return newTabSettingsRead ??= chrome.storage.local.get('settings')
+        .then(({ settings }) => newTabOpenMode ??= readNewTabOpenMode(settings))
+        .catch(() => { newTabSettingsRead = undefined; return false; });
+}
+
+chrome.tabs.onCreated.addListener(tab => {
+    void trackUpdateWork(() => openCustomNewTab(tab, getNewTabOpenMode));
 });
 
 // Phase 9 — Brain Dump restricted-page URL set. Matches chrome://,
@@ -2131,6 +2131,7 @@ chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {
 });
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
+    if (replacingNewTab(activeInfo.windowId)) return;
     // Phase 12 — VTL: activation may trigger tab movement out of H:* (non-displacing).
     try {
         const adhd = await ADHDService.getSettings();
@@ -2194,6 +2195,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
         return;
     }
 
+    if (replacingNewTab(tab.windowId)) return;
     // Group membership changed — may be a manual drag out of H:*.
     try {
         const adhd = await ADHDService.getSettings();

@@ -1,3 +1,4 @@
+import { closeNewTab, isNewTabPage } from '@/newtab/identity';
 import { normalizeFocusSettings } from '@/config/focus-presets';
 import { hasFocusSiteAccess } from '@/services/focus-site-access';
 import type { FocusSettings } from '@/types/productivity';
@@ -66,7 +67,8 @@ const clipboard = (text: string): ChoiceOutcome => ({ response: { type: 'clipboa
 export async function currentSource(original: chrome.tabs.Tab) {
   if (original.id === undefined) return;
   const tab = await chrome.tabs.get(original.id).catch(() => undefined);
-  return tab && samePrivacy(tab, original) && tab.windowId === original.windowId ? tab : undefined;
+  return tab && samePrivacy(tab, original) && tab.windowId === original.windowId
+    && (!isNewTabPage(original.url) || isNewTabPage(tab.pendingUrl || tab.url)) ? tab : undefined;
 }
 
 export async function resolveTarget(target: Target, source: chrome.tabs.Tab): Promise<ResolvedTarget | undefined> {
@@ -208,6 +210,7 @@ async function openPage(source: chrome.tabs.Tab, path: string, parameters?: Reco
   const url = new URL(chrome.runtime.getURL(path));
   for (const [key, value] of Object.entries(parameters ?? {})) url.searchParams.set(key, value);
   if (hash) url.hash = hash;
+  if (source.id !== undefined && isNewTabPage(source.url)) return chrome.tabs.update(source.id, { url: url.href });
   const tab = await createUncountedTab({ windowId: source.windowId, url: url.href, active: true });
   await chrome.windows.update(source.windowId, { focused: true });
   return tab;
@@ -217,12 +220,16 @@ const MANAGER = 'src/options/index.html';
 
 async function openNote(source: chrome.tabs.Tab, note?: BrainDumpEntry) {
   const tab = await openPage(source, MANAGER, { brainDump: '' });
-  if (tab.id !== undefined) await chrome.storage.session.set({
+  if (tab?.id !== undefined) await chrome.storage.session.set({
     [managerBrainDumpFocusKey(tab.id)]: { entryId: note?.id, requestedAt: Date.now() },
   });
 }
 
 async function openHttp(source: chrome.tabs.Tab, url: string, active: boolean, preferOpen = false) {
+  if (active && source.id !== undefined && isNewTabPage(source.url)) {
+    await chrome.tabs.update(source.id, { url });
+    return;
+  }
   if (preferOpen) {
     const tabs = await chrome.tabs.query({});
     const existing = tabs.filter(tab => isVisibleTab(tab, source) && httpAddress(tab.url) === url)
@@ -253,12 +260,15 @@ async function closeTabs(tabs: chrome.tabs.Tab[], source: chrome.tabs.Tab): Prom
 async function runCommand(id: CommandId, source: chrome.tabs.Tab, product: QuickSearchProductActions): Promise<ChoiceOutcome> {
   const tabId = source.id!;
   switch (id) {
-    case 'saveAll': await product.saveAll(source.windowId); break;
+    case 'saveAll':
+      await product.saveAll(source.windowId);
+      if (isNewTabPage(source.url)) return updated();
+      break;
     case 'saveTab': await product.saveTab(source); break;
     case 'saveLeft': await product.saveLeft(source); break;
     case 'saveRight': await product.saveRight(source); break;
     case 'saveOthers': await product.saveOthers(source); break;
-    case 'restoreLast': await product.restoreLast(source); break;
+    case 'restoreLast': await product.restoreLast(source); await closeNewTab(source); break;
     case 'closeDuplicates': return closeTabs(await duplicateTabs(source), source);
     case 'suspendOthers': {
       const tabs = await chrome.tabs.query({ windowId: source.windowId });
@@ -292,7 +302,9 @@ async function runCommand(id: CommandId, source: chrome.tabs.Tab, product: Quick
     case 'resumePomodoro': await PomodoroService.resume(); return updated();
     case 'stopPomodoro': await PomodoroService.stop(); return updated();
     case 'lightTheme': case 'darkTheme': case 'systemTheme':
-      await ThemeManager.setStoredTheme(id.slice(0, -5) as Theme); break;
+      await ThemeManager.setStoredTheme(id.slice(0, -5) as Theme);
+      if (isNewTabPage(source.url)) return updated();
+      break;
     case 'manager': await openPage(source, MANAGER); break;
     case 'brainDump': await openNote(source); break;
     case 'flow': await openPage(source, 'src/flow/index.html'); break;
@@ -341,6 +353,7 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
   if (!detached && !actions.some(option => option.id === id)) return failed;
   const { tab, group, groups, note, url, title, text } = resolved;
   // The "remove from the list" setting applies here too, but it must not break a favourite or a short name.
+  const inline = isNewTabPage(live.url);
   const keepSaved = Boolean(item.row.favorite || item.row.shortName);
 
   switch (id) {
@@ -349,6 +362,7 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
       if (!tab) return failed;
       await chrome.tabs.update(tab.id, { active: true });
       await chrome.windows.update(tab.windowId, { focused: true });
+      await closeNewTab(live);
       break;
     case 'copyAddress': return url ? clipboard(url) : failed;
     case 'copyMarkdown': return url ? clipboard(markdown(title || url, url)) : failed;
@@ -369,25 +383,35 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
       return updated();
     case 'moveWindow':
       if (!tab) return failed;
-      await createUncountedWindow({ tabId: tab.id, incognito: Boolean(live.incognito) }); break;
+      await createUncountedWindow({ tabId: tab.id, incognito: Boolean(live.incognito) });
+      await closeNewTab(live);
+      break;
     case 'closeTab': return tab ? closeTabs([tab], live) : failed;
     case 'save':
       if (tab) await product.saveTab(tab);
       else if (url) await product.saveLink(url, title || item.row.title || url, live.windowId);
       else return failed;
+      if (inline) return updated();
       break;
     case 'saveGroup':
       if (!tab || !destination || !(await readGroups()).some(group => group.id === destination && !group.locked)) return failed;
-      await product.saveToGroup(tab, destination); break;
+      await product.saveToGroup(tab, destination);
+      if (inline) return updated();
+      break;
     case 'saveNoteWithoutPage':
     case 'saveNote':
       if (!text) return failed;
-      if (detached) await product.capture(text, live, true);
+      if (detached || inline) await product.capture(text, live, true);
       else await product.capture(text, live);
       return { ...done('noteSaved'), refresh: true, learn: false };
     case 'searchWeb': {
       if (!text) return failed;
-      const created = await chrome.tabs.create({ windowId: live.windowId });
+      if (inline) {
+        await searchWithDefaultEngine(text, live.id!);
+        break;
+      }
+      // Use a staging URL distinct from the browser's new tab page.
+      const created = await chrome.tabs.create({ windowId: live.windowId, url: 'about:blank#bluetab-search' });
       if (created.id === undefined) return failed;
       try {
         await searchWithDefaultEngine(text, created.id);
@@ -409,6 +433,7 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
         memoryNotice: false, keepSaved, supportedOnly: true });
       if (result.failures.length) return { response: { type: 'addresses', failures: result.failures, groupingFailed: result.groupingFailed } };
       if (result.groupingFailed) return { response: { type: 'groupingFailed' } };
+      await closeNewTab(live);
       break;
     }
     case 'showNote': await openNote(live, note); break;
@@ -428,10 +453,13 @@ export async function performChoice(item: SearchCandidate, source: chrome.tabs.T
       const active = id !== 'openBackground';
       if (target.kind === 'saved' || target.kind === 'archivedTab') {
         if (!isSupportedSavedAddress(url)) return { response: { type: 'addresses', failures: [{ url, reason: 'address' }] } };
+        const replaceTabId = inline && active ? live.id : undefined;
         const result = target.kind === 'saved' && groups
           ? await restoreSavedTabWithBehavior({ url, tabId: target.tabId, groupId: target.groupId, groups, active,
-            windowId: live.windowId, memoryNotice: false, keepSaved })
-          : await tryOpenSavedAddress(url, () => chrome.tabs.create({ url, active, windowId: live.windowId }));
+            windowId: live.windowId, memoryNotice: false, keepSaved, replaceTabId })
+          : await tryOpenSavedAddress(url, () => replaceTabId === undefined
+            ? chrome.tabs.create({ url, active, windowId: live.windowId })
+            : chrome.tabs.update(replaceTabId, { url }));
         if (result.failure) return { response: { type: 'addresses', failures: [result.failure] } };
         if (active) await chrome.windows.update(live.windowId, { focused: true });
       } else {

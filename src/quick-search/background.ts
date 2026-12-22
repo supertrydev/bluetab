@@ -1,10 +1,12 @@
+import { isNewTabPage, NEW_TAB_FOCUS, NEW_TAB_GROUP, newTabSender } from '@/newtab/identity';
 import { needsPrivateActionPopup, openPrivateActionPopup, RESTRICTED_STORE_HOSTS } from '@/platform/extension-platform';
-import type { QuickSearchProductActions } from './choices';
+import { performChoice, type QuickSearchProductActions } from './choices';
+import { candidate } from './targets';
 import { createQuickSearchSession } from './session';
 import { undoClose } from './tab-actions';
 import { mountQuickSearch } from './overlay';
 import {
-  QUICK_SEARCH_HOST, QUICK_SEARCH_OPEN, QUICK_SEARCH_PAGE, QUICK_SEARCH_VIEW, type SearchResponse,
+  QUICK_SEARCH_HOST, QUICK_SEARCH_INLINE, QUICK_SEARCH_OPEN, QUICK_SEARCH_PAGE, QUICK_SEARCH_VIEW, type SearchResponse,
 } from './protocol';
 
 interface Opening {
@@ -49,11 +51,16 @@ function canInject(url: string | undefined) {
 }
 
 export async function toggleQuickSearch(tab?: chrome.tabs.Tab, popupOnly = false) {
-  if (opening) {
+  const previous = opening;
+  const source = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  if (source?.id !== undefined && isNewTabPage(source.pendingUrl || source.url)) {
+    await chrome.runtime.sendMessage({ action: NEW_TAB_FOCUS, tabId: source.id }).catch(() => {});
+    return;
+  }
+  if (opening && opening === previous) {
     closeQuickSearch(opening);
     return;
   }
-  const source = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
   if (opening || source?.id === undefined) return;
 
   let ready = () => {};
@@ -118,16 +125,30 @@ export async function toggleQuickSearch(tab?: chrome.tabs.Tab, popupOnly = false
 }
 
 export function registerQuickSearch(trackWork: (work: () => Promise<void>) => unknown, product: QuickSearchProductActions) {
+  const inlineSessions = new Set<ReturnType<typeof createQuickSearchSession>>();
   chrome.permissions.onRemoved.addListener(permissions => {
     if (permissions.permissions?.some(permission => permission === 'bookmarks' || permission === 'history')) {
       opening?.session?.permissionRemoved();
+      for (const session of inlineSessions) session.permissionRemoved();
     }
   });
   chrome.notifications.onClicked?.addListener(id => {
     if (id.startsWith('quick-search-undo:')) void trackWork(async () => { await undoClose(id); });
   });
 
-  chrome.runtime.onMessage.addListener((message, sender) => {
+  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message?.action === NEW_TAB_GROUP) {
+      const source = newTabSender(sender);
+      if (!source || typeof message.groupId !== 'string' || typeof message.restore !== 'boolean') return false;
+      void trackWork(async () => {
+        const item = candidate({ kind: 'group', id: message.groupId }, '');
+        try {
+          const result = await performChoice(item, source, product, new Map(), message.restore ? 'restoreGroup' : 'showGroup');
+          reply({ success: !result.response });
+        } catch { reply({ success: false }); }
+      });
+      return true;
+    }
     // Help opens from its own top-level extension page.
     if (message?.action !== QUICK_SEARCH_OPEN || sender.id !== chrome.runtime.id || sender.frameId !== 0
       || sender.url?.split(/[?#]/)[0] !== chrome.runtime.getURL('src/options/index.html')) return false;
@@ -146,6 +167,33 @@ export function registerQuickSearch(trackWork: (work: () => Promise<void>) => un
   });
 
   chrome.runtime.onConnect.addListener(port => {
+    if (port.name === QUICK_SEARCH_INLINE) {
+      const source = newTabSender(port.sender);
+      if (!source) {
+        port.disconnect();
+        return;
+      }
+      let connected = true;
+      const dispose = () => {
+        if (!connected) return;
+        connected = false;
+        session.dispose();
+        inlineSessions.delete(session);
+      };
+      const close = () => { dispose(); port.disconnect(); };
+      const send = (message: SearchResponse) => {
+        if (!connected) return;
+        try { port.postMessage(message); } catch { close(); }
+      };
+      const session = createQuickSearchSession({
+        source, send, active: () => connected, close, busy: () => {}, trackWork, product, inline: true,
+      });
+      inlineSessions.add(session);
+      port.onDisconnect.addListener(dispose);
+      port.onMessage.addListener(session.receive);
+      session.refresh();
+      return;
+    }
     const target = opening;
     const sender = port.sender;
     if (!port.name.startsWith(QUICK_SEARCH_HOST) && !port.name.startsWith(QUICK_SEARCH_VIEW)) return;

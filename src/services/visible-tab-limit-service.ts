@@ -1,3 +1,4 @@
+import { newTabReplacementVersion, replacingNewTab } from '@/background/replace-new-tab';
 /**
  * @module services/visible-tab-limit-service
  *
@@ -206,10 +207,20 @@ export class VisibleTabLimitService {
     const { limit } = settings.visibleTabLimit;
     const effectiveWindowId = windowId ?? chrome.windows?.WINDOW_ID_CURRENT ?? -2;
 
+    if (replacingNewTab(effectiveWindowId)) {
+      VisibleTabLimitService.scheduleReconcile(effectiveWindowId);
+      return;
+    }
     // Query unpinned tabs only. Pinned tabs are NEVER counted against the limit
     // and are NEVER moved into H:* groups — this is a structural invariant.
     // We don't need to query pinned tabs at all; they are always implicitly safe.
+    const version = newTabReplacementVersion();
     const unpinnedTabs = await chrome.tabs.query({ windowId: effectiveWindowId, pinned: false });
+
+    if (version !== newTabReplacementVersion() || replacingNewTab(effectiveWindowId)) {
+      VisibleTabLimitService.scheduleReconcile(effectiveWindowId);
+      return;
+    }
 
     // Sort unpinned by lastAccessed descending (most recently focused first).
     const sorted = (unpinnedTabs as TabWithLastAccessed[]).sort(

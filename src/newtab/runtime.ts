@@ -1,52 +1,56 @@
 import type { Settings, TabGroup } from '@/types/models';
+import { BRAIN_DUMP_PREFS_KEY } from '@/services/brain-dump-keys';
+import type { BrainDumpPrefs } from '@/types/adhd';
+import type { Reminder } from '@/types/productivity';
+import { GROUP_ACTIVITY_KEY, type GroupActivityMap } from '@/utils/group-recency';
 
-type NewTabSettings = Pick<Settings, 'customNewTabEnabled' | 'theme' | 'language' | 'timeFormat'>;
+type NewTabSettings = Pick<Settings, 'customNewTabEnabled' | 'theme' | 'language' | 'timeFormat' | 'newTabHome'>;
+export interface HomeData {
+  settings?: NewTabSettings;
+  groups?: TabGroup[];
+  [GROUP_ACTIVITY_KEY]?: GroupActivityMap;
+  [BRAIN_DUMP_PREFS_KEY]?: BrainDumpPrefs;
+  reminders?: Reminder[];
+}
 
-const DEFAULT_NEW_TAB_SETTINGS: NewTabSettings = {
-  customNewTabEnabled: false,
-  theme: 'system',
-  language: 'system',
-  timeFormat: 'system',
-};
+const HOME_KEYS = ['settings', 'groups', GROUP_ACTIVITY_KEY, BRAIN_DUMP_PREFS_KEY, 'reminders'] as const;
+
+export function watchHome(update: (data: HomeData) => void): () => void {
+  let data: HomeData = {};
+  let disposed = false;
+  const changed = new Set<string>();
+  const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area !== 'local') return;
+    const updates = HOME_KEYS.filter(key => key in changes);
+    if (!updates.length) return;
+    for (const key of updates) changed.add(key);
+    data = { ...data, ...Object.fromEntries(updates.map(key => [key, changes[key].newValue])) };
+    if (loaded) update(data);
+  };
+  let loaded = false;
+  chrome.storage.onChanged.addListener(listener);
+  void chrome.storage.local.get([...HOME_KEYS]).catch(() => ({})).then(initial => {
+    if (disposed) return;
+    data = { ...Object.fromEntries(Object.entries(initial).filter(([key]) => !changed.has(key))), ...data };
+    loaded = true;
+    update(data);
+  });
+  return () => {
+    disposed = true;
+    chrome.storage.onChanged.removeListener(listener);
+  };
+}
 
 export async function getLocalStorageValue<T>(key: string): Promise<T | null> {
   try {
     const result = await chrome.storage.local.get(key) as Record<string, T | undefined>;
-    if (Object.prototype.hasOwnProperty.call(result, key)) {
-      return result[key] ?? null;
-    }
-  } catch (error) {
-    console.error(`[BlueTab][newtab] Failed to read "${key}" from local storage:`, error);
+    return result[key] ?? null;
+  } catch {
+    return null;
   }
-
-  return null;
-}
-
-export async function loadNewTabSettings(): Promise<NewTabSettings> {
-  const stored = await getLocalStorageValue<Partial<Settings>>('settings');
-  return {
-    ...DEFAULT_NEW_TAB_SETTINGS,
-    ...(stored ?? {}),
-  };
-}
-
-export async function loadNewTabGroups(): Promise<TabGroup[]> {
-  return (await getLocalStorageValue<TabGroup[]>('groups')) ?? [];
 }
 
 export function applyNewTabTheme(theme: Settings['theme'] | undefined): void {
-  const nextTheme = theme ?? DEFAULT_NEW_TAB_SETTINGS.theme;
-
-  if (nextTheme === 'dark') {
-    document.documentElement.classList.add('dark');
-    return;
-  }
-
-  if (nextTheme === 'light') {
-    document.documentElement.classList.remove('dark');
-    return;
-  }
-
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.classList.toggle('dark', prefersDark);
+  const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
 }

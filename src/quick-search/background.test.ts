@@ -1,3 +1,5 @@
+import { NEW_TAB_FOCUS } from '@/newtab/identity';
+import { registerQuickSearch, toggleQuickSearch } from './background';
 import { BrainDumpService } from '@/services/brain-dump-service';
 import { FocusService } from '@/services/focus-service';
 import { HardFocusService } from '@/services/hard-focus-service';
@@ -220,4 +222,146 @@ it('waits for the history filter to finish before returning a fallback for Enter
     session.dispose();
     jest.useRealTimers();
   }
+});
+
+const inlineUrl = chrome.runtime.getURL('src/newtab/app.html');
+
+function makePort(sender: chrome.runtime.MessageSender) {
+  return {
+    name: 'bluetab:quick-search-inline', sender,
+    disconnect: jest.fn(), postMessage: jest.fn(),
+    onDisconnect: { addListener: jest.fn() },
+    onMessage: { addListener: jest.fn() },
+  };
+}
+
+function registerPorts() {
+  const listener = jest.fn();
+  const work: Promise<void>[] = [];
+  Object.assign(chrome.runtime, { onConnect: { addListener: listener } });
+  Object.assign(chrome.permissions, { onRemoved: { addListener: jest.fn() } });
+  Object.assign(chrome.windows, { onRemoved: { addListener: jest.fn() }, onFocusChanged: { addListener: jest.fn() } });
+  registerQuickSearch(task => work.push(task()), product);
+  return {
+    connect: (port: ReturnType<typeof makePort>) => listener.mock.calls[0][0](port),
+    flush: async () => { await Promise.all(work); },
+  };
+}
+
+it.each([
+  { frameId: 1 }, { frameId: undefined }, { id: 'other' }, { tab: undefined }, { tab: { incognito: true, id: 1 } },
+  { url: inlineUrl + '?test' }, { url: inlineUrl + '#test' }, { url: 'https://unrelated.test' },
+])('rejects an invalid inline port sender (%j)', changes => {
+  const { connect } = registerPorts();
+  const port = makePort({ id: chrome.runtime.id, url: inlineUrl, frameId: 0, tab: origin, ...changes } as chrome.runtime.MessageSender);
+  connect(port);
+  expect(port.disconnect).toHaveBeenCalledTimes(1);
+  expect(port.onMessage.addListener).not.toHaveBeenCalled();
+});
+
+it('serves two inline tabs independently, excludes both from results, and still permits Alt+K', async () => {
+  const { connect, flush } = registerPorts();
+  const first = makeTab(2, { url: inlineUrl });
+  const second = makeTab(3, { url: inlineUrl });
+  tabs.push(first, second);
+  const ports = [first, second].map((tab, position) => makePort({
+    // The first tab was opened with the focus marker; Chrome keeps reporting it.
+    id: chrome.runtime.id, url: inlineUrl + (position ? '' : '#focus-search'), frameId: 0, tab,
+  }));
+  ports.forEach(connect);
+  await flush();
+
+  for (const [position, port] of ports.entries()) {
+    expect(port.disconnect).not.toHaveBeenCalled();
+    const messages: SearchResponse[] = port.postMessage.mock.calls.map(([message]) => message);
+    expect(messages.flatMap(message => message.type === 'rows' ? message.rows : []).filter(row => row.kind === 'open'))
+      .toEqual([expect.objectContaining({ url: origin.url })]);
+    expect(messages.flatMap(message => message.type === 'rows' ? message.rows : []).map(row => row.label))
+      .not.toContain('command.saveTab');
+    port.onMessage.addListener.mock.calls[0][0]({ type: 'query', text: 'search ' + position, revision: 1 });
+    expect(port.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: 'queryRows',
+      rows: expect.arrayContaining([expect.objectContaining({ kind: 'web', title: 'search ' + position })]),
+    }));
+  }
+
+  chrome.runtime.sendMessage = jest.fn().mockResolvedValue(undefined);
+  await toggleQuickSearch(first);
+  expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ action: NEW_TAB_FOCUS, tabId: first.id });
+
+  Object.assign(chrome.windows, {
+    get: jest.fn().mockResolvedValue({ width: 800, height: 700 }),
+    create: jest.fn().mockRejectedValue(new Error('Stop after checking popup attempt')),
+  });
+  await toggleQuickSearch(origin, true);
+  expect(chrome.windows.create).toHaveBeenCalledTimes(1);
+
+  ports[0].onDisconnect.addListener.mock.calls[0][0]();
+  const count = ports[0].postMessage.mock.calls.length;
+  ports[0].onMessage.addListener.mock.calls[0][0]({ type: 'query', text: 'disconnected', revision: 2 });
+  expect(ports[0].postMessage).toHaveBeenCalledTimes(count);
+  expect(ports[1].disconnect).not.toHaveBeenCalled();
+});
+
+it('replaces the new tab for web, address, saved tab and the manager group page', async () => {
+  const source = makeTab(2, { url: inlineUrl });
+  tabs.push(source);
+  groups = [group];
+  Object.assign(chrome, { search: { query: jest.fn().mockResolvedValue(undefined) } });
+  jest.spyOn(Storage, 'get').mockImplementation(async key => {
+    if (key === 'settings') return { restoreBehavior: 'removeFromList', groupMemoryEnabled: false } as never;
+    return key === 'groups' ? groups as never : null;
+  });
+  const write = jest.spyOn(Storage, 'set').mockResolvedValue();
+  for (const target of [
+    { kind: 'web', text: 'look it up' }, { kind: 'address', url: 'https://typed.test/', title: 'typed.test' },
+    { kind: 'saved', tabId: 'saved', groupId: 'group' }, { kind: 'group', id: 'group' },
+  ] as const) {
+    expect(await performChoice(candidate(target, 'Result'), source, product, new Map())).toMatchObject({ learn: true });
+  }
+  expect(chrome.search.query).toHaveBeenCalledWith({ text: 'look it up', tabId: 2 });
+  expect(chrome.tabs.update).toHaveBeenCalledWith(2, { url: 'https://typed.test/' });
+  expect(chrome.tabs.update).toHaveBeenCalledWith(2, { url: group.tabs[0].url });
+  expect(chrome.tabs.update).toHaveBeenCalledWith(2, { url: chrome.runtime.getURL('src/options/index.html?group=group') });
+  expect(write).toHaveBeenCalledWith('groups', []);
+  expect(chrome.tabs.create).not.toHaveBeenCalled();
+  expect(chrome.tabs.remove).not.toHaveBeenCalled();
+});
+
+it('keeps the new tab for background opens or when it is the only tab in its window', async () => {
+  jest.spyOn(Storage, 'set').mockResolvedValue();
+  const source = makeTab(2, { url: inlineUrl });
+  tabs.push(source);
+  groups = [group];
+  const saved = candidate({ kind: 'saved', tabId: 'saved', groupId: 'group' }, 'Saved', '', 0, { favorite: true });
+  await performChoice(saved, source, product, new Map(), 'openBackground');
+  expect(chrome.tabs.create).toHaveBeenCalledWith({ url: group.tabs[0].url, windowId: 10, active: false });
+  expect(chrome.tabs.remove).not.toHaveBeenCalled();
+  const target = candidate({ kind: 'open', tabId: 1 }, 'Open tab');
+  await performChoice(target, source, product, new Map());
+  expect(chrome.tabs.remove).toHaveBeenCalledWith(2);
+  jest.mocked(chrome.tabs.remove).mockClear();
+  jest.mocked(chrome.tabs.query).mockResolvedValue([source]);
+  await performChoice(target, source, product, new Map());
+  expect(chrome.tabs.remove).not.toHaveBeenCalled();
+});
+
+it('rejects stale query revisions and source-tab commands in inline mode', async () => {
+  const source = makeTab(2, { url: inlineUrl });
+  tabs.push(source);
+  const { connect, flush } = registerPorts();
+  const port = makePort({ id: chrome.runtime.id, url: inlineUrl, frameId: 0, tab: source });
+  connect(port);
+  await flush();
+  const receive = port.onMessage.addListener.mock.calls[0][0];
+  receive({ type: 'query', text: 'test', revision: 1 });
+  const messages = port.postMessage.mock.calls;
+  const last = messages[messages.length - 1][0] as Extract<SearchResponse, { type: 'queryRows' }>;
+  const index = last.rows.find(row => row.kind === 'web')!.index;
+  receive({ type: 'choose', index, revision: 0 });
+  await flush();
+  expect(port.disconnect).not.toHaveBeenCalled();
+  expect(await performChoice(candidate({ kind: 'command', id: 'pinTab' }, 'Pin'), source, product, new Map()))
+    .toEqual({ response: { type: 'failed' } });
+  expect(chrome.tabs.update).not.toHaveBeenCalled();
 });

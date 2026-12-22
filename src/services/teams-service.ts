@@ -28,6 +28,7 @@
  *       Does not manage tab broadcasting interval — that lives in Plan 03 UI layer.
  */
 
+import { isNewTabPage } from '@/newtab/identity'
 import { redactTabAddress } from '@/utils/url-redaction';
 import { createUncountedTab } from '@/services/stats-service';
 import { createBrowserTabGroup, minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
@@ -466,7 +467,7 @@ async function broadcastTabsImpl(): Promise<void> {
     const allTabs = await chrome.tabs.query({})
 
     const filtered = allTabs.filter((t) => {
-        if (!t.url) return false
+        if (!t.url || isNewTabPage(t.pendingUrl || t.url)) return false
         for (const prefix of INTERNAL_URL_PREFIXES) {
             if (t.url.startsWith(prefix)) return false
         }

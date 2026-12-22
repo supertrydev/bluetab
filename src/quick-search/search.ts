@@ -52,7 +52,7 @@ function usage(row: SearchRow, now: number): number {
 }
 
 export function searchQuickRows(index: SearchIndex, query: string, filter?: Filter, lastIndex?: number, now = Date.now(),
-  counts?: Map<SearchKind, number>) {
+  counts?: Map<SearchKind, number>, inline = false) {
   const normalized = normalizeForSearch(query);
   const words = normalized.split(' ').filter(Boolean);
   const kinds: readonly SearchKind[] | undefined = filter && FILTERS[filter];
@@ -79,7 +79,7 @@ export function searchQuickRows(index: SearchIndex, query: string, filter?: Filt
     const { alias, host, title, other, open } = entry.read();
     if (alias === normalized) return [{ ...entry, rank: -200, open }];
     if (entry.index === lastIndex) return [{ ...entry, rank: -100, open }];
-    if (entry.row.kind === 'link' && entry.row.extra === query) return [{ ...entry, rank: -150, open }];
+    if (entry.row.kind === 'link' && entry.row.extra === query && /\s/.test(query)) return [{ ...entry, rank: -150, open }];
     if (words.length === 1 && host.startsWith(words[0])) return [{ ...entry, rank: -3 - usage(entry.row, now), open }];
     let rank = 0;
     for (const word of words) {
@@ -101,7 +101,7 @@ export function searchQuickRows(index: SearchIndex, query: string, filter?: Filt
   const results: SearchIndex = [];
   const used = new Set<number>();
   for (const entry of matches) {
-    const target = (!filter && !entry.row.shortName && !entry.row.favorite && entry.index !== lastIndex && entry.open) || entry;
+    const target = (!inline && !filter && !entry.row.shortName && !entry.row.favorite && entry.index !== lastIndex && entry.open) || entry;
     if (used.has(target.index)) continue;
     used.add(target.index);
     results.push(target !== entry ? {
@@ -111,4 +111,17 @@ export function searchQuickRows(index: SearchIndex, query: string, filter?: Filt
   }
   if (results.length < FALLBACK_LIMIT) results.push(...index.filter(entry => isFallback(entry.row)));
   return results;
+}
+
+/** An unqualified Enter follows the same address-or-search rule as the address bar. */
+export function inlineSearchRows(base: SearchIndex, dynamic: SearchIndex, query: string, filter?: Filter, lastIndex?: number) {
+  const matches = searchQuickRows([...base, ...dynamic], query, filter, lastIndex, Date.now(), undefined, true);
+  const normalized = normalizeForSearch(query);
+  const explicit = matches.find(entry => entry.row.kind === 'link' && entry.row.extra === query && /\s/.test(query))
+    ?? matches.find(entry => normalized && entry.read().alias === normalized);
+  const address = dynamic.find(entry => entry.row.kind === 'address');
+  const web = dynamic.find(entry => entry.row.kind === 'web');
+  const first = !filter && query ? explicit ?? address ?? web : undefined;
+  const rows = [...new Set([...matches, ...(address ? [address] : []), ...(web ? [web] : [])])];
+  return first ? [first, ...rows.filter(entry => entry.index !== first.index)] : rows;
 }

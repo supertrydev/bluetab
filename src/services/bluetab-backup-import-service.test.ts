@@ -629,3 +629,14 @@ it('round-trips full saved addresses in local backup files', async () => {
   await importBlueTabBackup(file, 'none');
   expect((data.groups as TabGroup[])[0].tabs[0].url).toBe(url);
 });
+
+it('restores the new-tab focus with the home switches and defaults an unknown stored focus', async () => {
+  const backup = { groups: [], settings: { customNewTabEnabled: true, newTabHome: { focus: 'addressBar', clock: false } } };
+  await importBlueTabBackup(backup, 'none', { restoreSettings: false });
+  expect(data.settings).toBeUndefined();
+  await importBlueTabBackup(backup);
+  expect(data.settings).toMatchObject(backup.settings);
+
+  await importBlueTabBackup({ ...backup, settings: { newTabHome: { focus: 'unknown', clock: true } } });
+  expect(data.settings).toMatchObject({ customNewTabEnabled: true, newTabHome: { focus: 'searchBox', clock: true } });
+});

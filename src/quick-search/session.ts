@@ -21,9 +21,10 @@ interface QuickSearchSessionOptions {
   busy: (choosing: boolean) => void;
   trackWork: (work: () => Promise<void>) => unknown;
   product: QuickSearchProductActions;
+  inline?: boolean;
 }
 
-export function createQuickSearchSession({ source, send, active, close, busy, trackWork, product }: QuickSearchSessionOptions) {
+export function createQuickSearchSession({ source, send, active, close, busy, trackWork, product, inline = false }: QuickSearchSessionOptions) {
   const shortcuts = new Map<string, string>();
   const allowed = new Map<number, SearchCandidate>();
   const baseIds = new Set<number>();
@@ -41,11 +42,11 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
   let decimal: '.' | ',' = '.';
   let notesEnabled = false;
   let historyReady = false;
-  let painted = false;
+  let painted = inline;
   let fileAccessFailed = false;
   let lateStarted = false;
   let choosing = false;
-  const pending = getPendingUndo(source);
+  const pending = inline ? undefined : getPendingUndo(source);
   let undo = pending?.token;
   let core: Awaited<ReturnType<typeof loadCoreRows>> | undefined;
   let historyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -207,6 +208,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
         appendBase([...initial.rows, ...(settings ? linkCandidates(settings) : [])], true);
         updateQuery();
         await loadLate(version);
+        if (inline && active() && generation === version) send({ type: 'settled' });
       } catch {
         send({ type: 'failed' });
       }
@@ -280,7 +282,9 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
         void trackWork(async () => {
           try {
             if (!await currentSource(source) || !active()) return;
-            await chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id, windowId: source.windowId });
+            const url = 'chrome://extensions/?id=' + chrome.runtime.id;
+            if (inline) await chrome.tabs.update(source.id!, { url });
+            else await chrome.tabs.create({ url, windowId: source.windowId });
             await chrome.windows.update(source.windowId, { focused: true });
             close();
           } catch { send({ type: 'failed' }); }
@@ -304,7 +308,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
         if (typeof request.index === 'number' && Number.isSafeInteger(request.index)) showActions(request.index);
         break;
       case 'choose': {
-        if (choosing || typeof request.index !== 'number' || !Number.isSafeInteger(request.index)) break;
+        if (choosing || inline && request.revision !== query?.revision || typeof request.index !== 'number' || !Number.isSafeInteger(request.index)) break;
         const index = request.index;
         const item = allowed.get(index);
         const action = typeof request.action === 'string' ? request.action : undefined;

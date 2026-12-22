@@ -127,9 +127,8 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: {
         ...(ENABLE_POPUP ? { popup: resolve(__dirname, 'src/popup/index.html') } : {}),
-        newtab: resolve(__dirname, 'src/newtab/index.html'),
+        ...(BROWSER === 'chrome' ? { newtab: resolve(__dirname, 'src/newtab/index.html') } : {}),
         newtabApp: resolve(__dirname, 'src/newtab/app.html'),
-        urlCleaner: resolve(__dirname, 'src/newtab/url-cleaner.js'),
         options: resolve(__dirname, 'src/options/index.html'),
         feeds: resolve(__dirname, 'src/feeds/index.html'),
         settings: resolve(__dirname, 'src/settings/index.html'),

@@ -1,66 +1,8 @@
+import { NEW_TAB_STRINGS } from '@/i18n/new-tab-strings';
 import type { Settings } from '@/types/models';
 
 export type NewTabLanguage = 'en' | 'tr' | 'es' | 'pt-BR' | 'id' | 'ar';
 type NewTabLanguagePreference = Settings['language'] | null | undefined;
-
-interface NewTabStrings {
-  searchPlaceholder: string;
-  groupLabel: string;
-  tabLabel: string;
-  tabsCount: (count: number) => string;
-}
-
-const STRINGS: Record<NewTabLanguage, NewTabStrings> = {
-  ar: {
-    searchPlaceholder: 'ابحث في المجموعات أو علامات التبويب أو الويب...',
-    groupLabel: 'مجموعة',
-    tabLabel: 'علامة تبويب',
-    tabsCount: (count) => {
-      switch (new Intl.PluralRules('ar').select(count)) {
-        case 'zero':
-          return `${count} علامة تبويب`;
-        case 'one':
-          return `${count} علامة تبويب`;
-        case 'two':
-          return `${count} علامتا تبويب`;
-        case 'few':
-          return `${count} علامات تبويب`;
-        default:
-          return `${count} علامة تبويب`;
-      }
-    },
-  },
-  en: {
-    searchPlaceholder: 'Search groups, tabs, or the web...',
-    groupLabel: 'Group',
-    tabLabel: 'Tab',
-    tabsCount: (count) => `${count} tabs`,
-  },
-  tr: {
-    searchPlaceholder: 'Gruplarda, sekmelerde veya webde ara...',
-    groupLabel: 'Grup',
-    tabLabel: 'Sekme',
-    tabsCount: (count) => `${count} sekme`,
-  },
-  es: {
-    searchPlaceholder: 'Buscar grupos, pestañas o en la web...',
-    groupLabel: 'Grupo',
-    tabLabel: 'Pestaña',
-    tabsCount: (count) => `${count} pestañas`,
-  },
-  'pt-BR': {
-    searchPlaceholder: 'Pesquisar grupos, abas ou na web...',
-    groupLabel: 'Grupo',
-    tabLabel: 'Aba',
-    tabsCount: (count) => `${count} abas`,
-  },
-  id: {
-    searchPlaceholder: 'Cari grup, tab, atau web...',
-    groupLabel: 'Grup',
-    tabLabel: 'Tab',
-    tabsCount: (count) => `${count} tab`,
-  },
-};
 
 function getBrowserLanguage(): string | null {
   try {
@@ -88,8 +30,16 @@ export function resolveNewTabLanguage(preference: NewTabLanguagePreference): New
   return normalizeNewTabLanguage(getBrowserLanguage());
 }
 
-export function getNewTabStrings(language: NewTabLanguage): NewTabStrings {
-  return STRINGS[language];
+export function getNewTabStrings(language: NewTabLanguage) {
+  const { tabsCount, ...strings } = NEW_TAB_STRINGS[language];
+  const forms: Partial<Record<Intl.LDMLPluralRule, string>> = tabsCount;
+  return {
+    ...strings,
+    tabsCount(count: number) {
+      const plural = new Intl.PluralRules(language).select(count);
+      return (forms[plural] ?? tabsCount.other).replace('{{count}}', new Intl.NumberFormat(getNewTabLocaleTag(language)).format(count));
+    },
+  };
 }
 
 /** Browser locale with region (e.g. "en-GB") when it matches the language, so the clock and date follow the region. */

@@ -12,9 +12,8 @@
 
 import { Storage } from '@/utils/storage';
 
-export const GROUP_ACTIVITY_KEY = 'group_activity';
-
-export type GroupActivityMap = Record<string, number>;
+export { GROUP_ACTIVITY_KEY, type GroupActivityMap } from './group-recency';
+import { GROUP_ACTIVITY_KEY, type GroupActivityMap } from './group-recency';
 
 export async function recordGroupActivity(groupId: string, now: number = Date.now()): Promise<void> {
     if (!groupId) return;

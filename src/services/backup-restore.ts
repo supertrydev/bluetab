@@ -1,3 +1,4 @@
+import { validateNewTabHome } from '@/config/new-tab';
 import { QUICK_SEARCH_SETTINGS_KEY, validateQuickSearchSettings, type QuickSearchSettings } from '@/quick-search/preferences';
 import type { BackupSavedData, BackupSection } from '@/types/productivity';
 import type { PinSettings, Settings, TabGroup, TabItem, Tag } from '@/types/models';
@@ -373,6 +374,7 @@ export async function restoreBackupPayload(
       if (!isRecord(value)) return;
       const clean: Record<string, unknown> = { ...value };
       if (key === 'settings') {
+        if (clean.newTabHome !== undefined) clean.newTabHome = validateNewTabHome(clean.newTabHome);
         delete clean.autoBackup;
         delete clean.backupInterval;
       } else if (key === 'ai_settings') {

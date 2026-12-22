@@ -1,0 +1,113 @@
+html:root:has(body.newtab) { color-scheme: light; }
+html.dark:root:has(body.newtab) { color-scheme: dark; }
+
+body.newtab {
+  /* Keeps the clock's top margin inside the page, so an empty page has no scrollbar. */
+  display: flow-root;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100dvh;
+  padding: 0 12px 24px;
+  background: var(--bg-0);
+  color: var(--text-strong);
+}
+
+#newtab-pomodoro { position: fixed; inset: 0 0 auto; z-index: 50; }
+#newtab-clock, #newtab-search, #newtab-home {
+  width: min(100%, 40rem);
+  margin-inline: auto;
+}
+
+#newtab-clock {
+  margin-block-start: clamp(1.5rem, 10vh, 6rem);
+  margin-block-end: .65rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+#newtab-clock time > bdi { color: var(--text-strong); font-variant-numeric: tabular-nums; font-weight: 600; }
+#newtab-clock:empty { margin-block-end: 0; }
+.newtab:has(#newtab-search:not(.home)) #newtab-clock { visibility: hidden; }
+
+#newtab-search {
+  max-height: none;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+#newtab-search header {
+  box-sizing: border-box;
+  min-height: 3.5rem;
+  padding: .4rem .9rem;
+  gap: .5rem;
+}
+
+#newtab-search:focus-within { outline: 2px solid var(--primary-text); outline-offset: -1px; }
+#newtab-search header { border-color: var(--border); }
+#newtab-search.home header { border-bottom: 0; }
+#newtab-search #lead:empty, #newtab-search #tools:empty { display: none; }
+#newtab-search :is(input, textarea) { font-size: var(--text-base); line-height: 1.5; }
+#newtab-search input { height: auto; }
+/* An empty dir=auto field counts as left-to-right, which scrambles an Arabic placeholder. */
+[dir=rtl] .newtab input:placeholder-shown { direction: rtl; }
+#newtab-search.search #results { display: block; max-height: min(55dvh, 32rem); }
+#newtab-search.search .matches { padding: .5rem; }
+#newtab-search footer { flex-wrap: wrap; }
+#newtab-search .go:not(:disabled):hover { background: var(--primary); text-decoration: underline; }
+#newtab-search.done { flex-direction: column; align-items: stretch; }
+#newtab-search.done header { position: static; clip-path: none; width: auto; height: auto; }
+#newtab-search [role=option] { font-size: var(--text-sm); }
+#newtab-search :is(.detail, .alias, .head, button, kbd) { font-size: var(--text-xs); }
+
+#newtab-home { margin-block-start: 1.5rem; display: grid; gap: 1rem; }
+#newtab-home h2 { margin-block-end: .45rem; font-size: var(--text-sm); font-weight: 600; }
+#newtab-home ul { list-style: none; margin: 0; padding: 0; }
+.recent-group { display: flex; align-items: center; flex-wrap: wrap; gap: .15rem .5rem; }
+.newtab .group-open {
+  flex: 1 1 13rem;
+  padding-inline: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .2rem .65rem;
+  text-align: start;
+  font-size: var(--text-sm);
+}
+.group-name { flex: 1 1 8rem; overflow-wrap: anywhere; }
+.group-detail { color: var(--text-muted); font-size: var(--text-xs); }
+.group-icons { display: flex; align-self: center; gap: .2rem; }
+.newtab .restore-group {
+  line-height: inherit;
+  font-size: var(--text-xs);
+  color: var(--primary-text);
+  text-align: start;
+  margin-inline-start: auto;
+}
+
+.newtab .quick-note input {
+  width: 100%;
+  height: auto;
+  padding: .5rem .65rem;
+  border: var(--line);
+  border-radius: 9px;
+  background: var(--bg-1);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.quick-note [role=status]:empty { display: none; }
+.newtab .next-reminder {
+  padding-inline: 0;
+  flex-wrap: wrap;
+  gap: .2rem .65rem;
+  color: var(--text-strong);
+  text-decoration: none;
+}
+.next-reminder:hover { text-decoration: underline; }
+.next-reminder bdi { overflow-wrap: anywhere; }
+.newtab :is(a, .quick-note input):focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+
+[data-simplify] :is(#newtab-clock, #newtab-home, #newtab-search.home #tools) { display: none; }
+[data-simplify] #newtab-search { margin-block-start: clamp(1.5rem, 10vh, 6rem); }
+
+@media (prefers-reduced-motion: reduce) {
+  .newtab *, .newtab *::before, .newtab *::after { scroll-behavior: auto !important; transition: none !important; }
+}
