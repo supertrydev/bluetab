@@ -3,6 +3,7 @@ import { ThemeManager } from '@/utils/theme';
 import type { SearchAction, SearchRequest, SearchResponse, SearchRow } from './protocol';
 import { indexQuickSearch } from './search';
 import type { Filter } from './query';
+import { openFirefoxSidebar } from '@/platform/extension-platform';
 import { createInlinePort } from './inline-port';
 import { actionShortcuts, shortcutAction } from './shortcuts';
 import { createList } from './list';
@@ -106,7 +107,10 @@ export function mountSearch(port?: chrome.runtime.Port, earlyKeys: string[] = []
     if ((inline && !inlineReady()) || choosing || row.index === undefined || !document.hasFocus()) return;
     choosing = true;
     status.textContent = label('opening');
-    send({ type: 'choose', index: row.index, action, value, ...(inline && { revision }) });
+    const request = { type: 'choose' as const, index: row.index, action, value, ...(inline && { revision }) };
+    if (row.sidebar && (!action || action === 'showNote' || action === 'run')) {
+      void openFirefoxSidebar().then(sidebar => send({ ...request, sidebar }));
+    } else send(request);
   }
 
   function updateQuery(clearKeys = true) {

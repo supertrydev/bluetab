@@ -1,4 +1,5 @@
-import { isSidePanelInManager, openBrowserBrainDump } from '@/services/brain-dump-focus';
+import { isSidePanelInManager, keepsSidePanelInManager, openBrowserBrainDump } from '@/services/brain-dump-focus';
+import { IS_FIREFOX } from '@/platform/browser-target';
 import { actionsFor, currentSource, notePanelRequest, performChoice, resolveCandidate, type QuickSearchProductActions } from './choices';
 import { getLocaleTag, getResolvedLanguage } from '@/i18n';
 import { EMPTY_ORDER, quickQueryKey, type SearchOrder } from './order';
@@ -43,6 +44,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
   let decimal: '.' | ',' = '.';
   let notesEnabled = false;
   let browserPanel = false;
+  let pageOpensSidebar = false;
   let historyReady = false;
   let painted = inline;
   let fileAccessFailed = false;
@@ -62,6 +64,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
       const ref = key && (item.row.kind !== 'open' || addressRepresentatives.get(key) === item) && references.get(key);
       const recent = key && usage.get(key);
       const row = { ...item.row, index, ...(!key && { transient: true }),
+        ...(pageOpensSidebar && notePanelRequest(item) && { sidebar: true }),
         ...(ref ? { favorite: ref.favorite, shortName: ref.shortName } : {}),
         ...(recent ? { usage: { count: recent.count, last: recent.last } } : {}),
       };
@@ -187,9 +190,9 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
     lateStarted = false;
     void trackWork(async () => {
       try {
-        const [initial, commands, prefs, learned, language, inManager] = await Promise.all([
+        const [initial, commands, prefs, learned, language, inManager, setInManager] = await Promise.all([
           loadCoreRows(source), chrome.commands.getAll(), source.incognito ? undefined : getQuickSearchSettings(),
-          source.incognito ? EMPTY_ORDER : getQuickSearchOrder(), getResolvedLanguage(), isSidePanelInManager(source.windowId),
+          source.incognito ? EMPTY_ORDER : getQuickSearchOrder(), getResolvedLanguage(), isSidePanelInManager(source.windowId), keepsSidePanelInManager(),
         ]);
         if (!active() || generation !== version) return;
         for (const command of commands) if (command.name && command.shortcut) shortcuts.set(command.name, command.shortcut);
@@ -197,6 +200,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
         settings = prefs;
         order = learned;
         browserPanel = !inManager;
+        pageOpensSidebar = IS_FIREFOX && inline && !setInManager;
         decimal = new Intl.NumberFormat(getLocaleTag(language)).format(1.5).includes(',') ? ',' : '.';
         // An ungrouped address may match several open tabs. Star only the most recently used copy.
         const representative = new Map<string, SearchCandidate>();
@@ -323,7 +327,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
         }
         choosing = true;
         busy(true);
-        const note = browserPanel && !source.incognito ? notePanelRequest(item, action) : undefined;
+        const note = (browserPanel || pageOpensSidebar && request.sidebar === true) && !source.incognito ? notePanelRequest(item, action) : undefined;
         const panel = note && openBrowserBrainDump(source.windowId, note.entryId);
         void trackWork(async () => {
           try {

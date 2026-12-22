@@ -92,12 +92,18 @@ export async function openSidePanel(options: { tabId: number } | { windowId: num
 }
 
 /**
- * Firefox opens the sidebar only from a click on its own buttons or on an
- * extension page, never from the background. The background can use it only
+ * Firefox opens the sidebar only from a click on its own buttons or from a
+ * click or key in an extension page (see below), never from the background. The background can use it only
  * when the user already has it open.
  */
 export async function isFirefoxSidebarOpen(windowId?: number): Promise<boolean> {
   return await firefoxApi().sidebarAction?.isOpen(windowId === undefined ? {} : { windowId }).catch(() => false) ?? false;
+}
+
+/** Call this during a click or key press in an extension page. Resolves to false when Firefox refuses. */
+export async function openFirefoxSidebar(): Promise<boolean> {
+  const sidebar = firefoxApi().sidebarAction;
+  return sidebar ? sidebar.open().then(() => true, () => false) : false;
 }
 
 /** Open the browser UI directly during an onboarding click. */

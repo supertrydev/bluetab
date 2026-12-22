@@ -26,6 +26,8 @@ export interface SearchRow {
   pinned?: boolean;
   muted?: boolean;
   transient?: boolean;
+  /** Firefox: the page must open the sidebar itself, during the key press. */
+  sidebar?: boolean;
   favorite?: boolean;
   shortName?: string;
   label?: string;
@@ -43,7 +45,7 @@ export type SearchRequest =
   | { type: 'painted' | 'close' | 'undo' | 'fileSettings' }
   | { type: 'query'; text: string; filter?: Filter; revision: number }
   | { type: 'actions'; index: number }
-  | { type: 'choose'; index: number; revision?: number; action?: string; value?: string };
+  | { type: 'choose'; index: number; revision?: number; action?: string; value?: string; sidebar?: boolean };
 
 export type SearchResponse =
   | { type: 'settled' }

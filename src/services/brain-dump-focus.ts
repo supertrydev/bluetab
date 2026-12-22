@@ -30,13 +30,17 @@ export async function requestManagerBrainDump(tabId: number, request: BrainDumpF
     await chrome.storage.session.set({ [managerBrainDumpFocusKey(tabId)]: request });
 }
 
+export async function keepsSidePanelInManager(): Promise<boolean> {
+    return (await Storage.get<Settings>('settings'))?.showSidePanelInManager === true;
+}
+
 /**
  * True when Brain Dump belongs in the manager page: the user keeps the side panel
  * there, or Firefox would refuse to open its sidebar. In the second case the
  * manager shows the panel only for that request.
  */
 export async function isSidePanelInManager(windowId?: number): Promise<boolean> {
-    return (await Storage.get<Settings>('settings'))?.showSidePanelInManager === true
+    return await keepsSidePanelInManager()
         || IS_FIREFOX && !await isFirefoxSidebarOpen(windowId);
 }
 
