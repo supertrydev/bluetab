@@ -30,13 +30,19 @@ import { Storage } from '../../utils/storage';
 import type { BrowserTab } from '../hooks/useBrowserTabs';
 import type { BrowserGroup } from '../hooks/useBrowserGroups';
 import type { TabGroup } from '../../types/models';
+import { GroupMemoryStorageService } from '@/utils/group-memory-storage';
 import { initI18n } from '@/i18n';
 
 jest.mock('../../utils/storage', () => ({
     Storage: {
         get: jest.fn(),
+        atomicUpdate: jest.fn(),
         set: jest.fn(),
     },
+}));
+
+jest.mock('@/utils/group-memory-storage', () => ({
+    GroupMemoryStorageService: { partitionTabsByMemory: jest.fn() },
 }));
 
 const mockGet = Storage.get as jest.Mock;
@@ -78,8 +84,20 @@ function group(overrides: Partial<BrowserGroup>): BrowserGroup {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    (Storage.atomicUpdate as jest.Mock).mockImplementation(async (key, update, fallback) => {
+        const current = await mockGet(key) ?? fallback;
+        const next = await update(current);
+        if (current !== next) await mockSet(key, next);
+        return next;
+    });
     mockGet.mockResolvedValue([]);
-    mockSet.mockResolvedValue(undefined);
+    mockSet.mockImplementation(async (key, value) => {
+        if (key === 'groups') mockGet.mockImplementation(async requested => requested === 'groups' ? value : null);
+    });
+    jest.mocked(GroupMemoryStorageService.partitionTabsByMemory).mockImplementation(async tabs => ({
+        buckets: new Map(), remainingTabs: tabs,
+    }));
+    jest.mocked(chrome.tabGroups.get).mockResolvedValue(undefined as never);
     mockTabsRemove.mockResolvedValue(undefined);
     // Deterministic crypto.randomUUID for older Node runtimes.
     if (!(globalThis.crypto as Crypto | undefined)?.randomUUID) {
@@ -115,6 +133,8 @@ describe('saveSuspendedAsGroup (grouped path)', () => {
             tab({ id: 12, discarded: true, url: 'https://b.example/', title: 'B' }),
         ];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(group({ title: 'Research' }));
         const result = await saveSuspendedAsGroup(
             group({ id: 1, title: 'Research' }),
             tabs,
@@ -125,7 +145,7 @@ describe('saveSuspendedAsGroup (grouped path)', () => {
         if (result.kind !== 'saved') throw new Error('unreachable');
         expect(result.count).toBe(2);
         expect(result.closedCount).toBe(2);
-        expect(result.groupName).toContain('Suspended from "Research"');
+        expect(result.groupName).toBe('Research');
 
         // Storage.set called exactly once with a TabGroup whose tabs are the
         // discarded subset, in original order, with URLs and titles preserved.
@@ -153,6 +173,8 @@ describe('saveSuspendedAsGroup (grouped path)', () => {
             tab({ id: 20, discarded: true, url: 'https://c.example/' }),
         ];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
+        jest.mocked(chrome.tabGroups.get).mockResolvedValue(group({ title: 'Flaky' }));
         const result = await saveSuspendedAsGroup(
             group({ id: 1, title: 'Flaky' }),
             tabs,
@@ -162,7 +184,7 @@ describe('saveSuspendedAsGroup (grouped path)', () => {
         expect(result.kind).toBe('saved-but-close-failed');
         if (result.kind !== 'saved-but-close-failed') throw new Error('unreachable');
         expect(result.count).toBe(1);
-        expect(result.groupName).toContain('Suspended from "Flaky"');
+        expect(result.groupName).toBe('Flaky');
         expect((result.error as Error).message).toBe('No tab with id: 20');
 
         // Save still happened — saved group remains intact.
@@ -221,6 +243,7 @@ describe('saveSuspendedFromUngrouped (ungrouped path)', () => {
             tab({ id: 62, discarded: true, url: 'https://u2.example/', title: 'U2' }),
         ];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
         const result = await saveSuspendedFromUngrouped(tabs, NOW);
 
         expect(result.kind).toBe('saved');
@@ -248,6 +271,7 @@ describe('saveSuspendedFromUngrouped (ungrouped path)', () => {
         mockTabsRemove.mockRejectedValueOnce(new Error('Tabs cannot be edited right now'));
         const tabs = [tab({ id: 70, discarded: true })];
 
+        jest.mocked(chrome.tabs.query).mockResolvedValueOnce(tabs as chrome.tabs.Tab[]);
         const result = await saveSuspendedFromUngrouped(tabs, NOW);
 
         expect(result.kind).toBe('saved-but-close-failed');

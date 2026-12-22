@@ -37,7 +37,7 @@ describe('saveLinkToBlueTab', () => {
 
   it('routes links through saveTabsToBlueTab so group memory and Flow can claim them', async () => {
     await saveLinkToBlueTab({
-      linkUrl: 'https://example.com/article',
+      linkUrl: 'https://example.com/article?z=a%20b&a=1#section',
       linkText: 'Example Article',
       now: 1_700_000_000_000,
     });
@@ -45,7 +45,7 @@ describe('saveLinkToBlueTab', () => {
     expect(mockSaveTabsToBlueTab).toHaveBeenCalledWith(
       [
         expect.objectContaining({
-          url: 'https://example.com/article',
+          url: 'https://example.com/article?z=a%20b&a=1#section',
           title: 'Example Article',
           pinned: false,
         }),

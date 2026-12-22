@@ -7,20 +7,22 @@ import { ArchiveService } from '@/services/archive-service';
 import { Storage } from '@/utils/storage';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ArchiveViewModal } from '@/popup/components/archive/ArchiveViewModal';
-import { ToastManager } from '../Toast';
+import { ToastManager, Toaster } from '../Toast';
 import { ArchiveHeader } from './ArchiveHeader';
 import { ArchiveRestoreModal } from './ArchiveRestoreModal';
 import { ArchiveDeleteModal } from './ArchiveDeleteModal';
 import { ArchiveTimeline } from './ArchiveTimeline';
+import { ARCHIVE_TIMELINE_TOASTER } from './ArchiveTimelineParts';
 import type { ArchiveActionKind, ArchiveEntry } from './archive-timeline-data';
 
 interface ArchiveModalProps {
     isOpen: boolean;
     onClose: () => void;
     returnFocus?: () => void;
+    initialArchiveId?: string;
 }
 
-export function ArchiveModal({ isOpen, onClose, returnFocus }: ArchiveModalProps) {
+export function ArchiveModal({ isOpen, onClose, returnFocus, initialArchiveId }: ArchiveModalProps) {
     const { t } = useTranslation();
     const [data, setData] = useState<{ archives: ArchivedGroup[]; tags: Tag[] }>();
     const [refreshKey, setRefreshKey] = useState(0);
@@ -42,6 +44,12 @@ export function ArchiveModal({ isOpen, onClose, returnFocus }: ArchiveModalProps
         });
         return () => { active = false; };
     }, [isOpen, refreshKey]);
+
+    useEffect(() => {
+        if (!isOpen || !data || !initialArchiveId) return;
+        const archive = data.archives.find(item => item.id === initialArchiveId && !item.protection.passwordProtected);
+        if (archive) setAction({ kind: 'view', archive });
+    }, [isOpen, data, initialArchiveId]);
 
     const entries = useMemo<ArchiveEntry[]>(() => {
         if (!data) return [];
@@ -128,6 +136,7 @@ export function ArchiveModal({ isOpen, onClose, returnFocus }: ArchiveModalProps
                         returnFocus();
                     } : undefined}
                 >
+                    <Toaster id={ARCHIVE_TIMELINE_TOASTER} richColors />
                     <ArchiveHeader totalArchives={data?.archives.length} />
                     {data ? <ArchiveTimeline entries={entries} onAction={openAction} /> : (
                         <p role="status" className="p-4 text-sm text-text-muted">{t('archive.list.loading')}</p>

@@ -8,6 +8,7 @@
  * WHAT: Monitors storage changes and triggers Linear sync operations.
  */
 
+import { redactTabAddress } from '@/utils/url-redaction';
 import { dispatchVerb } from './integration-service';
 import { listConnectedAccounts } from './integration-token-storage';
 import { LinearSyncStorage } from './linear-sync-storage';
@@ -231,10 +232,11 @@ export class LinearAutoSyncService {
         case 'group_updated':
           const groupIssues = await LinearSyncStorage.getGroupIssues(event.groupId);
           for (const issue of groupIssues) {
+            const { title, url } = redactTabAddress({ title: issue.tabTitle, url: issue.tabUrl });
             result = await dispatchVerb('linear', 'update_issue', {
               issueId: issue.issueId,
-              title: `${event.data.name} - ${issue.tabTitle}`,
-              description: `Group: ${event.data.name}\nTab: ${issue.tabTitle}\nURL: ${issue.tabUrl}`
+              title: `${event.data.name} - ${title}`,
+              description: `Group: ${event.data.name}\nTab: ${title}\nURL: ${url}`
             }, accountId);
             console.log(`[LinearAutoSync] group_updated issue result:`, result);
           }

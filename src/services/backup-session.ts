@@ -1,3 +1,5 @@
+import { tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
+import { isHiddenGroupTitle } from './visible-tab-limit-service';
 import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import { t } from '@/i18n';
@@ -94,13 +96,14 @@ interface SessionRestoreResult {
   groupsAdded: number;
   tabsSaved: number;
   windowsOpened: number;
+  addressFailures: AddressFailure[];
 }
 
 /** Used by both file import and history restore. */
 export async function restoreBackupSession(
   session: BackupSession, action: BackupSessionAction,
 ): Promise<SessionRestoreResult> {
-  const result: SessionRestoreResult = { groupsAdded: 0, tabsSaved: 0, windowsOpened: 0 };
+  const result: SessionRestoreResult = { groupsAdded: 0, tabsSaved: 0, windowsOpened: 0, addressFailures: [] };
   if (action !== 'group' && action !== 'window') return result;
 
   const windows = session.windows.map(window => ({
@@ -115,14 +118,27 @@ export async function restoreBackupSession(
     const now = Date.now();
     const name = `${t('settings.sessionBackup.title')} — ${formatDateTime(session.capturedAt)}`;
     const groups = windows.flatMap((window, index): TabGroup[] => {
-      if (!window.tabs.length) return [];
-      const id = `session-backup-${session.capturedAt}-${window.id}-${index}`;
-      return [{
-        id, name, created: now, modified: now,
-        tabs: window.tabs.map((tab, tabIndex) => ({
-          id: `${id}-${tabIndex}`, groupId: id, url: tab.url, title: tab.title, pinned: tab.pinned, timestamp: now,
-        })),
-      }];
+      const baseId = `session-backup-${session.capturedAt}-${window.id}-${index}`;
+      const nativeGroups = new Map(window.tabGroups.filter(group => !isHiddenGroupTitle(group.title))
+        .map(group => [group.id, group]));
+      const tabSets = new Map<number, BackupTab[]>();
+      for (const tab of window.tabs) {
+        const groupId = nativeGroups.has(tab.groupId) ? tab.groupId : -1;
+        const tabs = tabSets.get(groupId) ?? [];
+        tabs.push(tab);
+        tabSets.set(groupId, tabs);
+      }
+      return [...tabSets].map(([groupId, tabs]) => {
+        const nativeGroup = nativeGroups.get(groupId);
+        const id = nativeGroup ? `${baseId}-${groupId}` : baseId;
+        return {
+          id, name: nativeGroup ? nativeGroup.title || t('sidepanel.tabsPanel.unnamedGroup') : name,
+          created: now, modified: now,
+          tabs: tabs.map((tab, tabIndex) => ({
+            id: `${id}-${tabIndex}`, groupId: id, url: tab.url, title: tab.title, pinned: tab.pinned, timestamp: now,
+          })),
+        };
+      });
     });
     if (groups.length) {
       result.updatedGroups = await Storage.atomicUpdate<TabGroup[]>('groups', current => {
@@ -143,10 +159,17 @@ export async function restoreBackupSession(
     const windowId = opened.id!;
     const placeholders = opened.tabs ?? await chrome.tabs.query({ windowId }) ?? [];
     const tabIdsByGroup = new Map<number, number[]>();
-    for (const [index, tab] of window.tabs.entries()) {
-      const { id } = await createUncountedTab({
-        url: tab.url, pinned: tab.pinned, windowId, index, active: index === 0,
-      });
+    let openedCount = 0;
+    for (const tab of window.tabs) {
+      const restored = await tryOpenSavedAddress(tab.url, () => createUncountedTab({
+        url: tab.url, pinned: tab.pinned, windowId, index: openedCount, active: openedCount === 0,
+      }));
+      if (restored.failure) {
+        result.addressFailures.push(restored.failure);
+        continue;
+      }
+      openedCount++;
+      const { id } = restored.opened;
       if (id === undefined || tab.pinned || tab.groupId === -1) continue;
       const ids = tabIdsByGroup.get(tab.groupId) ?? [];
       ids.push(id);
@@ -160,7 +183,7 @@ export async function restoreBackupSession(
         await createBrowserTabGroup({ tabIds, createProperties: { windowId } }, { title, color, collapsed });
       }
     }
-    result.windowsOpened++;
+    if (openedCount) result.windowsOpened++;
   }
   return result;
 }

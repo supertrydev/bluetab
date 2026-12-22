@@ -108,6 +108,22 @@ export class Storage {
         fallback: T | null = null,
         options?: { skipUnchanged?: boolean; throwOnError?: boolean },
     ): Promise<T> {
+        return this.withKeyLock(key, async () => {
+            const current = options?.throwOnError
+                ? await this.get<T>(key, options)
+                : await this.get<T>(key);
+            const next = await updater(current ?? fallback);
+            if (!options?.skipUnchanged || next !== (current ?? fallback)) await this.set(key, next);
+            return next;
+        });
+    }
+
+    // The worker and extension pages have separate JS queues. Share these locks
+    // across contexts, including the combined groups + memory write in Flow.
+    static async withKeyLock<T>(key: string, write: () => Promise<T>): Promise<T> {
+        if (['flowSettings', 'groups', 'groupMemory', 'quickSearchSettings', 'quickSearchOrder', 'reminders', 'brain_dump_prefs'].includes(key) && globalThis.navigator?.locks) {
+            return navigator.locks.request(`bluetab:${key}`, write);
+        }
         const previous = this.locks.get(key) || Promise.resolve();
         let release!: () => void;
         const currentLock = new Promise<void>((resolve) => {
@@ -118,12 +134,7 @@ export class Storage {
 
         await previous;
         try {
-            const current = options?.throwOnError
-                ? await this.get<T>(key, options)
-                : await this.get<T>(key);
-            const next = await updater(current ?? fallback);
-            if (!options?.skipUnchanged || next !== (current ?? fallback)) await this.set(key, next);
-            return next;
+            return await write();
         } finally {
             release();
             if (this.locks.get(key) === nextChain) {

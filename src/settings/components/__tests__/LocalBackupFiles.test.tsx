@@ -126,18 +126,10 @@ async function openImport(content: string, groups?: TabGroup[]) {
   await act(async () => root.render(manualBackup(groups)));
   await act(async () => button('Import Backup').click());
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input[type=file]')!;
-  Object.defineProperty(input, 'files', { value: [new File([content], 'backup.json')] });
-  const readAsText = FileReader.prototype.readAsText;
-  await act(async () => {
-    const loaded = new Promise<void>(resolve => {
-      jest.spyOn(FileReader.prototype, 'readAsText').mockImplementationOnce(function (this: FileReader, blob) {
-        this.addEventListener('loadend', () => resolve(), { once: true });
-        readAsText.call(this, blob);
-      });
-    });
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    await loaded;
-  });
+  // jsdom has no File.text().
+  const chosen = Object.assign(new File([content], 'backup.json'), { text: async () => content });
+  Object.defineProperty(input, 'files', { value: [chosen] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
   return document.querySelector<HTMLElement>('[role="dialog"]')!;
 }
 
@@ -192,7 +184,9 @@ it.each(['none', 'group', 'window'] as const)('downloads a session and imports i
   }
   if (action === 'group') {
     expect(data.groups).toMatchObject([{ id: group.id }, {
-      tabs: [{ title: 'Pinned', pinned: true }, { title: 'Second', pinned: false }, { title: 'Third', pinned: false }],
+      tabs: [{ title: 'Pinned', pinned: true }],
+    }, {
+      name: 'Research', tabs: [{ title: 'Second', pinned: false }, { title: 'Third', pinned: false }],
     }]);
     const before = JSON.stringify(data.groups);
     await importBlueTabBackup(payload, 'group');
@@ -216,7 +210,7 @@ it('downloads a windows-only older row with an empty saved groups array for olde
   const preview = analyzeImportFile({ content, fileName: 'backup.json', existingGroups: [], duplicateHandling: 'allow' });
   expect(preview).toMatchObject({ format: 'bluetab-backup', groupCount: 0, session: { windowCount: 1, tabCount: 3 } });
   await importBlueTabBackup(preview.backupData, 'group');
-  expect(data.groups).toHaveLength(2);
+  expect(data.groups).toMatchObject([{ id: group.id }, { tabs: [{}] }, { name: 'Research', tabs: [{}, {}] }]);
 });
 
 it('allows an on-demand capture when off, and disables the button until it finishes', async () => {

@@ -1,3 +1,5 @@
+import { validateNewTabHome } from '@/config/new-tab';
+import { QUICK_SEARCH_SETTINGS_KEY, validateQuickSearchSettings, type QuickSearchSettings } from '@/quick-search/preferences';
 import type { BackupSavedData, BackupSection } from '@/types/productivity';
 import type { PinSettings, Settings, TabGroup, TabItem, Tag } from '@/types/models';
 import type { FlowSettings } from '@/types/flow';
@@ -357,6 +359,12 @@ export async function restoreBackupPayload(
         }
         return;
       }
+      if (key === QUICK_SEARCH_SETTINGS_KEY) {
+        const preferences = validateQuickSearchSettings(value);
+        if (!preferences) throw new Error('Invalid Quick Search settings');
+        await Storage.atomicUpdate<QuickSearchSettings>(key, current => current && jsonEqual(current, preferences) ? current : preferences, null, UPDATE_OPTIONS);
+        return;
+      }
       if (key === 'layoutMode') {
         if (typeof value === 'string') {
           await Storage.atomicUpdate(key, () => value, null, UPDATE_OPTIONS);
@@ -366,6 +374,7 @@ export async function restoreBackupPayload(
       if (!isRecord(value)) return;
       const clean: Record<string, unknown> = { ...value };
       if (key === 'settings') {
+        if (clean.newTabHome !== undefined) clean.newTabHome = validateNewTabHome(clean.newTabHome);
         delete clean.autoBackup;
         delete clean.backupInterval;
       } else if (key === 'ai_settings') {

@@ -38,12 +38,8 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *         This replaces the earlier "name = first line of text" mapping
  *         which was wrong — the URL/title is the handle users will search
  *         by; the thought is the note attached to it.
- *       - Convert-to-reminder for entries with a URL opens
- *         ReminderQuickPicker with a stub TabGroup that carries the
- *         captured URL. For linkless entries, the picker is handed a
- *         stub and a pre-bound onCreate override that creates a
- *         notification-only reminder (no deep-link) via
- *         ReminderService.create({ notificationOnly: true, ... }).
+ *       - Convert-to-reminder uses the capture URL for linked notes and
+ *         points the notification back to Brain Dump for linkless notes.
  *       - Delete calls BrainDumpService.delete; the storage-change
  *         listener refreshes the list.
  *
@@ -55,10 +51,16 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *         regardless of which tab is active.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Clock, Plus, Search, Settings as SettingsIcon, StickyNote } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Calendar, Check, Clock, Copy, FolderPlus, Plus, Search, Settings as SettingsIcon, SquareMousePointer, StickyNote, Trash2 } from 'lucide-react';
+import { ConfirmModal } from '@/components/ConfirmModal';
+import { formatDate } from '@/i18n/format';
 import { toast } from '@/components/Toast';
-import { BrainDumpService } from '@/services/brain-dump-service';
+import type { Reminder } from '@/types/productivity';
+import { ReminderService } from '@/services/reminder-service';
+import { DEFAULT_REMINDER_PRESET, REMINDER_PRESETS, isFutureReminderTime, isReminderPreset, type NoteReminderTiming, type ReminderPreset } from '@/utils/reminder-presets';
+import { toLocalDateTimeInputValue } from '@/utils/local-date';
+import { BrainDumpService, InvalidNoteReminderTime } from '@/services/brain-dump-service';
 import { orderBrainDumpEntries } from '@/services/brain-dump-site-match';
 import type { BrainDumpFocusRequest } from '@/services/brain-dump-focus';
 import { useBrainDumpPageUrl } from '../hooks/useBrainDumpPageUrl';
@@ -80,6 +82,7 @@ import { Button } from '@/components/ui/button';
 import { ReminderQuickPicker } from '@/options/components/ReminderQuickPicker';
 import { BrainDumpEntry } from './BrainDumpEntry';
 import { SearchBar } from './SearchBar';
+import { cn } from '@/lib/utils';
 // Plan 14-07 — Brain Dump destination picker (INTEG-11). Default destination
 // is "Bluetab inbox" — no implicit auto-routing. Selecting a connected
 // integration routes the saved entry to that integration via dispatchVerb.
@@ -170,6 +173,23 @@ export function buildGroupFromEntry(
   };
 }
 
+/** One group with a tab per linked note; the notes' texts become the group's note. */
+export function buildGroupFromEntries(entries: BrainDumpEntryType[], name: string): TabGroup {
+  const groupId = crypto.randomUUID();
+  const groups = entries.map((entry) => buildGroupFromEntry(entry, { groupId, tabId: crypto.randomUUID() }));
+  return {
+    ...groups[0],
+    name,
+    tabs: groups.flatMap((group) => group.tabs),
+    notes: entries.map((entry) => entry.text).join('\n\n'),
+  };
+}
+
+/** Plain text of the notes, each followed by its link. */
+export function notesAsText(entries: BrainDumpEntryType[]): string {
+  return entries.map(({ text, tabContext }) => tabContext?.url ? `${text}\n${tabContext.url}` : text).join('\n\n');
+}
+
 /**
  * Case-insensitive filter across the text + tabContext fields of an entry.
  *
@@ -201,10 +221,6 @@ function buildStubGroupFromEntry(entry: BrainDumpEntryType, fallbackName: string
   const now = Date.now();
   const groupId = crypto.randomUUID();
 
-  // If the entry has tabContext, use it as a single-tab group. Otherwise
-  // synthesize a zero-tab stub — the picker only uses group.name for
-  // header copy and group.tabs[].url for targetUrls; for notification-only
-  // reminders we want targetUrls to be empty so nothing opens.
   if (entry.tabContext) {
     const tab: TabItem = {
       id: crypto.randomUUID(),
@@ -223,10 +239,6 @@ function buildStubGroupFromEntry(entry: BrainDumpEntryType, fallbackName: string
     };
   }
 
-  // Linkless entry — synthesize a zero-tab group carrying the thought
-  // text as the name. ReminderQuickPicker's targetUrls derivation
-  // becomes []; handleFired will treat this as notification-only when
-  // the linkless path overrides onCreate.
   return {
     id: groupId,
     name: entry.text.split('\n')[0].slice(0, 60) || fallbackName,
@@ -250,16 +262,23 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
   const { t } = useTranslation();
   const [entries, setEntries] = useState<BrainDumpEntryType[]>([]);
   const [featureActive, setFeatureActive] = useState<boolean>(true);
-  const [reminderTarget, setReminderTarget] = useState<TabGroup | null>(null);
-  // Stash the source entry alongside the stub so we can detect linkless
-  // reminders at submit time without re-finding by id.
-  const reminderSourceEntryRef = useRef<BrainDumpEntryType | null>(null);
+  const [reminderTarget, setReminderTarget] = useState<{ group: TabGroup; noteId: string } | null>(null);
+  const [pendingNoteIds, setPendingNoteIds] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addDraft, setAddDraft] = useState('');
   const [isAdding, setIsAdding] = useState(false);
+  const addingRef = useRef(false);
+  const [remindMe, setRemindMe] = useState(false);
+  const [rememberedPreset, setRememberedPreset] = useState<ReminderPreset>(DEFAULT_REMINDER_PRESET);
+  const [selectedPreset, setSelectedPreset] = useState<string>();
+  const [reminderDate, setReminderDate] = useState('');
+  const [reminderInvalid, setReminderInvalid] = useState(false);
+  const reminderErrorId = useId();
+  const reminderDateRef = useRef<HTMLInputElement>(null);
+  const reminderPreset = selectedPreset ?? rememberedPreset;
   const addTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Calendar-specific: date/time and duration for calendar destinations.
@@ -330,10 +349,6 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
     setDestinationKey(next);
     setUnavailableDestinationMessage(null);
     try {
-      const existing =
-        (await Storage.get<{ destinationOverride?: DestinationOverride | null; tabContextDefault?: boolean }>(
-          BRAIN_DUMP_PREFS_KEY,
-        )) ?? {};
       let nextOverride: DestinationOverride | null = null;
       if (next !== BLUETAB_INBOX_DEST) {
         const parts = next.split(':');
@@ -342,7 +357,7 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
         const target = parts.length > 2 ? parts.slice(2).join(':') : null;
         nextOverride = { integrationId, accountId, target };
       }
-      await Storage.set(BRAIN_DUMP_PREFS_KEY, { ...existing, destinationOverride: nextOverride });
+      await BrainDumpService.setPrefs({ destinationOverride: nextOverride });
     } catch (err) {
       console.debug('[BlueTab][BrainDumpPanel] destinationOverride persist could not complete', err);
     }
@@ -351,11 +366,12 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
   // Load entries + first-class Brain Dump feature state on mount.
   useEffect(() => {
     let cancelled = false;
-    Promise.all([BrainDumpService.list(), BrainDumpService.isEnabled()]).then(
-      ([inbox, active]) => {
+    Promise.all([BrainDumpService.list(), BrainDumpService.isEnabled(), BrainDumpService.getPrefs()]).then(
+      ([inbox, active, prefs]) => {
         if (cancelled) return;
         setEntries(inbox);
         setFeatureActive(active);
+        if (isReminderPreset(prefs.reminderPreset)) setRememberedPreset(prefs.reminderPreset);
       },
     );
     return () => {
@@ -383,8 +399,42 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
   useEffect(() => {
     const unsubscribe = BrainDumpService.subscribePrefs((prefs) => {
       setFeatureActive(prefs.enabled !== false);
+      setRememberedPreset(isReminderPreset(prefs.reminderPreset) ? prefs.reminderPreset : DEFAULT_REMINDER_PRESET);
     });
     return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let changed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = (reminders: Reminder[]) => {
+      clearTimeout(timer);
+      const now = Date.now();
+      const ids = new Set<string>();
+      let next = Infinity;
+      for (const { noteId, fireAt } of reminders) {
+        if (!noteId || fireAt <= now) continue;
+        ids.add(noteId);
+        next = Math.min(next, fireAt);
+      }
+      setPendingNoteIds(ids);
+      if (Number.isFinite(next)) timer = setTimeout(() => update(reminders), Math.min(next - now, 2_147_483_647));
+    };
+    const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local' || !changes.reminders) return;
+      changed = true;
+      update(changes.reminders.newValue ?? []);
+    };
+    chrome.storage.onChanged.addListener(listener);
+    void ReminderService.getAll().then(reminders => {
+      if (!cancelled && !changed) update(reminders);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      chrome.storage.onChanged.removeListener(listener);
+    };
   }, []);
 
   // Focus the add-thought textarea when the dialog opens.
@@ -397,41 +447,51 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
     return undefined;
   }, [addOpen]);
 
-  const handleConvertToGroup = useCallback(async (entry: BrainDumpEntryType) => {
-    // Post-ship iteration — convert-to-group only fires for entries that
-    // have a URL (BrainDumpEntry hides the menu item otherwise). Defensive
-    // guard in case the action is invoked programmatically.
-    if (!entry.tabContext?.url) {
-      toast.error(t('components.brainDumpPanel.noLink'));
-      return;
+  /** Saves the links of the notes as one group and takes those notes out of the Inbox. */
+  const saveAsGroup = useCallback(async (notes: BrainDumpEntryType[]): Promise<boolean> => {
+    const linked = notes.filter((entry) => entry.tabContext?.url);
+    if (linked.length === 0) {
+      toast.error(t(notes.length > 1 ? 'sidepanel.brainDumpPanel.noLinks' : 'components.brainDumpPanel.noLink'));
+      return false;
     }
-
-    const newGroup = buildGroupFromEntry(entry);
+    const newGroup = linked.length === 1
+      ? buildGroupFromEntry(linked[0])
+      : buildGroupFromEntries(linked, t('contextMenu.generatedGroups.selected', { date: formatDate(Date.now()) }));
 
     try {
-      const existing = (await Storage.get<TabGroup[]>('groups')) ?? [];
-      await Storage.set('groups', [...existing, newGroup]);
+      await Storage.atomicUpdate<TabGroup[]>('groups', (current) => [...(current ?? []), newGroup], [], { throwOnError: true });
       await StatsService.recordGroupSaved();
-      // Remove the converted entry from the Inbox (triage is terminal).
-      await BrainDumpService.delete(entry.id);
+      for (const [index, entry] of linked.entries()) {
+        await ReminderService.moveNoteToGroup(entry.id, { ...newGroup, tabs: [newGroup.tabs[index]] });
+      }
+      // Remove the converted entries from the Inbox (triage is terminal).
+      await BrainDumpService.deleteMany(linked.map((entry) => entry.id));
       toast.success(t('components.brainDumpPanel.savedAsGroup', { name: newGroup.name }));
+      if (linked.length < notes.length) toast.info(t('sidepanel.brainDumpPanel.unlinkedKept'));
+      return true;
     } catch (err) {
       console.error('[BlueTab][BrainDumpPanel] convert-to-group error', err);
       toast.error(t('components.brainDumpPanel.saveGroupFailed'));
+      return false;
     }
   }, [t]);
 
+  const handleConvertToGroup = useCallback((entry: BrainDumpEntryType) => { void saveAsGroup([entry]); }, [saveAsGroup]);
+
   const handleConvertToReminder = useCallback((entry: BrainDumpEntryType) => {
-    reminderSourceEntryRef.current = entry;
-    setReminderTarget(buildStubGroupFromEntry(entry, t('components.brainDumpPanel.entryAria')));
+    setReminderTarget({
+      group: buildStubGroupFromEntry(entry, t('components.brainDumpPanel.entryAria')),
+      noteId: entry.id,
+    });
   }, [t]);
 
   const handleReminderDialogChange = useCallback((open: boolean) => {
-    if (!open) {
-      setReminderTarget(null);
-      reminderSourceEntryRef.current = null;
-    }
+    if (!open) setReminderTarget(null);
   }, []);
+  const createNoteReminder = useCallback((fireAt: number, recurring?: Reminder['recurring']) => {
+    if (!reminderTarget) return Promise.reject(new Error('No Brain Dump note selected.'));
+    return BrainDumpService.setNoteReminder(reminderTarget.noteId, fireAt, recurring, reminderTarget.group);
+  }, [reminderTarget]);
 
   const handleDelete = useCallback(async (entry: BrainDumpEntryType) => {
     try {
@@ -456,66 +516,6 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
     [t],
   );
 
-  // When the user picks a time from ReminderQuickPicker, the picker will
-  // call ReminderService.create on the stub group. For linkless entries
-  // the stub has no URLs, so create would set a reminder that opens no
-  // tabs and whose notification body would only say the short summary.
-  // To actually fire as notification-only with the FULL thought text, we
-  // intercept by providing a custom reminderCreate that the picker can
-  // use. Since the existing picker calls ReminderService.create directly
-  // we patch the flow here by listening for storage changes on the
-  // 'reminders' key — but a cleaner approach is to branch in the
-  // onOpenChange: when the picker opens for a linkless entry, we still
-  // hand it the stub, but we wrap ReminderService.create briefly so the
-  // created reminder carries notificationOnly + notificationBody. That
-  // wrapper belongs inside a minor extension to ReminderQuickPicker —
-  // instead, here we adopt a simpler ship-it approach: watch reminders
-  // storage and, when a new one matches our stub group.id, upgrade it
-  // in place to notificationOnly + notificationBody. The picker's
-  // existing success toast still fires; we simply patch the record.
-  useEffect(() => {
-    if (!reminderTarget) return undefined;
-    const sourceEntry = reminderSourceEntryRef.current;
-    if (!sourceEntry || sourceEntry.tabContext) return undefined;
-
-    // Only linkless entries reach here. Watch for a new reminder with
-    // targetId === reminderTarget.id and convert it in place.
-    const targetGroupId = reminderTarget.id;
-    const thought = sourceEntry.text;
-
-    const listener = async (
-      changes: Record<string, chrome.storage.StorageChange>,
-      area: string,
-    ) => {
-      if (area !== 'local') return;
-      const change = changes.reminders;
-      if (!change || !change.newValue) return;
-      // Has a reminder for our stub group just been created?
-      type ReminderRecord = {
-        id: string;
-        targetId: string;
-        targetUrls: string[];
-        notificationOnly?: boolean;
-        notificationBody?: string;
-      };
-      const next = change.newValue as ReminderRecord[];
-      const match = next.find((r) => r.targetId === targetGroupId && !r.notificationOnly);
-      if (!match) return;
-      // Upgrade to notification-only with the full thought body.
-      const patched = next.map((r) =>
-        r.id === match.id
-          ? { ...r, notificationOnly: true, notificationBody: thought, targetUrls: [] }
-          : r,
-      );
-      await Storage.set('reminders', patched);
-      console.log(
-        '[BlueTab][BrainDumpPanel] Upgraded linkless reminder to notification-only',
-      );
-    };
-    chrome.storage.onChanged.addListener(listener);
-    return () => chrome.storage.onChanged.removeListener(listener);
-  }, [reminderTarget]);
-
   const pageUrl = useBrainDumpPageUrl(!embedded);
   const { notes, relatedIds } = useMemo(() => orderBrainDumpEntries(entries, pageUrl), [entries, pageUrl]);
   const filteredSorted = useMemo(
@@ -529,9 +529,51 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
   useEffect(() => {
     if (!focusRequest?.entryId) return;
     setQuery('');
+    setSelectedIds(null);
     const index = notes.findIndex((entry) => entry.id === focusRequest.entryId);
     if (index >= 0) setPage(Math.floor(index / NOTES_PER_PAGE));
   }, [focusRequest, notes]);
+
+  // --- Selecting several notes --------------------------------------------
+
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string> | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const selecting = selectedIds !== null;
+  // Notes can disappear meanwhile, for example deleted on another device.
+  const selectedNotes = useMemo(() => notes.filter((entry) => selectedIds?.has(entry.id)), [notes, selectedIds]);
+  const allSelected = filteredSorted.length > 0 && filteredSorted.every((entry) => selectedIds?.has(entry.id));
+
+  const toggleSelected = useCallback((entry: BrainDumpEntryType) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(entry.id)) next.add(entry.id);
+      return next;
+    });
+  }, []);
+
+  const copySelected = async () => {
+    try {
+      await navigator.clipboard.writeText(notesAsText(selectedNotes));
+      toast.success(t('sidepanel.brainDumpPanel.copied'));
+    } catch {
+      toast.error(t('sidepanel.brainDumpPanel.copyFailed'));
+    }
+  };
+
+  const groupSelected = async () => {
+    if (await saveAsGroup(selectedNotes)) setSelectedIds(null);
+  };
+
+  const deleteSelected = async () => {
+    setConfirmDelete(false);
+    try {
+      await BrainDumpService.deleteMany(selectedNotes.map((entry) => entry.id));
+      setSelectedIds(null);
+    } catch (err) {
+      console.error('[BlueTab][BrainDumpPanel] delete error', err);
+      toast.error(t('components.brainDumpPanel.deleteFailed'));
+    }
+  };
 
   const goToPage = (nextPage: number) => {
     setPage(nextPage);
@@ -540,6 +582,10 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
 
   const openAdd = () => {
     setAddDraft('');
+    setRemindMe(false);
+    setSelectedPreset(undefined);
+    setReminderDate('');
+    setReminderInvalid(false);
     setAddOpen(true);
   };
 
@@ -552,7 +598,21 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
 
   const commitAdd = async () => {
     const trimmed = addDraft.trim();
-    if (trimmed.length === 0 || isAdding) return;
+    if (trimmed.length === 0 || addingRef.current) return;
+    let timing: NoteReminderTiming | undefined;
+    if (remindMe) {
+      if (isReminderPreset(reminderPreset)) {
+        timing = { preset: reminderPreset };
+      } else {
+        const fireAt = new Date(reminderDate).getTime();
+        if (!isFutureReminderTime(fireAt)) {
+          setReminderInvalid(true);
+          reminderDateRef.current?.focus();
+          return;
+        }
+        timing = { fireAt };
+      }
+    }
     const selectedIntegrationId = destinationKey.split(':')[0];
     const unavailableMessage = getIntegrationUnavailableMessage(selectedIntegrationId);
     if (unavailableMessage) {
@@ -560,15 +620,17 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
       return;
     }
 
+    addingRef.current = true;
     setIsAdding(true);
     try {
       const explicitNotionDestination = destinationKey.startsWith('notion:');
-      const inboxAfter = await BrainDumpService.add({
+      const { entries: inboxAfter, reminderMissing } = await BrainDumpService.capture({
         text: trimmed,
         skipConfiguredRouting: explicitNotionDestination,
-      });
+      }, timing);
       const savedId = inboxAfter[inboxAfter.length - 1]?.id;
-      toast.success(t('components.brainDumpPanel.added'));
+      if (reminderMissing) toast.error(t('brainDumpModal.reminderMissing'));
+      else toast.success(t('components.brainDumpPanel.added'));
       closeAdd();
 
       // Plan 14-07 — INTEG-11. After local save, route to the chosen
@@ -627,9 +689,14 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
         }
       }
     } catch (err) {
+      if (err instanceof InvalidNoteReminderTime) {
+        setReminderInvalid(true);
+        return;
+      }
       console.error('[BlueTab][BrainDumpPanel] add-entry error', err);
       toast.error({ key: 'sidepanel.brainDumpPanel.addError' });
     } finally {
+      addingRef.current = false;
       setIsAdding(false);
     }
   };
@@ -656,35 +723,84 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
     );
   }
 
+  const selectLabel = t(selecting ? 'sidepanel.actionBar.done' : 'sidepanel.brainDumpPanel.select');
+  const bulkActions = [
+    { label: t('common.copy'), icon: Copy, run: () => void copySelected() },
+    { label: t('sidepanel.brainDumpPanel.saveLinksAsGroup'), icon: FolderPlus, run: () => void groupSelected() },
+    { label: t('common.delete'), icon: Trash2, run: () => setConfirmDelete(true), danger: true },
+  ];
+
   const controlBar = (
-    <div className="sticky top-0 z-10 flex items-center gap-2 p-2 bg-glass-bg backdrop-blur-md border-b border-border-glass">
-      <div className="flex-1">
-        <SearchBar
-          value={query}
-          onChange={(value) => {
-            setQuery(value);
-            goToPage(0);
-          }}
-          placeholder={t('sidepanel.brainDumpPanel.searchPlaceholder')}
-          autoFocus={false}
-          ariaLabel={t('sidepanel.brainDumpPanel.searchAria')}
-        />
+    <div className="sticky top-0 z-10 bg-glass-bg backdrop-blur-md border-b border-border-glass">
+      <div className="flex items-center gap-2 p-2">
+        <div className="min-w-0 flex-1">
+          <SearchBar
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              goToPage(0);
+            }}
+            placeholder={t('sidepanel.brainDumpPanel.searchPlaceholder')}
+            autoFocus={false}
+            ariaLabel={t('sidepanel.brainDumpPanel.searchAria')}
+          />
+        </div>
+        <Button
+          onClick={() => setSelectedIds(selecting ? null : new Set())}
+          disabled={!selecting && entries.length === 0}
+          variant="secondary"
+          className="h-9 w-9 shrink-0 p-0"
+          aria-pressed={selecting}
+          aria-label={selectLabel}
+          title={selectLabel}
+        >
+          {selecting ? <Check /> : <SquareMousePointer />}
+        </Button>
+        <Button
+          onClick={openAdd}
+          className="h-9 w-9 shrink-0 p-0"
+          aria-label={t('sidepanel.brainDumpPanel.newDump')}
+          title={t('sidepanel.brainDumpPanel.newDump')}
+        >
+          <Plus />
+        </Button>
       </div>
-      <Button
-        onClick={openAdd}
-        size="sm"
-        className="h-9 text-xs gap-1.5"
-        title={t('sidepanel.brainDumpPanel.addThoughtTitle')}
-      >
-        <Plus className="w-3 h-3" />
-        {t('sidepanel.brainDumpPanel.newDump')}
-      </Button>
+      {selecting && (
+        <div className="flex items-center gap-1.5 px-2 pb-2">
+          <span role="status" className="min-w-0 truncate ps-1 text-xs text-muted-foreground">
+            {t('sidepanel.actionBar.selectedCount', { count: selectedNotes.length })}
+          </span>
+          <Button
+            onClick={() => setSelectedIds(allSelected ? new Set() : new Set([...selectedIds, ...filteredSorted.map((entry) => entry.id)]))}
+            disabled={filteredSorted.length === 0}
+            size="sm"
+            variant="ghost"
+            className="me-auto h-7 px-2"
+          >
+            {t(allSelected ? 'sidepanel.actionBar.clear' : 'sidepanel.brainDumpPanel.selectAll')}
+          </Button>
+          {bulkActions.map(({ label, icon: Icon, run, danger }) => (
+            <Button
+              key={label}
+              onClick={run}
+              disabled={selectedNotes.length === 0}
+              size="sm"
+              variant="secondary"
+              className={cn('h-8 w-8 shrink-0 p-0', danger && 'text-danger')}
+              aria-label={label}
+              title={label}
+            >
+              <Icon />
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 
   const addDialog = (
-    <Dialog open={addOpen} onOpenChange={(v) => (v ? setAddOpen(true) : closeAdd())}>
-      <DialogContent className="max-w-md">
+    <Dialog open={addOpen} onOpenChange={(open) => { if (!open && !addingRef.current) closeAdd(); }}>
+      <DialogContent className="max-w-md" closeDisabled={isAdding}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <StickyNote className="w-5 h-5" />
@@ -739,10 +855,10 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
             value={addDraft}
             onChange={(e) => setAddDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void commitAdd();
-              } else if (e.key === 'Escape') {
+              } else if (e.key === 'Escape' && !addingRef.current) {
                 e.preventDefault();
                 closeAdd();
               }
@@ -752,6 +868,63 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
             aria-label={t('brainDumpModal.textareaAria')}
             className="w-full min-h-[120px] p-3 rounded-lg border border-field bg-bg-1 text-sm text-text-strong placeholder:text-text-muted resize-y"
           />
+        </div>
+
+        <div className="space-y-2 text-xs">
+          <label className="flex w-fit cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={remindMe}
+              disabled={isAdding}
+              onChange={(e) => {
+                setRemindMe(e.target.checked);
+                setReminderInvalid(false);
+              }}
+            />
+            {t('brainDumpModal.remindMe')}
+          </label>
+          {remindMe && (
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label={t('brainDumpModal.reminderTime')}
+                value={reminderPreset}
+                disabled={isAdding}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setSelectedPreset(value);
+                  if (value === 'custom' && !reminderDate) {
+                    setReminderDate(toLocalDateTimeInputValue(Date.now() + 60_000));
+                  }
+                  setReminderInvalid(value === 'custom' && !!reminderDate &&
+                    !isFutureReminderTime(new Date(reminderDate).getTime()));
+                }}
+                className="rounded-md border border-field bg-bg-1 px-2 py-1 text-foreground"
+              >
+                {REMINDER_PRESETS.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
+                <option value="custom">{t('brainDumpModal.pickReminderTime')}</option>
+              </select>
+              {reminderPreset === 'custom' && (
+                <input
+                  ref={reminderDateRef}
+                  type="datetime-local"
+                  dir="ltr"
+                  aria-label={t('brainDumpModal.reminderDateTime')}
+                  aria-invalid={reminderInvalid}
+                  aria-describedby={reminderInvalid ? reminderErrorId : undefined}
+                  value={reminderDate}
+                  disabled={isAdding}
+                  onChange={(e) => {
+                    setReminderDate(e.target.value);
+                    setReminderInvalid(!isFutureReminderTime(new Date(e.target.value).getTime()));
+                  }}
+                  className="max-w-full rounded-md border border-field bg-bg-1 px-2 py-1 text-foreground"
+                />
+              )}
+            </div>
+          )}
+          {remindMe && reminderPreset === 'custom' && reminderInvalid && (
+            <p id={reminderErrorId} role="alert" className="text-danger">{t('brainDumpModal.reminderFutureError')}</p>
+          )}
         </div>
 
         {/* Calendar-specific: date/time picker + duration when destination is a calendar */}
@@ -851,12 +1024,15 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
               key={entry.id}
               entry={entry}
               relatedToPage={relatedIds.has(entry.id)}
+              pendingReminder={pendingNoteIds.has(entry.id)}
               focusRequestedAt={focusRequest?.entryId === entry.id ? focusRequest.requestedAt : undefined}
               onFocusHandled={onFocusHandled}
               onConvertToGroup={handleConvertToGroup}
               onConvertToReminder={handleConvertToReminder}
               onDelete={handleDelete}
               onSave={handleSaveEdit}
+              selected={selecting ? selectedIds.has(entry.id) : undefined}
+              onToggleSelected={toggleSelected}
             />
           ))
         )}
@@ -876,9 +1052,18 @@ export function BrainDumpPanel({ embedded = false, focusRequest, onFocusHandled 
         <ReminderQuickPicker
           open={reminderTarget !== null}
           onOpenChange={handleReminderDialogChange}
-          group={reminderTarget}
+          group={reminderTarget.group}
+          createReminder={createNoteReminder}
         />
       )}
+      <ConfirmModal
+        isOpen={confirmDelete}
+        title={t('sidepanel.brainDumpPanel.deleteTitle')}
+        message={t('sidepanel.brainDumpPanel.deleteMessage', { count: selectedNotes.length })}
+        confirmText={t('common.delete')}
+        onConfirm={() => void deleteSelected()}
+        onCancel={() => setConfirmDelete(false)}
+      />
       {addDialog}
     </div>
   );

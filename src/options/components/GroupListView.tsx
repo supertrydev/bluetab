@@ -1,3 +1,4 @@
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 import { groupMatchesSearch } from '@/utils/group-search';
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -213,13 +214,14 @@ export function GroupListView({
     // Tab open handler
     const openTab = async (url: string, tabId: string, groupId: string) => {
         try {
-            const { updatedGroups } = await restoreSavedTabWithBehavior({
+            const { updatedGroups, failure } = await restoreSavedTabWithBehavior({
                 url,
                 tabId,
                 groupId,
                 groups,
                 settingsFallback: settings,
             });
+            if (failure) showSavedAddressFailures([failure]);
             setGroups(updatedGroups);
         } catch (error) {
             ToastManager.getInstance().error(t('options.groupList.openTabError', { message: isolateBidi((error as Error).message) }));

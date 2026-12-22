@@ -1,3 +1,4 @@
+import { newTabReplacementVersion, replacingNewTab } from '@/background/replace-new-tab';
 /**
  * @module services/visible-tab-limit-service
  *
@@ -102,7 +103,7 @@ const UNGROUPED_ID = -1 as const;
 /** Shape of per-tab metadata stored by VTL. */
 export interface VtlTabMeta {
   /** The original group this tab belonged to before demotion, or null if ungrouped. */
-  originalGroup: { title: string; color: chrome.tabGroups.ColorEnum } | null;
+  originalGroup: { id?: number; title: string; color: chrome.tabGroups.ColorEnum } | null;
 }
 
 /** chrome.storage.local key for VTL tab metadata map (Record<tabId, VtlTabMeta>). */
@@ -206,10 +207,20 @@ export class VisibleTabLimitService {
     const { limit } = settings.visibleTabLimit;
     const effectiveWindowId = windowId ?? chrome.windows?.WINDOW_ID_CURRENT ?? -2;
 
+    if (replacingNewTab(effectiveWindowId)) {
+      VisibleTabLimitService.scheduleReconcile(effectiveWindowId);
+      return;
+    }
     // Query unpinned tabs only. Pinned tabs are NEVER counted against the limit
     // and are NEVER moved into H:* groups — this is a structural invariant.
     // We don't need to query pinned tabs at all; they are always implicitly safe.
+    const version = newTabReplacementVersion();
     const unpinnedTabs = await chrome.tabs.query({ windowId: effectiveWindowId, pinned: false });
+
+    if (version !== newTabReplacementVersion() || replacingNewTab(effectiveWindowId)) {
+      VisibleTabLimitService.scheduleReconcile(effectiveWindowId);
+      return;
+    }
 
     // Sort unpinned by lastAccessed descending (most recently focused first).
     const sorted = (unpinnedTabs as TabWithLastAccessed[]).sort(
@@ -250,16 +261,16 @@ export class VisibleTabLimitService {
 
       // Determine shadow group title.
       let shadowTitle: string;
-      let parentGroupInfo: { title: string; color: chrome.tabGroups.ColorEnum } | null = null;
+      let parentGroupInfo: VtlTabMeta['originalGroup'] = null;
       if (parentGroupId === UNGROUPED_ID) {
         shadowTitle = HIDDEN_GROUP_TITLE;
         parentGroupInfo = null;
       } else {
         try {
           const group = await chrome.tabGroups.get(parentGroupId);
-          if (group?.title) {
-            parentGroupInfo = { title: group.title, color: group.color };
-            shadowTitle = `${HIDDEN_GROUP_PREFIX}${group.title}`;
+          if (group) {
+            parentGroupInfo = { id: parentGroupId, title: group.title ?? '', color: group.color };
+            shadowTitle = group.title ? `${HIDDEN_GROUP_PREFIX}${group.title}` : HIDDEN_GROUP_TITLE;
           } else {
             shadowTitle = HIDDEN_GROUP_TITLE;
             parentGroupInfo = null;
@@ -508,7 +519,7 @@ export class VisibleTabLimitService {
 
     // VTL-2: Persist originalGroup metadata for each evicted tab.
     const originalGroupMeta = destGroup
-      ? { title: destGroup.title ?? '', color: destGroup.color }
+      ? { id: newGroupId, title: destGroup.title ?? '', color: destGroup.color }
       : null;
     for (const evictTabId of evictTabIds) {
       await writeTabMeta(evictTabId, { originalGroup: originalGroupMeta });

@@ -61,3 +61,21 @@ describe('extension-platform (Chrome target)', () => {
     await expect(requestAccountDataConsent()).resolves.toBe(true);
   });
 });
+
+it('restores the private tab toolbar action even when its temporary popup cannot open', async () => {
+  const { openPrivateActionPopup, needsPrivateActionPopup } = await import('./extension-platform');
+  const previous = chrome.action;
+  const setPopup = jest.fn(async () => {});
+  const openPopup = jest.fn(async () => { throw new Error('closed'); });
+  Object.assign(chrome, { action: { openPopup, getPopup: async () => '', setPopup } });
+  try {
+    const tab = { id: 23, windowId: 9, incognito: true } as chrome.tabs.Tab;
+    expect(needsPrivateActionPopup(tab)).toBe(true);
+    expect(needsPrivateActionPopup({ ...tab, incognito: false })).toBe(false);
+    await expect(openPrivateActionPopup(tab, 'search')).rejects.toThrow('closed');
+    expect(openPopup).toHaveBeenCalledWith({ windowId: 9 });
+    expect(setPopup.mock.calls).toEqual([[{ tabId: 23, popup: 'search' }], [{ tabId: 23, popup: '' }]]);
+  } finally {
+    Object.assign(chrome, { action: previous });
+  }
+});

@@ -15,7 +15,7 @@ function context(version: string) {
       getManifest: () => ({ version }),
       getURL: (path: string) => `chrome-extension://bluetab/${path}`,
       sendMessage: jest.fn((message, respond) => {
-        if (message.type === 'GET_FLOATING_BUTTON_SETTINGS') respond({ floatingButtonEnabled: true });
+        respond?.(message.type === 'GET_FLOATING_BUTTON_SETTINGS' ? { floatingButtonEnabled: true } : {});
         return Promise.resolve();
       }),
       onMessage: { addListener: jest.fn(), removeListener: jest.fn() },
@@ -26,6 +26,8 @@ function context(version: string) {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  // jsdom has no matchMedia.
+  window.matchMedia = jest.fn(() => ({ matches: false, addEventListener: jest.fn() })) as unknown as typeof window.matchMedia;
   document.documentElement.removeAttribute('data-bluetab-floating-button-hidden');
   delete (window as Window & { __bluetabFloatingButton?: unknown }).__bluetabFloatingButton;
 });
@@ -53,6 +55,29 @@ it('removes the old host and listeners before mounting one current button', asyn
   expect(old.runtime.onMessage.removeListener).toHaveBeenCalledWith(old.runtime.onMessage.addListener.mock.calls[0][0]);
   expect(old.storage.onChanged.removeListener).toHaveBeenCalledTimes(1);
   expect(current.runtime.onMessage.addListener).toHaveBeenCalledTimes(1);
+});
+
+it('changes theme without rebuilding the button when other settings stay the same', async () => {
+  const current = context('2.3.0');
+  inject(current);
+  await jest.advanceTimersByTimeAsync(0);
+  const mounted = host();
+  expect(mounted?.dataset.theme).toBe('light');
+
+  const settings = { floatingButtonEnabled: true, theme: 'dark' };
+  current.storage.onChanged.addListener.mock.calls[0][0]({ settings: { newValue: settings } }, 'local');
+  current.runtime.onMessage.addListener.mock.calls[0][0]({ type: 'FLOATING_BUTTON_SETTINGS_CHANGED', settings });
+  await jest.advanceTimersByTimeAsync(0);
+  expect(host()).toBe(mounted);
+  expect(mounted?.dataset.theme).toBe('dark');
+
+  current.runtime.onMessage.addListener.mock.calls[0][0]({
+    type: 'FLOATING_BUTTON_SETTINGS_CHANGED',
+    settings: { ...settings, floatingButtonPosition: 'top-left' },
+  });
+  await jest.advanceTimersByTimeAsync(0);
+  expect(host()).not.toBe(mounted);
+  expect(host()?.dataset.theme).toBe('dark');
 });
 
 it('keeps a button hidden for the same document across versions', async () => {

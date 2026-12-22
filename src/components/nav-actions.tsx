@@ -27,7 +27,8 @@ export function NavActions({ onSaveAllTabs, onSaveSuspendedTabs, onOrganizeGroup
         <SidebarMenuItem>
           <SidebarMenuButton
             tooltip={t('navigation.actions.saveCurrentTabs')}
-            onClick={onSaveAllTabs}
+            // Never pass the click event on: the handler takes an optional project.
+            onClick={() => onSaveAllTabs?.()}
             className="rounded-full bg-primary text-white shadow-sm hover:bg-primary-hover hover:text-white active:bg-primary-active active:text-white"
           >
             <SquaresExclude />
@@ -37,7 +38,7 @@ export function NavActions({ onSaveAllTabs, onSaveSuspendedTabs, onOrganizeGroup
         <SidebarMenuItem>
           <SidebarMenuButton
             tooltip={t('navigation.actions.saveSuspendedTabs')}
-            onClick={onSaveSuspendedTabs}
+            onClick={() => onSaveSuspendedTabs?.()}
           >
             <Moon />
             <span>{t('navigation.actions.saveSuspendedTabs')}</span>
@@ -47,7 +48,7 @@ export function NavActions({ onSaveAllTabs, onSaveSuspendedTabs, onOrganizeGroup
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip={t('navigation.actions.organizeGroups')}
-              onClick={onOrganizeGroups}
+              onClick={() => onOrganizeGroups()}
             >
               <Sparkles />
               <span>{t('navigation.actions.organizeGroups')}</span>

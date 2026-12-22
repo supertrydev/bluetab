@@ -194,3 +194,15 @@ describe('AIGroupOrganizerService.organizeSavedGroups', () => {
     expect(JSON.parse(options?.body as string)).toMatchObject({ language: 'ar' })
   })
 })
+
+it('keeps full saved addresses when applying suggestions made with fragment-free addresses', async () => {
+  const address = 'https://app.example/'
+  const tabs = [makeTab('one', address + '#/a'), makeTab('two', address + '#id_token=private')]
+  const result = await organizeGroupsSnapshot([makeGroup('work', 'Work', tabs)], {
+    organizeBatch: async ({ tabs }) => {
+      expect(tabs.map(tab => tab.url)).toEqual([address, address])
+      return { categories: [{ name: 'App', tabIds: tabs.map(tab => tab.id) }] }
+    },
+  })
+  expect(result.groups.flatMap(group => group.tabs.map(tab => tab.url))).toEqual(tabs.map(tab => tab.url))
+})

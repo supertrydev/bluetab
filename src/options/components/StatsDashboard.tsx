@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { getLocaleTag } from '@/i18n';
 import { formatHourOfDay, getLocaleWeekInfo } from '@/i18n/format';
 import { cn } from '@/lib/utils';
-import { statsIconUrl, type StatsSiteTab } from '@/platform/stats-icon';
+import { IS_FIREFOX } from '@/platform/browser-target';
+import { statsIconUrl, STATS_ICONS_KEY, type StatsIconCache, type StatsSiteTab } from '@/platform/stats-icon';
 import { StatsService, STATS_STORAGE_KEY } from '@/services/stats-service';
 import { LOCAL_SITE, siteNameFromTabs } from '@/services/stats-sites';
 import type { TabGroup } from '@/types/models';
@@ -107,6 +108,7 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
   const [state, setState] = useState<StatsState>();
   const [groups, setGroups] = useState<TabGroup[]>([]);
   const [recentTabs, setRecentTabs] = useState<StatsSiteTab[]>([]);
+  const [icons, setIcons] = useState<StatsIconCache>([]);
   const [history, setHistory] = useState<PomodoroSession[]>([]);
   const [timer, setTimer] = useState<PomodoroState>();
   const [hardFocus, setHardFocus] = useState<HardFocusState>();
@@ -127,12 +129,16 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
     void Storage.get<PomodoroSession[]>('pomodoroHistory').then(data => { if (!disposed) setHistory(data ?? []); });
     void Storage.get<PomodoroState>('pomodoroState').then(data => { if (!disposed) setTimer(data ?? undefined); });
     void Storage.get<HardFocusState>('hardFocusState').then(data => { if (!disposed) setHardFocus(data ?? undefined); });
+    if (IS_FIREFOX) void Storage.get<StatsIconCache>(STATS_ICONS_KEY).then(data => {
+      if (!disposed) setIcons(data ?? []);
+    });
     void chrome.tabs.query({}).then(tabs => {
-      if (!disposed) setRecentTabs(tabs.map(({ url, title, favIconUrl }) => ({ url, title, favicon: favIconUrl })));
+      if (!disposed) setRecentTabs(tabs.filter(tab => !IS_FIREFOX || !tab.incognito).map(({ url, title, favIconUrl }) => ({ url, title, favicon: favIconUrl })));
     }).catch(() => {});
     const onChange: Parameters<typeof chrome.storage.onChanged.addListener>[0] = (changes, area) => {
       if (area !== 'local') return;
       if (changes[STATS_STORAGE_KEY]?.newValue) updateState(changes[STATS_STORAGE_KEY].newValue);
+      if (IS_FIREFOX && changes[STATS_ICONS_KEY]) setIcons(changes[STATS_ICONS_KEY].newValue ?? []);
       if (changes.groups) setGroups(changes.groups.newValue ?? []);
       if (changes.pomodoroHistory) setHistory(changes.pomodoroHistory.newValue ?? []);
       if (changes.pomodoroState) setTimer(changes.pomodoroState.newValue);
@@ -242,7 +248,7 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
                       <p className="mt-2 break-words text-lg font-semibold tabular-nums manager-sm:text-xl">
                         {key === 'mostTime' && leading ? (
                           <span className="flex items-center gap-2">
-                            <SiteIcon name={value} src={statsIconUrl(leading.site, siteTabs)} />
+                            <SiteIcon name={value} src={statsIconUrl(leading.site, siteTabs, IS_FIREFOX, icons)} />
                             <bdi className="min-w-0">{value}</bdi>
                           </span>
                         ) : <bdi>{value}</bdi>}
@@ -272,7 +278,7 @@ export function StatsDashboard({ sidebarTrigger }: { sidebarTrigger: React.React
                           const name = nameFor(site);
                           return (
                             <li key={site} className="flex items-center gap-3">
-                              <SiteIcon name={name} src={statsIconUrl(site, siteTabs)} />
+                              <SiteIcon name={name} src={statsIconUrl(site, siteTabs, IS_FIREFOX, icons)} />
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                                   <bdi className="break-all font-medium">{name}</bdi>

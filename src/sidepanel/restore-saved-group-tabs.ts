@@ -1,13 +1,9 @@
-import { createUncountedTab, createUncountedWindow } from '@/services/stats-service';
+import { linkRestoredBrowserGroup } from '@/services/browser-tab-groups-for-save';
+import { restoreBrowserTabs, type RestoreBrowserTabsApis } from '@/services/restore-browser-tabs';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import type { Settings, TabGroup } from '../types/models';
 
-export interface RestoreSidepanelGroupTabsApis {
-  createTab: (properties: chrome.tabs.CreateProperties) => Promise<{ id?: number }>;
-  createWindow: (data: chrome.windows.CreateData) => Promise<{
-    id?: number;
-    tabs?: Array<{ id?: number }>;
-  }>;
+export interface RestoreSidepanelGroupTabsApis extends RestoreBrowserTabsApis {
   createGroup: (options: { tabIds: number[] }, properties: { title: string }) => Promise<number>;
 }
 
@@ -18,17 +14,6 @@ interface RestoreSidepanelGroupTabsInput {
   apis?: RestoreSidepanelGroupTabsApis;
   keepFocus?: boolean;
 }
-
-interface RestoreSidepanelGroupTabsResult {
-  createdTabIds: number[];
-  groupingError?: unknown;
-}
-
-const chromeApis: RestoreSidepanelGroupTabsApis = {
-  createTab: properties => createUncountedTab(properties),
-  createWindow: data => createUncountedWindow(data),
-  createGroup: createBrowserTabGroup,
-};
 
 function shouldCreateNewWindow(
   restoreMode: Settings['restoreMode'] | undefined,
@@ -53,41 +38,22 @@ export async function restoreSidepanelGroupTabs({
   group,
   settings,
   currentTabs,
-  apis = chromeApis,
+  apis,
   keepFocus = false,
-}: RestoreSidepanelGroupTabsInput): Promise<RestoreSidepanelGroupTabsResult> {
-  const createdTabIds: number[] = [];
-
-  if (shouldCreateNewWindow(settings.restoreMode, currentTabs) && group.tabs.length > 0) {
-    const restoredWindow = await apis.createWindow({
-      url: group.tabs[0].url,
-      focused: !keepFocus,
-    });
-    const firstTabId = restoredWindow.tabs?.[0]?.id;
-    if (typeof firstTabId === 'number') createdTabIds.push(firstTabId);
-
-    for (let index = 1; index < group.tabs.length; index += 1) {
-      const restoredTab = await apis.createTab({
-        url: group.tabs[index].url,
-        windowId: restoredWindow.id,
-        ...(keepFocus ? { active: false } : {}),
-      });
-      if (typeof restoredTab.id === 'number') createdTabIds.push(restoredTab.id);
-    }
-  } else {
-    for (const tab of group.tabs) {
-      const restoredTab = await apis.createTab({ url: tab.url, ...(keepFocus ? { active: false } : {}) });
-      if (typeof restoredTab.id === 'number') createdTabIds.push(restoredTab.id);
-    }
-  }
-
-  if (settings.tabGroupRestoreMode === 'browserGroups' && createdTabIds.length > 0) {
+}: RestoreSidepanelGroupTabsInput) {
+  const result = await restoreBrowserTabs(group.tabs, {
+    newWindow: shouldCreateNewWindow(settings.restoreMode, currentTabs),
+    focused: !keepFocus,
+    active: keepFocus ? false : undefined,
+    apis,
+  });
+  if (settings.tabGroupRestoreMode === 'browserGroups' && result.createdTabIds.length > 0) {
     try {
-      await apis.createGroup({ tabIds: createdTabIds }, { title: group.name });
+      const groupId = await (apis?.createGroup ?? createBrowserTabGroup)({ tabIds: result.createdTabIds }, { title: group.name });
+      await linkRestoredBrowserGroup(groupId, group);
     } catch (groupingError) {
-      return { createdTabIds, groupingError };
+      return { ...result, groupingError };
     }
   }
-
-  return { createdTabIds };
+  return { ...result, groupingError: undefined };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type MouseEvent } from 'react';
+import { Fragment, useEffect, useState, useRef, type MouseEvent } from 'react';
 import { Plus, Zap, Check, SquareMousePointer, LayersPlus, FileSliders, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
@@ -164,12 +164,22 @@ export function ActionBar({
         : hasSelection
             ? t('sidepanel.actionBar.createGroupWithTabs', { count: selectedTabs.length })
             : t('sidepanel.actionBar.selectTabsFirst');
+    const saveLabel = hasSelection
+        ? t('sidepanel.actionBar.saveTabsToBlueTab', { count: selectedTabs.length })
+        : t('sidepanel.actionBar.selectTabsFirst');
+    const moveLabel = groups.length === 0
+        ? t('sidepanel.actionBar.noGroupsToMoveTo')
+        : hasSelection
+            ? t('sidepanel.actionBar.moveToExistingGroup')
+            : t('sidepanel.actionBar.selectTabsFirst');
 
     return (
         <TooltipProvider delayDuration={300}>
             <div className="flex gap-1.5 px-2 py-2">
+                {/* Keys: without them React turns the round icon buttons into the wide ones,
+                    and their size transition blows "Select" up for a moment. */}
                 {isSelectionMode ? (
-                    <>
+                    <Fragment key="selection">
                         {/* Selection info */}
                         <div className="flex items-center gap-1.5 flex-1 min-w-0">
                             <span className="text-xs text-muted-foreground whitespace-nowrap">
@@ -210,6 +220,7 @@ export function ActionBar({
                             <TooltipTrigger asChild>
                                 <Button
                                     onClick={() => onSaveToBlueTab(selectedTabs)}
+                                    aria-label={saveLabel}
                                     size="sm"
                                     className="h-8 w-8 p-0"
                                     disabled={!hasSelection}
@@ -218,9 +229,7 @@ export function ActionBar({
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                {hasSelection
-                                    ? t('sidepanel.actionBar.saveTabsToBlueTab', { count: selectedTabs.length })
-                                    : t('sidepanel.actionBar.selectTabsFirst')}
+                                {saveLabel}
                             </TooltipContent>
                         </Tooltip>
 
@@ -230,6 +239,7 @@ export function ActionBar({
                                 <TooltipTrigger asChild>
                                     <DropdownMenuTrigger asChild>
                                         <Button
+                                            aria-label={moveLabel}
                                             size="sm"
                                             variant="secondary"
                                             className="h-8 w-8 p-0"
@@ -240,11 +250,7 @@ export function ActionBar({
                                     </DropdownMenuTrigger>
                                 </TooltipTrigger>
                                 <TooltipContent>
-                                    {groups.length === 0
-                                        ? t('sidepanel.actionBar.noGroupsToMoveTo')
-                                        : hasSelection
-                                            ? t('sidepanel.actionBar.moveToExistingGroup')
-                                            : t('sidepanel.actionBar.selectTabsFirst')}
+                                    {moveLabel}
                                 </TooltipContent>
                             </Tooltip>
                             <DropdownMenuContent align="end" className="w-48 max-h-60 overflow-y-auto">
@@ -272,6 +278,7 @@ export function ActionBar({
                             <TooltipTrigger asChild>
                                 <Button
                                     onClick={onToggleSelectionMode}
+                                    aria-label={t('sidepanel.actionBar.done')}
                                     size="sm"
                                     variant="secondary"
                                     className="h-8 w-8 p-0"
@@ -281,9 +288,9 @@ export function ActionBar({
                             </TooltipTrigger>
                             <TooltipContent>{t('sidepanel.actionBar.done')}</TooltipContent>
                         </Tooltip>
-                    </>
+                    </Fragment>
                 ) : (
-                    <>
+                    <Fragment key="normal">
                         {/* Normal Mode */}
                         <Tooltip>
                             <TooltipTrigger asChild>
@@ -334,7 +341,7 @@ export function ActionBar({
                                 {t('sidepanel.actionBar.organizeTooltip')}
                             </TooltipContent>
                         </Tooltip>
-                    </>
+                    </Fragment>
                 )}
             </div>
 

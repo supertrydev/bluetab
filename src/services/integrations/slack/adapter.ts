@@ -1,3 +1,4 @@
+import { redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { Storage } from '../../../utils/storage';
@@ -203,7 +204,8 @@ function formatGroupAsSlackMrkdwn(
 ): string {
   const header = `*${groupName}*`;
   const note = groupNote?.trim();
-  const bullets = tabs.map((tab) => {
+  const bullets = tabs.map((source) => {
+    const tab = redactTabAddress(source);
     const title = tab.title?.trim() || tab.url || 'Untitled tab';
     return `• <${tab.url}|${title}>`;
   });
@@ -265,7 +267,7 @@ async function pushBrainDumpToSlack(
   }
 
   const entryText = (typeof args.text === 'string' && args.text) || entry.text;
-  const tabContext = entry.tabContext;
+  const tabContext = entry.tabContext && redactTabAddress(entry.tabContext);
   const contextSuffix = tabContext?.url
     ? `\n\n_From <${tabContext.url}|${tabContext.title || tabContext.url}>_`
     : '';

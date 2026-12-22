@@ -30,12 +30,15 @@ export interface ImportAnalysis extends ImportDetection {
   backupData?: unknown;
   session?: { windowCount: number; tabCount: number };
   error?: string;
+  errorKey?: 'components.backupStatus.newerFormat' | 'components.backupStatus.invalidBackup' | 'components.backupStatus.fileReadFailed';
 }
 
 interface AnalyzeImportFileOptions {
   fileName: string;
   content: string;
   existingGroups: TabGroup[];
+  fallbackGroupName?: string;
+  reportSkippedBookmarks?: boolean;
   duplicateHandling: Settings['duplicateHandling'];
 }
 
@@ -96,6 +99,8 @@ export function analyzeImportFile({
   content: rawContent,
   existingGroups,
   duplicateHandling,
+  fallbackGroupName,
+  reportSkippedBookmarks,
 }: AnalyzeImportFileOptions): ImportAnalysis {
   // Some tools write a byte order mark first, which JSON.parse rejects.
   const content = rawContent.replace(/^\uFEFF/, '');
@@ -109,9 +114,9 @@ export function analyzeImportFile({
   if (detection.format === 'bluetab-backup') {
     try {
       const backupData = JSON.parse(content);
-      if (isNewerBackupFormat(backupData)) return unsupported(t('components.backupStatus.newerFormat'));
+      if (isNewerBackupFormat(backupData)) return { ...unsupported(t('components.backupStatus.newerFormat')), errorKey: 'components.backupStatus.newerFormat' };
       const session = 'session' in backupData ? parseBackupSession(backupData.session) : undefined;
-      if (session === null && !Array.isArray(backupData.groups)) return unsupported(t('components.backupStatus.invalidBackup'));
+      if (session === null && !Array.isArray(backupData.groups)) return { ...unsupported(t('components.backupStatus.invalidBackup')), errorKey: 'components.backupStatus.invalidBackup' };
       const groups = getBackupGroups(backupData);
       const tabCount = groups.reduce((sum, group) => sum + getTabsArray(group).length, 0);
       const windows = session?.session.windows.filter(window => window.tabs.length > 0);
@@ -139,7 +144,8 @@ export function analyzeImportFile({
 
   if (detection.format === 'bookmark-html') {
     try {
-      const nodes = parseBookmarkHTML(content);
+      const skippedInvalidUrls: string[] = [];
+      const nodes = parseBookmarkHTML(content, reportSkippedBookmarks ? url => skippedInvalidUrls.push(url) : undefined);
       const selectedIds = new Set(collectFolderIds(nodes));
       const groups = convertToTabGroups(
         nodes,
@@ -149,7 +155,7 @@ export function analyzeImportFile({
         duplicateHandling,
       );
 
-      return buildExternalAnalysis(detection, groups, [], duplicateTracker.skippedDuplicates, [
+      return buildExternalAnalysis(detection, groups, skippedInvalidUrls, duplicateTracker.skippedDuplicates, [
         'All bookmark folders in this file will be imported as separate groups.',
       ]);
     } catch {
@@ -173,7 +179,7 @@ export function analyzeImportFile({
 
   const { groups, skippedInvalidUrls } = groupsFromPlainText(
     content,
-    nameFromFile(fileName, 'Imported Tabs'),
+    fallbackGroupName ?? nameFromFile(fileName, 'Imported Tabs'),
     duplicateTracker,
   );
   return buildExternalAnalysis(detection, groups, skippedInvalidUrls, duplicateTracker.skippedDuplicates);
@@ -188,7 +194,7 @@ function buildExternalAnalysis(
 ): ImportAnalysis {
   const tabCount = groups.reduce((sum, group) => sum + group.tabs.length, 0);
   if (tabCount === 0) {
-    return unsupported('No importable tabs were found in this file.');
+    return { ...unsupported('No importable tabs were found in this file.'), skippedInvalidUrls, skippedDuplicates };
   }
 
   return {

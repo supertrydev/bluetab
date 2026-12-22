@@ -1,3 +1,4 @@
+import { defaultQuickSearchSettings, QUICK_SEARCH_ORDER_KEY, QUICK_SEARCH_SETTINGS_KEY } from '@/quick-search/preferences';
 import { SYNCABLE_KEYS } from '@/types/sync';
 import { RSSService } from './rss-service';
 import {
@@ -63,4 +64,19 @@ it('keeps the marker Bluetab 2.2.0 and older use to recognize a backup even when
   expect(analyzeImportFile({
     fileName: 'old-client.json', content: JSON.stringify(file), existingGroups: [], duplicateHandling: 'allow',
   }).format).toBe('bluetab-backup');
+});
+
+it('backs up Quick Search preferences and excludes local learning from backup and Cloud Sync', async () => {
+  const settings = { ...defaultQuickSearchSettings(), links: [], bookmarks: true };
+  const values: Record<string, unknown> = {
+    [QUICK_SEARCH_SETTINGS_KEY]: settings,
+    [QUICK_SEARCH_ORDER_KEY]: { rows: [{ key: 'private ranking sample' }], queries: [] },
+  };
+  (chrome.storage.local.get as jest.Mock).mockImplementation((key, callback) => callback({ [key]: values[key] }));
+  jest.spyOn(RSSService, 'exportBackup').mockResolvedValue({ folders: [], feeds: [], starred: [] });
+  const { savedData } = await collectBackupPayload();
+  const file = JSON.parse(serializeBackupFile(savedData, 100));
+  expect(file.quickSearchSettings).toEqual(settings);
+  expect(file).not.toHaveProperty(QUICK_SEARCH_ORDER_KEY);
+  for (const key of [QUICK_SEARCH_SETTINGS_KEY, QUICK_SEARCH_ORDER_KEY]) expect(SYNCABLE_KEYS).not.toContain(key);
 });

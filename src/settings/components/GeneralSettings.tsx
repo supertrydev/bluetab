@@ -1,3 +1,6 @@
+import {
+    NEW_TAB_BACKGROUNDS, NEW_TAB_FOCUS_OPTIONS, NEW_TAB_SECTIONS, resolveNewTabBackground, resolveNewTabFocus, validateNewTabHome,
+} from '@/config/new-tab';
 import { AlertTriangle, Archive, Globe, Link, MousePointer, Rocket, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToastManager } from '@/components/Toast';
@@ -12,7 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { AUTO_ARCHIVE_DAY_OPTIONS, resolveAutoArchiveDays } from '@/config/auto-archive';
-import { applyLanguagePreference, getLocaleTag, setTimeFormatPreference, type LanguagePreference } from '@/i18n';
+import { getLocaleTag, setTimeFormatPreference, type LanguagePreference } from '@/i18n';
 import { isolateBidi } from '@/i18n/bidi';
 import { formatTime } from '@/i18n/format';
 import { Storage } from '@/utils/storage';
@@ -24,6 +27,7 @@ const TIME_FORMAT_SAMPLE = new Date(2000, 0, 1, 13, 30);
 
 export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionProps) {
     const { t } = useTranslation();
+    const home = validateNewTabHome(settings.newTabHome);
     const { saveSettings, updateSetting } = useSettingsUpdater({ settings, onSettingsChange });
 
     const updateAutoArchive = async (
@@ -46,10 +50,9 @@ export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionP
     const handleLanguageChange = async (value: LanguagePreference) => {
         const updatedSettings = { ...settings, language: value };
         try {
+            // Every open Bluetab page, this one included, reloads in the new language.
             await Storage.set('settings', updatedSettings);
             onSettingsChange(updatedSettings);
-            await applyLanguagePreference(value);
-            ToastManager.getInstance().success({ key: 'language.updated' });
         } catch (error) {
             ToastManager.getInstance().error({
                 key: 'feedback.settingSaveFailed',
@@ -198,6 +201,58 @@ export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionP
                             )}
                         />
                     </div>
+                    {settings.customNewTabEnabled && (
+                        <div className="space-y-2 px-4">
+                            <Label htmlFor="new-tab-focus">{t('settings.general.customNewTab.focus.title')}</Label>
+                            <Select
+                                value={resolveNewTabFocus(home.focus)}
+                                onValueChange={value => updateSetting('newTabHome', { ...home, focus: resolveNewTabFocus(value) })}
+                            >
+                                <SelectTrigger id="new-tab-focus" className="w-full manager-sm:w-64">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {NEW_TAB_FOCUS_OPTIONS.map(value => (
+                                        <SelectItem key={value} value={value}>
+                                            {t(`settings.general.customNewTab.focus.${value}`)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+                    {settings.customNewTabEnabled && (
+                        <fieldset className="px-4">
+                            <legend className="mb-2 text-sm font-medium">{t('settings.general.customNewTab.background.title')}</legend>
+                            <div className="flex flex-wrap gap-3">
+                                {NEW_TAB_BACKGROUNDS.map(name => (
+                                    <label key={name} className="relative cursor-pointer text-center text-xs text-text">
+                                        <input
+                                            type="radio"
+                                            name="new-tab-background"
+                                            className="peer sr-only"
+                                            checked={resolveNewTabBackground(home.background) === name}
+                                            onChange={() => updateSetting('newTabHome', { ...home, background: name })}
+                                        />
+                                        <span
+                                            data-new-tab-background={name}
+                                            className="mb-1.5 block h-[3.25rem] w-20 rounded-md border border-border bg-bg-0 outline-offset-2 outline-primary-text peer-checked:outline peer-checked:outline-2 peer-focus-visible:ring-4 peer-focus-visible:ring-primary-muted"
+                                        />
+                                        {t(`settings.general.customNewTab.background.${name}`)}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+                    )}
+                    {settings.customNewTabEnabled && NEW_TAB_SECTIONS.map(section => (
+                        <label key={section} className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
+                            {t(`settings.general.customNewTab.sections.${section}`)}
+                            <Switch
+                                checked={home[section] !== false}
+                                onCheckedChange={checked => updateSetting('newTabHome', { ...home, [section]: checked })}
+                            />
+                        </label>
+                    ))}
                 </div>
             </div>
 

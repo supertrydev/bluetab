@@ -20,7 +20,8 @@ export interface UseArchivePanelOptions {
  */
 export function useArchivePanel({ groups, setGroups }: UseArchivePanelOptions) {
     const { t } = useTranslation();
-    const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+    const [initialArchiveId, setInitialArchiveId] = useState(() => new URLSearchParams(location.search).get('archive'));
+    const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(initialArchiveId !== null);
     const [selectedGroupsForArchive, setSelectedGroupsForArchive] = useState<string[]>([]);
     const archiveModal = useModal();
     const archiveButton = useRef<HTMLButtonElement>(null);
@@ -86,7 +87,8 @@ export function useArchivePanel({ groups, setGroups }: UseArchivePanelOptions) {
     const ArchiveBrowserModal = (
         <ArchiveModal
             isOpen={isArchiveModalOpen}
-            onClose={() => setIsArchiveModalOpen(false)}
+            onClose={() => { setInitialArchiveId(null); setIsArchiveModalOpen(false); }}
+            initialArchiveId={initialArchiveId || undefined}
             returnFocus={() => archiveButton.current?.focus()}
         />
     );

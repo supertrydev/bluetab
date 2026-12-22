@@ -1,4 +1,5 @@
 /// <reference lib="es2021.intl" />
+import type { AddressFailure } from '@/platform/open-saved-address';
 import { getLocaleTag, t } from '@/i18n';
 import type { BackupSavedData, BackupSection, BackupSessionAction } from '@/types/productivity';
 import { ThemeManager } from '@/utils/theme';
@@ -11,7 +12,7 @@ import { parseBackupSession, restoreBackupSession } from './backup-session';
 export async function importBlueTabBackup(
   data: unknown, sessionAction: BackupSessionAction = 'none',
   { replaceMatching = false, restoreSettings = true } = {},
-): Promise<BackupRestoreResult & { sessionWindowsOpened?: number }> {
+): Promise<BackupRestoreResult & { sessionWindowsOpened?: number; addressFailures?: AddressFailure[] }> {
   if (isNewerBackupFormat(data)) throw new Error(t('components.backupStatus.newerFormat'));
   if (!data || typeof data !== 'object') throw new Error(t('components.backupStatus.invalidBackup'));
   const session = 'session' in data ? parseBackupSession(data.session) : undefined;
@@ -35,7 +36,7 @@ export async function importBlueTabBackup(
     if (restored.updatedGroups) result.updatedGroups = restored.updatedGroups;
     result.groupsImported += restored.groupsAdded;
     result.tabCount += restored.tabsSaved;
-    return { ...result, sessionWindowsOpened: restored.windowsOpened };
+    return { ...result, sessionWindowsOpened: restored.windowsOpened, addressFailures: restored.addressFailures };
   } catch (error) {
     console.warn('[BlueTab][Backup] Could not restore the browser session:', error);
     result.failedSections.push('windows');

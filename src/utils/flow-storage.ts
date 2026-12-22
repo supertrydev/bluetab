@@ -32,328 +32,142 @@ export interface FlowTemplateImportResult extends FlowOperationResult {
 export class FlowStorageService {
     private static readonly STORAGE_KEY = 'flowSettings';
 
-    /**
-     * Get current Flow settings
-     */
-    static async getFlowSettings(): Promise<FlowSettings> {
-        try {
-            const settings = await Storage.get<FlowSettings>(this.STORAGE_KEY);
-            if (!settings) {
-                return getDefaultFlowSettings();
-            }
-            // Ensure all fields exist (migration support)
-            return {
-                ...getDefaultFlowSettings(),
-                ...settings
-            };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to get settings:', error);
-            return getDefaultFlowSettings();
-        }
+    static async getFlowSettings(strict = false): Promise<FlowSettings> {
+        const stored = await Storage.get<FlowSettings>(this.STORAGE_KEY, { throwOnError: strict });
+        return { ...getDefaultFlowSettings(), ...stored };
     }
 
-    /**
-     * Save Flow settings
-     */
-    static async setFlowSettings(settings: FlowSettings): Promise<FlowOperationResult> {
+    private static async change(edit: (settings: FlowSettings) => void): Promise<FlowOperationResult> {
         try {
-            await Storage.set(this.STORAGE_KEY, settings);
+            await Storage.atomicUpdate<FlowSettings>(this.STORAGE_KEY, current => {
+                const next = { ...getDefaultFlowSettings(), ...current };
+                edit(next);
+                return next;
+            }, null, { throwOnError: true });
             return { success: true };
         } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to save settings:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to save settings'
-            };
+            return { success: false, error: String(error) };
         }
     }
 
-    /**
-     * Get all Flow rules
-     */
-    static async getRules(): Promise<FlowRule[]> {
-        const settings = await this.getFlowSettings();
-        return settings.rules;
+    static async getRules() {
+        return (await this.getFlowSettings()).rules;
     }
 
-    /**
-     * Get enabled Flow rules, sorted by priority
-     */
-    static async getEnabledRules(): Promise<FlowRule[]> {
-        const rules = await this.getRules();
-        return rules
-            .filter(rule => rule.enabled)
-            .sort((a, b) => a.priority - b.priority);
+    static async getEnabledRules() {
+        return (await this.getRules()).filter(rule => rule.enabled).sort((a, b) => a.priority - b.priority);
     }
 
-    /**
-     * Get a single rule by ID
-     */
-    static async getRule(ruleId: string): Promise<FlowRule | null> {
-        const rules = await this.getRules();
-        return rules.find(rule => rule.id === ruleId) || null;
+    static async getRule(ruleId: string) {
+        return (await this.getRules()).find(rule => rule.id === ruleId) ?? null;
     }
 
-    /**
-     * Create a new Flow rule
-     */
     static async createRule(
-        ruleData: Omit<FlowRule, 'id' | 'created' | 'modified'>
+        data: Omit<FlowRule, 'id' | 'created' | 'modified'>,
+        afterId?: string,
     ): Promise<FlowRuleCreateResult> {
-        try {
-            const settings = await this.getFlowSettings();
-            const now = Date.now();
-
-            const newRule: FlowRule = {
-                ...ruleData,
-                id: crypto.randomUUID(),
-                created: now,
-                modified: now,
-                triggerCount: 0
-            };
-
-            settings.rules.push(newRule);
-            await this.setFlowSettings(settings);
-
-            return { success: true, ruleId: newRule.id, rule: newRule };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to create rule:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to create rule'
-            };
-        }
+        const now = Date.now();
+        const rule = { ...data, id: crypto.randomUUID(), created: now, modified: now, triggerCount: 0 };
+        const result = await this.change(({ rules }) => {
+            rules.sort((a, b) => a.priority - b.priority);
+            const after = rules.findIndex(item => item.id === afterId);
+            rules.splice(after < 0 ? rules.length : after + 1, 0, rule);
+            rules.forEach((item, index) => { item.priority = index; });
+        });
+        return result.success ? { ...result, rule, ruleId: rule.id } : result;
     }
 
-    /**
-     * Update an existing Flow rule
-     */
-    static async updateRule(
-        ruleId: string,
-        updates: Partial<Omit<FlowRule, 'id' | 'created'>>
-    ): Promise<FlowOperationResult> {
-        try {
-            const settings = await this.getFlowSettings();
-            const ruleIndex = settings.rules.findIndex(rule => rule.id === ruleId);
-
-            if (ruleIndex === -1) {
-                return { success: false, error: 'Rule not found' };
-            }
-
-            settings.rules[ruleIndex] = {
-                ...settings.rules[ruleIndex],
-                ...updates,
-                modified: Date.now()
-            };
-
-            await this.setFlowSettings(settings);
-            return { success: true };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to update rule:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to update rule'
-            };
-        }
+    static updateRule(id: string, updates: Partial<Omit<FlowRule, 'id' | 'created'>>) {
+        return this.change(({ rules }) => {
+            const rule = rules.find(item => item.id === id);
+            if (!rule) throw new Error('Rule not found');
+            Object.assign(rule, updates, { modified: Date.now() });
+        });
     }
 
-    /**
-     * Delete a Flow rule
-     */
-    static async deleteRule(ruleId: string): Promise<FlowOperationResult> {
-        try {
-            const settings = await this.getFlowSettings();
-            const initialLength = settings.rules.length;
-
-            settings.rules = settings.rules.filter(rule => rule.id !== ruleId);
-
-            if (settings.rules.length === initialLength) {
-                return { success: false, error: 'Rule not found' };
-            }
-
-            await this.setFlowSettings(settings);
-            return { success: true };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to delete rule:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to delete rule'
-            };
-        }
+    static deleteRule(id: string) {
+        return this.change(({ rules }) => {
+            const index = rules.findIndex(item => item.id === id);
+            if (index < 0) throw new Error('Rule not found');
+            rules.splice(index, 1);
+        });
     }
 
-    /**
-     * Toggle rule enabled state
-     */
-    static async toggleRule(ruleId: string, enabled: boolean): Promise<FlowOperationResult> {
-        return this.updateRule(ruleId, { enabled });
+    static toggleRule(id: string, enabled: boolean) {
+        return this.updateRule(id, { enabled });
     }
 
-    /**
-     * Reorder rules by setting priorities
-     */
-    static async reorderRules(ruleIds: string[]): Promise<FlowOperationResult> {
-        try {
-            const settings = await this.getFlowSettings();
-
-            // Update priorities based on new order
-            ruleIds.forEach((ruleId, index) => {
-                const rule = settings.rules.find(r => r.id === ruleId);
-                if (rule) {
-                    rule.priority = index;
-                    rule.modified = Date.now();
-                }
+    static reorderRules(ids: string[]) {
+        return this.change(settings => {
+            const byId = new Map(settings.rules.map(rule => [rule.id, rule]));
+            if (ids.length !== settings.rules.length || new Set(ids).size !== ids.length) throw new Error('Rules changed');
+            settings.rules = ids.map((id, priority) => {
+                const rule = byId.get(id);
+                if (!rule) throw new Error('Rules changed');
+                return rule.priority === priority ? rule : { ...rule, priority, modified: Date.now() };
             });
-
-            // Sort by priority
-            settings.rules.sort((a, b) => a.priority - b.priority);
-
-            await this.setFlowSettings(settings);
-            return { success: true };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to reorder rules:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to reorder rules'
-            };
-        }
+        });
     }
 
-    /**
-     * Import rules from a template
-     */
     static async importTemplate(template: FlowTemplate): Promise<FlowTemplateImportResult> {
-        try {
-            const settings = await this.getFlowSettings();
+        const ruleIds: string[] = [];
+        const result = await this.change(({ rules }) => {
             const now = Date.now();
-            const ruleIds: string[] = [];
-
-            // Get highest current priority
-            const maxPriority = settings.rules.length > 0
-                ? Math.max(...settings.rules.map(r => r.priority))
-                : -1;
-
-            template.rules.forEach((ruleData, index) => {
-                const newRule: FlowRule = {
-                    ...ruleData,
-                    id: crypto.randomUUID(),
-                    created: now,
-                    modified: now,
-                    isTemplate: true,
-                    templateId: template.id,
-                    priority: maxPriority + 1 + index,
-                    triggerCount: 0
-                };
-                settings.rules.push(newRule);
-                ruleIds.push(newRule.id);
-            });
-
-            await this.setFlowSettings(settings);
-
-            return {
-                success: true,
-                rulesCreated: template.rules.length,
-                ruleIds
-            };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to import template:', error);
-            return {
-                success: false,
-                rulesCreated: 0,
-                ruleIds: [],
-                error: error instanceof Error ? error.message : 'Failed to import template'
-            };
-        }
-    }
-
-    /**
-     * Check if a template is already imported
-     */
-    static async isTemplateImported(templateId: string): Promise<boolean> {
-        const rules = await this.getRules();
-        return rules.some(rule => rule.templateId === templateId);
-    }
-
-    /**
-     * Remove all rules from a template
-     */
-    static async removeTemplateRules(templateId: string): Promise<FlowOperationResult> {
-        try {
-            const settings = await this.getFlowSettings();
-            settings.rules = settings.rules.filter(rule => rule.templateId !== templateId);
-            await this.setFlowSettings(settings);
-            return { success: true };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to remove template rules:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to remove template rules'
-            };
-        }
-    }
-
-    /**
-     * Toggle Flow master switch
-     */
-    static async toggleFlow(enabled: boolean): Promise<FlowOperationResult> {
-        try {
-            const settings = await this.getFlowSettings();
-            settings.enabled = enabled;
-            await this.setFlowSettings(settings);
-            return { success: true };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to toggle Flow:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to toggle Flow'
-            };
-        }
-    }
-
-    /**
-     * Update execution statistics
-     */
-    static async updateStats(processedCount: number): Promise<void> {
-        try {
-            const settings = await this.getFlowSettings();
-            settings.executionCount += processedCount;
-            settings.lastExecuted = Date.now();
-            await this.setFlowSettings(settings);
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to update stats:', error);
-        }
-    }
-
-    /**
-     * Increment trigger count for a rule
-     */
-    static async incrementRuleTrigger(ruleId: string): Promise<void> {
-        try {
-            const settings = await this.getFlowSettings();
-            const rule = settings.rules.find(r => r.id === ruleId);
-            if (rule) {
-                rule.triggerCount = (rule.triggerCount || 0) + 1;
-                rule.lastTriggered = Date.now();
-                await this.setFlowSettings(settings);
+            let priority = rules.reduce((max, rule) => Math.max(max, rule.priority), -1);
+            for (const data of template.rules) {
+                const id = crypto.randomUUID();
+                rules.push({ ...data, id, created: now, modified: now, isTemplate: true,
+                    templateId: template.id, priority: ++priority, triggerCount: 0 });
+                ruleIds.push(id);
             }
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to increment trigger:', error);
-        }
+        });
+        return { ...result, rulesCreated: result.success ? ruleIds.length : 0, ruleIds: result.success ? ruleIds : [] };
     }
 
-    /**
-     * Clear all Flow data
-     */
-    static async clearAll(): Promise<FlowOperationResult> {
-        try {
-            await Storage.remove(this.STORAGE_KEY);
-            return { success: true };
-        } catch (error) {
-            console.error('[BlueTab][FlowStorage] Failed to clear all:', error);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'Failed to clear Flow data'
-            };
-        }
+    static async isTemplateImported(id: string) {
+        return (await this.getRules()).some(rule => rule.templateId === id);
+    }
+
+    static removeTemplateRules(id: string) {
+        return this.change(settings => { settings.rules = settings.rules.filter(rule => rule.templateId !== id); });
+    }
+
+    static toggleFlow(enabled: boolean) {
+        return this.change(settings => { settings.enabled = enabled; });
+    }
+
+    static showRuleTest(show: boolean) {
+        return this.change(settings => { settings.showRuleTest = show; });
+    }
+
+    static async updateStats(processedCount: number, matches: string[] = []): Promise<void> {
+        const counts = new Map<string, number>();
+        for (const id of matches) counts.set(id, (counts.get(id) ?? 0) + 1);
+        const result = await this.change(settings => {
+            const now = Date.now();
+            if (processedCount) {
+                settings.executionCount += processedCount;
+                settings.lastExecuted = now;
+            }
+            for (const rule of settings.rules) {
+                const count = counts.get(rule.id);
+                if (!count) continue;
+                rule.triggerCount = (rule.triggerCount ?? 0) + count;
+                rule.lastTriggered = now;
+            }
+        });
+        if (!result.success) console.error('[Bluetab] Flow stats:', result.error);
+    }
+
+    static incrementRuleTrigger(ruleId: string) {
+        return this.updateStats(0, [ruleId]);
+    }
+
+    static clearAll() {
+        return this.change(settings => {
+            delete settings.showRuleTest;
+            delete settings.lastExecuted;
+            Object.assign(settings, getDefaultFlowSettings());
+        });
     }
 }

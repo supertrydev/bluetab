@@ -1,3 +1,4 @@
+import { formatReminderWhen } from '@/utils/reminder-display';
 import { getLocaleTag, getTimeFormatPreference, t } from './index';
 
 function toDate(value: number | Date): Date {
@@ -176,16 +177,6 @@ export function formatFutureRelativeTime(timestamp: number, now = Date.now()): s
 }
 
 export function formatReminderAbsoluteTime(timestamp: number, now = new Date()): string {
-  const date = new Date(timestamp);
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-
-  if (isSameDay(date, now)) {
-    return t('time.todayAt', { time: formatTime(date) });
-  }
-  if (isSameDay(date, tomorrow)) {
-    return t('time.tomorrowAt', { time: formatTime(date) });
-  }
-
-  return `${formatDate(date, { month: 'short', day: 'numeric' })} ${formatTime(date)}`;
+  return formatReminderWhen(timestamp, now, formatTime, date => formatDate(date, { month: 'short', day: 'numeric' }),
+    time => t('time.todayAt', { time }), time => t('time.tomorrowAt', { time }));
 }

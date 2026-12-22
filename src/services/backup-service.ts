@@ -1,3 +1,4 @@
+import type { AddressFailure } from '@/platform/open-saved-address';
 import { restoreBackupSession } from './backup-session';
 import { isBrowserInternalUrl } from '@/platform/extension-platform';
 import { ALARM_NAMES } from '@/config/alarms';
@@ -149,7 +150,7 @@ export class BackupService {
     mode: 'window' | 'group' | 'savedData',
     restoreSettings = false,
     { replaceMatching = false } = {},
-  ): Promise<(BackupSnapshot & { restoreResult?: BackupRestoreResult }) | undefined> {
+  ): Promise<(BackupSnapshot & { restoreResult?: BackupRestoreResult; addressFailures?: AddressFailure[] }) | undefined> {
     const snapshots = await Storage.get<BackupSnapshot[]>('sessionBackups', { throwOnError: true }) ?? [];
     const snapshot = snapshots.find(item => item.id === snapshotId);
     if (!snapshot) return undefined;
@@ -166,10 +167,10 @@ export class BackupService {
       }
     }
 
-    if (mode !== 'savedData') {
-      await restoreBackupSession({ capturedAt: snapshot.timestamp, windows: snapshot.windows }, mode);
-    }
-    return { ...snapshot, restoreResult };
+    const session = mode !== 'savedData'
+      ? await restoreBackupSession({ capturedAt: snapshot.timestamp, windows: snapshot.windows }, mode)
+      : undefined;
+    return { ...snapshot, restoreResult, addressFailures: session?.addressFailures };
   }
 
   /**

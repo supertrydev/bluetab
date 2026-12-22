@@ -79,7 +79,7 @@ describe('popup, options, feeds, and flow RTL presentation contract', () => {
     expect(stats).toContain('<bdi');
     expect(stats).toContain("'start-0' : 'end-0'");
 
-    expect(source('flow/main.tsx')).toContain('<bdi dir="auto">{rule.name}</bdi>');
+    expect(source('flow/RuleList.tsx')).toContain('<bdi dir="auto">{rule.name}</bdi>');
     expect(source('flow/main.tsx')).toContain('<bdi dir="auto">{template.name}</bdi>');
     expect(source('flow/FlowProposalModal.tsx')).toContain('<bdi dir="auto">{editedProposal.name}</bdi>');
     expect(source('flow/FlowProposalModal.tsx')).toContain('dir="ltr"');

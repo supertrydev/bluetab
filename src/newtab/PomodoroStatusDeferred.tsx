@@ -1,30 +1,14 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy } from 'react';
 
 const LazyPomodoroStatus = lazy(async () => {
-  const module = await import('@/components/PomodoroStatus');
+  const [module] = await Promise.all([
+    import('@/components/PomodoroStatus'),
+    import('@/i18n').then(({ initI18n }) => initI18n()),
+  ]);
   return { default: module.PomodoroStatus };
 });
 
+/** Loads the timer bar and the full translations only while a timer runs. */
 export function PomodoroStatusDeferred() {
-  const [shouldRender, setShouldRender] = useState(false);
-
-  useEffect(() => {
-    const frameId = window.requestAnimationFrame(() => {
-      setShouldRender(true);
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frameId);
-    };
-  }, []);
-
-  if (!shouldRender) {
-    return null;
-  }
-
-  return (
-    <Suspense fallback={null}>
-      <LazyPomodoroStatus />
-    </Suspense>
-  );
+  return <Suspense fallback={null}><LazyPomodoroStatus /></Suspense>;
 }

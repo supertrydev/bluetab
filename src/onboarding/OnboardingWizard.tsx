@@ -1,3 +1,4 @@
+import { isolateBidi } from '@/i18n/bidi';
 /**
  * @module onboarding/OnboardingWizard
  *
@@ -6,7 +7,7 @@
  *       or advanced features like Pomodoro and Focus Mode.
  *
  * WHAT: Multi-step wizard with core steps for welcome, sidepanel,
- *       saving, Brain Dump, floating button access, organization, and done;
+ *       saving, optional import, Brain Dump, floating button access, organization, and done;
  *       plus an optional 5-step extended flow (Pomodoro, Focus, Reminders,
  *       Stats, Sync). Progress dots, forward/back navigation, and skip-at-any-step.
  *
@@ -19,6 +20,7 @@
  *       Does not re-open if onboarding_state.completed is already true.
  */
 
+import { ImportStep } from './ImportStep';
 import { FocusQuestions } from './FocusQuestions';
 import { applyFocusPreferences, type FocusPreferences } from './focus-preferences';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -27,6 +29,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles,
   Save,
+  Upload,
   FolderOpen,
   Brain,
   AppWindow,
@@ -265,6 +268,7 @@ function OrganizeContent() {
           </div>
         </div>
       </div>
+      <p className="text-sm text-muted-foreground">{t('onboarding.organize.quickSearch', { shortcut: isolateBidi('Alt+K', 'ltr') })}</p>
     </div>
   );
 }
@@ -405,6 +409,13 @@ function buildCoreSteps(
       description: t('onboarding.save.description'),
       icon: Save,
       content: <SaveContent />,
+    },
+    {
+      id: 'import',
+      title: t('onboarding.importStep.title'),
+      description: t('onboarding.importStep.description'),
+      icon: Upload,
+      content: <ImportStep />,
     },
     {
       id: 'brain-dump',

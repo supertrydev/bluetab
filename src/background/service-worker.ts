@@ -1,3 +1,9 @@
+import { removeInvalidGroupProjects } from '@/services/group-project-cleanup';
+import { resolveNewTabFocus, type NewTabFocus } from '@/config/new-tab';
+import { openCustomNewTab, replacingNewTab } from './replace-new-tab';
+import { registerQuickSearch, toggleQuickSearch } from '@/quick-search/background';
+import { RESTORE_FAILURE_KEY_PREFIX, tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
+import { restoreBrowserTabs } from '@/services/restore-browser-tabs';
 import { createUncountedTab } from '@/services/stats-service';
 import { showSaveNotification } from '@/services/save-notification';
 import { markManagerWelcomePending } from '@/services/manager-welcome';
@@ -36,10 +42,11 @@ if (typeof (globalThis as { window?: unknown }).window === 'undefined') {
 
 import { Storage } from '../utils/storage';
 import { getBrainDumpPresentation } from './brain-dump-presentation';
+import { openBrainDumpOnOwnPage } from '@/services/own-page-brain-dump';
 import { formatTime, getLocaleWeekInfo } from '@/i18n/format';
 import { getLanguageDirection, initI18n, t as translate } from '@/i18n';
+import { formatRelativeTime } from '@/utils/format-time';
 import { normalizeUrl } from '../utils/normalize';
-import { deduplicateTabs, filterDuplicatesBySettings } from '../utils/dedupe';
 import { getDefaultSettings } from '../utils/sorting';
 import { AuthService } from '../services/auth-service';
 import { getAccessToken } from '../utils/auth-state';
@@ -75,9 +82,10 @@ import { AutoSuspendService } from '../services/auto-suspend-service';
 import { ENABLE_READINGS } from '../config/feature-flags';
 import { AdhdTabActivityTracker } from './adhd-activity-tracker';
 import { ADHDService } from '../services/adhd-service';
-import { BrainDumpService, skipsConfiguredRouting } from '../services/brain-dump-service';
+import { BrainDumpService, InvalidNoteReminderTime, skipsConfiguredRouting } from '../services/brain-dump-service';
 import { getBrainDumpSiteMatchForUrl } from '../services/brain-dump-site-indicator';
-import { openRelatedBrainDump } from '../services/brain-dump-focus';
+import type { NoteReminderTiming } from '../utils/reminder-presets';
+import { isSidePanelInManager, openBrainDumpNote, openRelatedBrainDump } from '../services/brain-dump-focus';
 import { AIPageSummaryError, AIPageSummaryService } from '../services/ai-page-summary-to-dump';
 import { KillSwitchService } from '../services/kill-switch-service';
 import { VisibleTabLimitService, isHiddenGroupTitle, onHiddenGroupUserExpanded, forgetRemovedGroup } from '../services/visible-tab-limit-service';
@@ -86,7 +94,6 @@ import { ensureReason as ensureOffscreenReason } from '../services/offscreen-man
 import { IS_FIREFOX } from '../platform/browser-target';
 import {
     configureToolbar,
-    isBrowserNewTabUrl,
     openSidePanel,
     playBundledSound,
     RESTRICTED_STORE_HOSTS,
@@ -106,7 +113,7 @@ import {
     shouldCloseTabsAfterSaving,
 } from '../services/save-current-window-tabs';
 import { saveLinkToBlueTab } from '../services/save-link-to-bluetab';
-import { addTabToExistingGroup } from '../services/saved-tab-actions';
+import { addTabToExistingGroup, addBrowserTabsToExistingGroup, unchangedBrowserTabs } from '../services/saved-tab-actions';
 import type { TabGroup, TabItem, Settings, Project } from '../types/models';
 import type { FocusSettings, HardFocusState, PomodoroSettings, PomodoroState, Reminder, ReminderSettings } from '../types/productivity';
 import type { ADHDSettings as ADHDSettingsType } from '../types/adhd';
@@ -212,6 +219,7 @@ async function getFloatingButtonPresentation() {
             // The content script cannot run i18next; it swaps __N__ for the count.
             relatedDumpMore: translate('components.floatingButton.relatedDumpMore', { n: '__N__' }),
             relatedDumpOpen: translate('components.floatingButton.relatedDumpOpen'),
+            relatedDumpList: translate('components.floatingButton.relatedDumpList'),
             summarizeProblem: translate('components.floatingButton.summarizeProblem'),
         },
     };
@@ -247,17 +255,20 @@ async function notifyFloatingButtonSettings(settings?: Settings | null): Promise
 
 async function getFloatingButtonDumpMatch(pageUrl: string): Promise<{
     hasRelatedDump: boolean;
-    relatedDumpPreview: string;
+    relatedDumpNotes: { entryId: string; text: string; when: string }[];
     relatedDumpCount: number;
 }> {
     const [prefs, match] = await Promise.all([
         BrainDumpService.getPrefs(),
         getBrainDumpSiteMatchForUrl(pageUrl),
+        initI18n(),
     ]);
     const show = prefs?.enabled !== false && prefs?.linkedPageIndicatorEnabled !== false && match.count > 0;
     return {
         hasRelatedDump: show,
-        relatedDumpPreview: show ? match.preview : '',
+        relatedDumpNotes: show ? match.notes.map(({ entryId, text, time }) => ({
+            entryId, text, when: time === undefined ? '' : formatRelativeTime(time),
+        })) : [],
         relatedDumpCount: show ? match.count : 0,
     };
 }
@@ -396,7 +407,8 @@ async function saveBrainDumpEntryWithRouting(options: {
     destinationOverride?: BrainDumpDestinationOverride;
     calendarStartIso?: string;
     calendarDurationMinutes?: number;
-}): Promise<void> {
+    reminder?: NoteReminderTiming;
+}): Promise<boolean> {
     const dest = options.destinationOverride;
     const unavailableMessage = dest
         ? getIntegrationUnavailableMessage(dest.integrationId)
@@ -405,17 +417,15 @@ async function saveBrainDumpEntryWithRouting(options: {
         throw new Error(unavailableMessage);
     }
 
-    const inboxAfter = await BrainDumpService.add({
+    const { entries: inboxAfter, reminderMissing } = await BrainDumpService.capture({
         text: options.text,
         tabContext: options.tabContext,
         skipConfiguredRouting: skipsConfiguredRouting(dest),
-    });
+    }, options.reminder);
 
     if (dest && dest.integrationId && dest.accountId) {
         try {
-            const existing = await BrainDumpService.getPrefs();
             await BrainDumpService.setPrefs({
-                ...existing,
                 destinationOverride: {
                     integrationId: dest.integrationId,
                     accountId: dest.accountId,
@@ -461,17 +471,17 @@ async function saveBrainDumpEntryWithRouting(options: {
                 console.debug('[BlueTab][BrainDump] integration dispatch failed', err);
             }
         });
-        return;
+        return reminderMissing;
     }
 
     if (dest === null) {
         try {
-            const existing = await BrainDumpService.getPrefs();
-            await BrainDumpService.setPrefs({ ...existing, destinationOverride: null });
+            await BrainDumpService.setPrefs({ destinationOverride: null });
         } catch {
             // best-effort
         }
     }
+    return reminderMissing;
 }
 
 async function enforceHardFocusOnUrlChange(tabId: number, nextUrl?: string): Promise<void> {
@@ -974,7 +984,7 @@ chrome.notifications.onButtonClicked?.addListener(async (notificationId, buttonI
             // Pomodoro notifications are informational; just clear
             await chrome.notifications.clear(notificationId);
         } else if (notificationId.startsWith('reminder-')) {
-            const reminderId = notificationId.replace('reminder-', '');
+            const reminderId = ReminderService.idFromNotification(notificationId);
             if (buttonIndex === 0) {
                 // Snooze 15 minutes
                 await ReminderService.snooze(reminderId, 15);
@@ -999,11 +1009,7 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
         if (notificationId.startsWith('pomodoro-')) {
             await chrome.notifications.clear(notificationId);
         } else if (notificationId.startsWith('reminder-')) {
-            const reminderId = notificationId.replace('reminder-', '');
-            console.log('[BlueTab][Reminder] Clicked, dismissing:', reminderId);
-            // Tabs are already opened by handleFired; just dismiss the reminder
-            await ReminderService.dismiss(reminderId);
-            await chrome.notifications.clear(notificationId);
+            await ReminderService.handleNotificationClick(notificationId, openBrainDumpNote);
         } else if (notificationId.startsWith('rss-')) {
             const meta = await getRssNotificationMeta(notificationId);
             if (meta?.type === 'single' && meta.link) {
@@ -1074,6 +1080,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.action === 'brain-dump:save') {
         trackUpdateWork(() => saveBrainDumpEntryWithRouting({
             text: String(message.text ?? ''),
+            reminder: message.reminder,
             tabContext: message.tabContext,
             destinationOverride: message.destinationOverride as BrainDumpDestinationOverride,
             calendarStartIso: typeof message.calendarStartIso === 'string' ? message.calendarStartIso : undefined,
@@ -1081,10 +1088,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 ? message.calendarDurationMinutes
                 : undefined,
         }))
-            .then(() => sendResponse({ success: true }))
-            .catch((err: unknown) =>
-                sendResponse({ success: false, error: err instanceof Error ? err.message : String(err) }),
-            );
+            .then(reminderMissing => sendResponse({ success: true, reminderMissing }))
+            .catch((err: unknown) => sendResponse(err instanceof InvalidNoteReminderTime
+                ? { success: false, code: 'invalid_reminder_time' }
+                : { success: false, error: err instanceof Error ? err.message : String(err) }));
         return true; // async response
     }
 
@@ -1120,8 +1127,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     html: typeof message.html === 'string' ? message.html : undefined,
                 });
 
-                await saveBrainDumpEntryWithRouting({
+                const reminderMissing = await saveBrainDumpEntryWithRouting({
                     text: result.summary,
+                    reminder: message.reminder,
                     tabContext: message.tabContext,
                     destinationOverride: message.destinationOverride as BrainDumpDestinationOverride,
                     calendarStartIso: typeof message.calendarStartIso === 'string' ? message.calendarStartIso : undefined,
@@ -1130,8 +1138,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                         : undefined,
                 });
 
-                sendResponse({ success: true, summary: result.summary });
+                sendResponse({ success: true, summary: result.summary, reminderMissing });
             } catch (error) {
+                if (error instanceof InvalidNoteReminderTime) {
+                    sendResponse({ success: false, code: 'invalid_reminder_time' });
+                    return;
+                }
                 await notifyAiPageSummaryFailure(error);
                 sendResponse({
                     success: false,
@@ -1191,9 +1203,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.action === 'brain-dump:set-prefs') {
         void (async () => {
             try {
-                const existing = await BrainDumpService.getPrefs();
-                const next = { ...existing, tabContextDefault: !!message.tabContextDefault };
-                await BrainDumpService.setPrefs(next);
+                await BrainDumpService.setPrefs({ tabContextDefault: !!message.tabContextDefault });
                 sendResponse({ success: true });
             } catch (err: unknown) {
                 sendResponse({ success: false, error: err instanceof Error ? err.message : String(err) });
@@ -1235,6 +1245,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 floatingButtonPosition: settings.floatingButtonPosition ?? 'bottom-right',
                 floatingButtonConfirmSaveAll: settings.floatingButtonConfirmSaveAll ?? true,
                 showSidePanelInManager: settings.showSidePanelInManager === true,
+                theme: settings.theme,
                 canSummarizePageToDump,
                 ...dumpMatch,
                 floatingButtonTitles: floatingButtonPresentation.titles,
@@ -1249,16 +1260,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         getFloatingButtonDumpMatch(typeof message.pageUrl === 'string' ? message.pageUrl : '')
             .then((dumpMatch) => sendResponse(dumpMatch))
             .catch(() => {
-                sendResponse({ hasRelatedDump: false, relatedDumpPreview: '', relatedDumpCount: 0 });
+                sendResponse({ hasRelatedDump: false, relatedDumpNotes: [], relatedDumpCount: 0 });
             });
         return true;
     }
 
     if (message.type === 'OPEN_SIDEPANEL_BRAIN_DUMP' && sender.tab?.url) {
-        const openManager = message.showSidePanelInManager === true
-            ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false })
-            : undefined;
-        openRelatedBrainDump(sender.tab, openSidePanel, openManager)
+        const tab = sender.tab;
+        const open = (inManager: boolean) => openRelatedBrainDump(tab, openSidePanel,
+            inManager ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false }) : undefined,
+            typeof message.entryId === 'string' ? message.entryId : undefined);
+        // Chrome accepts the click only if the panel opens at once.
+        (IS_FIREFOX ? isSidePanelInManager(tab.windowId).then(open) : open(message.showSidePanelInManager === true))
             .then(() => sendResponse({ success: true }))
             .catch((error: unknown) => {
                 console.warn('[BlueTab][FloatingButton] Could not open related Brain Dump:', error);
@@ -1479,30 +1492,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 });
 
-// Intercept new tab pages and redirect to BlueTab (avoids Brave's NTP footer)
-chrome.tabs.onCreated.addListener(async (tab) => {
-    // Check if custom new tab is enabled
-    const settings = await Storage.getSettings();
-    if (!settings.customNewTabEnabled) {
-        return; // Don't intercept if disabled
-    }
+// Read the opening preference once per worker lifetime, then follow storage changes.
+type NewTabOpenMode = NewTabFocus | false;
+let newTabOpenMode: NewTabOpenMode | undefined;
+let newTabSettingsRead: Promise<NewTabOpenMode> | undefined;
 
-    // Check multiple URL patterns that indicate a new tab
-    // IMPORTANT: Don't intercept extension pages or other valid URLs
-    // Firefox has no pendingUrl: every tab (also links opened in a new tab)
-    // starts as about:blank there, so only about:newtab/about:home count.
-    const isNewTab = isBrowserNewTabUrl(tab.pendingUrl) ||
-        isBrowserNewTabUrl(tab.url) ||
-        (!IS_FIREFOX && tab.url === 'about:blank' && !tab.pendingUrl);
+function readNewTabOpenMode(settings?: Partial<Settings>): NewTabOpenMode {
+    return settings?.customNewTabEnabled === true ? resolveNewTabFocus(settings.newTabHome?.focus) : false;
+}
 
-    if (tab.id && isNewTab) {
-        const bluetabUrl = chrome.runtime.getURL('src/newtab/index.html');
-        try {
-            await chrome.tabs.update(tab.id, { url: bluetabUrl });
-        } catch (error) {
-            console.error('Failed to update new tab:', error);
-        }
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.settings) {
+        newTabOpenMode = readNewTabOpenMode(changes.settings.newValue);
     }
+});
+function getNewTabOpenMode() {
+    if (newTabOpenMode !== undefined) return newTabOpenMode;
+    return newTabSettingsRead ??= chrome.storage.local.get('settings')
+        .then(({ settings }) => newTabOpenMode ??= readNewTabOpenMode(settings))
+        .catch(() => { newTabSettingsRead = undefined; return false; });
+}
+
+chrome.tabs.onCreated.addListener(tab => {
+    void trackUpdateWork(() => openCustomNewTab(tab, getNewTabOpenMode));
 });
 
 // Phase 9 — Brain Dump restricted-page URL set. Matches chrome://,
@@ -1533,6 +1545,8 @@ async function handleBrainDumpCommand(clickedTab?: chrome.tabs.Tab): Promise<voi
 
     const tab = clickedTab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab?.id) return;
+
+    if (await openBrainDumpOnOwnPage(tab)) return;
 
     if (isBrainDumpRestricted(tab.url)) {
         // Restricted-page fallback (09-CONTEXT.md locked): surface a toast
@@ -1609,7 +1623,28 @@ async function saveSelectedTextToBrainDump(
     }
 }
 
-chrome.commands.onCommand.addListener(command => trackUpdateWork(async () => {
+registerQuickSearch(trackUpdateWork, {
+    saveAll: saveAllTabsInWindow,
+    saveTab: tab => saveThisTab(tab, true),
+    saveLeft: tab => saveTabsToLeft(tab, true),
+    saveRight: tab => saveTabsToRight(tab, true),
+    saveOthers: tab => saveAllOtherTabs(tab, true),
+    saveToGroup: (tab, groupId) => addCurrentTabToExistingGroup(tab, groupId, true),
+    saveLink: saveLinkToNewGroup,
+    restoreLast: restoreLastGroup,
+    noteAttachment: async tab => (await BrainDumpService.getPrefs()).tabContextDefault && !isBrainDumpRestricted(tab.url)
+        ? tab.url : undefined,
+    capture: async (text, tab, detached) => {
+        const prefs = await BrainDumpService.getPrefs();
+        if (!prefs.enabled || tab.incognito) throw new Error('Brain Dump unavailable');
+        const tabContext = !detached && prefs.tabContextDefault && tab.url && !isBrainDumpRestricted(tab.url)
+            ? { url: tab.url, title: tab.title || tab.url, favicon: tab.favIconUrl }
+            : undefined;
+        await saveBrainDumpEntryWithRouting({ text, tabContext });
+    },
+});
+
+chrome.commands.onCommand.addListener((command, tab) => trackUpdateWork(async () => {
     switch (command) {
         case 'save-all-tabs':
             await saveAllTabs();
@@ -1626,6 +1661,9 @@ chrome.commands.onCommand.addListener(command => trackUpdateWork(async () => {
             break;
         case 'open-manager':
             await openBlueTabManager();
+            break;
+        case 'quick-search':
+            await toggleQuickSearch(tab);
             break;
         case 'brain-dump':
             await handleBrainDumpCommand();
@@ -1907,6 +1945,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     ensureCoreAlarms();
     if (details.reason === 'update') {
         await resetStaleIntegrationReauthFlags();
+        await removeInvalidGroupProjects().catch(error => console.warn('[Bluetab] Group cleanup failed:', error));
     }
     await ensureFloatingButtonRegistered();
     await scheduleMcpSnapshotRefresh('runtime-installed');
@@ -2100,6 +2139,7 @@ chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {
 });
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
+    if (replacingNewTab(activeInfo.windowId)) return;
     // Phase 12 — VTL: activation may trigger tab movement out of H:* (non-displacing).
     try {
         const adhd = await ADHDService.getSettings();
@@ -2163,6 +2203,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
         return;
     }
 
+    if (replacingNewTab(tab.windowId)) return;
     // Group membership changed — may be a manual drag out of H:*.
     try {
         const adhd = await ADHDService.getSettings();
@@ -2258,7 +2299,8 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
         const url = text.substring(4);
         // SECURITY: Validate URL before opening to prevent javascript:/data:/file: attacks
         if (isValidTabUrl(url)) {
-            await chrome.tabs.create({ url });
+            const result = await tryOpenSavedAddress(url, () => chrome.tabs.create({ url }));
+            if (result.failure) await showBackgroundRestoreFailures([result.failure]);
         } else {
             console.warn('[BlueTab][Security] Blocked dangerous URL:', url.substring(0, 50));
         }
@@ -2798,45 +2840,6 @@ async function addExistingGroupsToLinkContextMenuTabs() {
     }
 }
 
-// Helper function to process tabs according to settings
-async function processTabsWithSettings(tabs: chrome.tabs.Tab[], _groupName: string): Promise<{ processedTabs: TabItem[], tabsToClose: chrome.tabs.Tab[] }> {
-    const groups = await Storage.get<TabGroup[]>('groups') || [];
-    const storedSettings = await Storage.get<Settings>('settings');
-    const settings = { ...getDefaultSettings(), ...storedSettings };
-
-    // Filter out extension pages and apply pinned tabs setting
-    let filteredTabs = tabs.filter(tab =>
-        tab.url &&
-        !tab.url.startsWith('chrome-extension://') &&
-        !tab.url.startsWith('chrome://') &&
-        !tab.url.startsWith('edge://') &&
-        !tab.url.startsWith('about:') &&
-        !tab.url.startsWith('moz-extension://') &&
-        tab.url !== 'about:blank'
-    );
-
-    // Apply pinned tabs filter
-    if (settings.pinnedTabsMode === 'exclude') {
-        filteredTabs = filteredTabs.filter(tab => !tab.pinned);
-    }
-
-    const tabItems: TabItem[] = filteredTabs.map(tab => ({
-        id: crypto.randomUUID(),
-        url: normalizeUrl(tab.url || ''),
-        title: tab.title || '',
-        favicon: tab.favIconUrl,
-        timestamp: Date.now(),
-        groupId: crypto.randomUUID(),
-        pinned: tab.pinned
-    }));
-
-    // Apply duplicate filtering based on settings
-    const filteredTabItems = filterDuplicatesBySettings(tabItems, groups, settings);
-    const dedupedTabs = deduplicateTabs(filteredTabItems);
-
-    return { processedTabs: dedupedTabs, tabsToClose: filteredTabs };
-}
-
 function saveAllTabs(windowId?: number): Promise<void> {
     return trackUpdateWork(() => saveAllTabsInWindow(windowId));
 }
@@ -2846,7 +2849,7 @@ async function saveAllTabsInWindow(windowId?: number): Promise<void> {
     const result = await saveCurrentWindowTabs({ now: Date.now(), windowId });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(windowId);
 
     const parts: string[] = [];
     if (result.memoryRestoredCount > 0) {
@@ -2856,7 +2859,7 @@ async function saveAllTabsInWindow(windowId?: number): Promise<void> {
         parts.push(translate('notifications.savedViaFlow', { count: result.flowMatchedCount }));
     }
     if (result.defaultGroupedCount > 0) {
-        parts.push(translate('notifications.savedToNewGroup', { count: result.defaultGroupedCount }));
+        parts.push(translate('notifications.savedTabsFallback', { count: result.defaultGroupedCount }));
     }
     if (parts.length === 0) {
         parts.push(translate('notifications.savedTabsFallback', { count: result.processedCount }));
@@ -2886,7 +2889,7 @@ function buildSaveResultMessage(
         parts.push(translate('notifications.savedViaFlow', { count: result.flowMatchedCount }));
     }
     if (result.defaultGroupedCount > 0) {
-        parts.push(translate('notifications.savedToNewGroup', { count: result.defaultGroupedCount }));
+        parts.push(translate('notifications.savedTabsFallback', { count: result.defaultGroupedCount }));
     }
 
     if (parts.length === 0) {
@@ -2913,17 +2916,34 @@ async function notifySaveResult(
     }
 }
 
-async function restoreLastGroup(): Promise<void> {
+async function restoreLastGroup(source?: chrome.tabs.Tab): Promise<void> {
     const groups = await Storage.get<TabGroup[]>('groups') || [];
     if (groups.length === 0) return;
 
     const lastGroup = groups[groups.length - 1];
-    for (const tab of lastGroup.tabs) {
-        await createUncountedTab({ url: tab.url });
+    if (lastGroup.locked) return;
+    const { failures } = await restoreBrowserTabs(lastGroup.tabs, source ? {
+        windowId: source.windowId, incognito: source.incognito, supportedOnly: true,
+    } : {});
+    if (failures.length) await showBackgroundRestoreFailures(failures, source?.windowId);
+}
+
+async function showBackgroundRestoreFailures(failures: AddressFailure[], windowId?: number): Promise<void> {
+    const id = crypto.randomUUID();
+    const key = RESTORE_FAILURE_KEY_PREFIX + id;
+    const url = new URL(chrome.runtime.getURL(OPTIONS_PAGE));
+    url.searchParams.set('restore', id);
+    try {
+        await chrome.storage.session.set({ [key]: failures });
+        await createUncountedTab({ url: url.href, windowId });
+    } catch {
+        await chrome.storage.session.remove(key).catch(() => {});
+        await initI18n();
+        await createBasicNotification(translate('feedback.savedAddress.address'));
     }
 }
 
-async function saveThisTab(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveThisTab(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
     const groupName = translate('contextMenu.generatedGroups.singleTab', {
         title: String(currentTab.title),
@@ -2931,19 +2951,20 @@ async function saveThisTab(currentTab: chrome.tabs.Tab): Promise<void> {
     const currentWindowTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const result = await saveBrowserTabsSelection({
         tabs: [currentTab],
+        preserveBrowserGroups: false,
         currentWindowTabs,
         defaultGroupName: groupName,
         now: Date.now(),
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result, translate('notifications.savedOneTab'));
 }
 
-async function saveTabsToRight(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveTabsToRight(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const allTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const currentIndex = currentTab.index;
     const tabsToRight = allTabs.filter(tab => tab.index > currentIndex);
     const groupName = translate('contextMenu.generatedGroups.tabsRight', {
@@ -2958,13 +2979,13 @@ async function saveTabsToRight(currentTab: chrome.tabs.Tab): Promise<void> {
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result);
 }
 
-async function saveTabsToLeft(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveTabsToLeft(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const allTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const currentIndex = currentTab.index;
     const tabsToLeft = allTabs.filter(tab => tab.index < currentIndex);
     const groupName = translate('contextMenu.generatedGroups.tabsLeft', {
@@ -2979,13 +3000,13 @@ async function saveTabsToLeft(currentTab: chrome.tabs.Tab): Promise<void> {
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result);
 }
 
-async function saveAllOtherTabs(currentTab: chrome.tabs.Tab): Promise<void> {
+async function saveAllOtherTabs(currentTab: chrome.tabs.Tab, useSourceWindow = false): Promise<void> {
     await initI18n();
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const allTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
     const otherTabs = allTabs.filter(tab => tab.id !== currentTab.id);
     const groupName = translate('contextMenu.generatedGroups.allOtherTabs', {
         count: otherTabs.length,
@@ -2999,25 +3020,30 @@ async function saveAllOtherTabs(currentTab: chrome.tabs.Tab): Promise<void> {
     });
     if (!result || result.processedCount === 0) return;
 
-    await openBlueTabManagerIfEnabled();
+    await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
     await notifySaveResult(result);
 }
 
-async function addCurrentTabToExistingGroup(currentTab: chrome.tabs.Tab, groupId: string): Promise<void> {
+async function addCurrentTabToExistingGroup(currentTab: chrome.tabs.Tab, groupId: string, useSourceWindow = false): Promise<void> {
     try {
+        const settings = await Storage.getSettings();
+        if (useSourceWindow && currentTab.pinned && settings.pinnedTabsMode === 'exclude') return;
         const result = await addTabToExistingGroup(currentTab, groupId);
         if (!result) return;
 
         if (await shouldCloseTabsAfterSaving()) {
-            const currentWindowTabs = await chrome.tabs.query({ currentWindow: true });
-            await ensureManagerTabOpenBeforeClosing(currentWindowTabs, [currentTab]);
-            if (currentTab.id) {
-                await chrome.tabs.remove(currentTab.id);
+            const currentWindowTabs = await chrome.tabs.query({ windowId: currentTab.windowId });
+            if (!useSourceWindow || !currentTab.pinned || settings.pinnedTabsMode === 'include') {
+                const [closing] = await unchangedBrowserTabs([currentTab]);
+                if (closing) {
+                    await ensureManagerTabOpenBeforeClosing(currentWindowTabs, [closing]);
+                    await chrome.tabs.remove(closing.id);
+                }
             }
         }
 
         // Open BlueTab manager if enabled
-        await openBlueTabManagerIfEnabled();
+        await openBlueTabManagerIfEnabled(useSourceWindow ? currentTab.windowId : undefined);
 
         // Show notification
         try {
@@ -3036,11 +3062,6 @@ void maybeBootstrapContextMenusOnWorkerStart();
 
 async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: string, action: 'right' | 'left' | 'other' | 'all'): Promise<void> {
     try {
-        const groups = await Storage.get<TabGroup[]>('groups') || [];
-        const targetGroup = groups.find(group => group.id === groupId);
-
-        if (!targetGroup) return;
-
         const allTabs = await chrome.tabs.query({ currentWindow: true });
         let tabsToAdd: chrome.tabs.Tab[] = [];
 
@@ -3059,29 +3080,14 @@ async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: stri
                 break;
         }
 
-        const { processedTabs, tabsToClose } = await processTabsWithSettings(tabsToAdd, targetGroup.name);
-
-        if (processedTabs.length === 0) return;
-
-        // Update the target group
-        const updatedGroups = groups.map(group => {
-            if (group.id === groupId) {
-                return {
-                    ...group,
-                    tabs: [...group.tabs, ...processedTabs.map(tab => ({ ...tab, groupId }))],
-                    modified: Date.now()
-                };
-            }
-            return group;
-        });
-
-        await Storage.set('groups', updatedGroups);
+        const result = await addBrowserTabsToExistingGroup(tabsToAdd, groupId);
+        if (!result) return;
 
         if (await shouldCloseTabsAfterSaving()) {
-            await ensureManagerTabOpenBeforeClosing(allTabs, tabsToClose);
-            const tabIdsToClose = tabsToClose.map(tab => tab.id).filter(id => id !== undefined) as number[];
-            if (tabIdsToClose.length > 0) {
-                await chrome.tabs.remove(tabIdsToClose);
+            const closing = await unchangedBrowserTabs(result.savedSources);
+            if (closing.length) {
+                await ensureManagerTabOpenBeforeClosing(allTabs, closing);
+                await chrome.tabs.remove(closing.map(tab => tab.id));
             }
         }
 
@@ -3092,8 +3098,8 @@ async function addTabsToExistingGroup(currentTab: chrome.tabs.Tab, groupId: stri
         try {
             await createBasicNotification(
                 translate('notifications.tabsAddedToGroup', {
-                    count: processedTabs.length,
-                    group: targetGroup.name,
+                    count: result.addedCount,
+                    group: result.targetName,
                 }),
             );
         } catch (notificationError) {
@@ -3147,14 +3153,21 @@ async function openBlueTabManager(): Promise<void> {
  * Opens BlueTab manager only if the setting is enabled.
  * Used after save operations to respect user preference.
  */
-async function openBlueTabManagerIfEnabled(): Promise<void> {
+async function openBlueTabManagerIfEnabled(windowId?: number): Promise<void> {
     const settings = await Storage.getSettings();
-    if (settings.openManagerAfterSave !== false) {
+    if (!settings.openManagerAfterSave) return;
+    if (windowId === undefined) {
         await openBlueTabPage(OPTIONS_PAGE, { countAsOpen: false });
+        return;
     }
+    const url = chrome.runtime.getURL(OPTIONS_PAGE);
+    const existing = (await chrome.tabs.query({ windowId })).find(tab => (tab.pendingUrl ?? tab.url)?.split(/[?#]/)[0] === url);
+    if (existing?.id !== undefined) await chrome.tabs.update(existing.id, { active: true });
+    else await createUncountedTab({ url, windowId });
+    await chrome.windows.update(windowId, { focused: true });
 }
 
-async function saveLinkToNewGroup(linkUrl: string, linkText: string): Promise<void> {
+async function saveLinkToNewGroup(linkUrl: string, linkText: string, windowId?: number): Promise<void> {
     try {
         // Validate URL
         if (!isValidTabUrl(linkUrl)) {
@@ -3168,7 +3181,7 @@ async function saveLinkToNewGroup(linkUrl: string, linkText: string): Promise<vo
         });
         if (!result || result.processedCount === 0) return;
 
-        await openBlueTabManagerIfEnabled();
+        await openBlueTabManagerIfEnabled(windowId);
         await notifySaveResult(result, translate('notifications.savedLink'));
     } catch (error) {
         console.error('Error saving link:', error);
@@ -3183,53 +3196,26 @@ async function addLinkToExistingGroup(linkUrl: string, groupId: string): Promise
             return;
         }
 
-        const groups = await Storage.get<TabGroup[]>('groups') || [];
-        const targetGroup = groups.find(group => group.id === groupId);
-
-        if (!targetGroup) return;
-
-        // Apply settings for duplicate handling
-        const storedSettings = await Storage.get<Settings>('settings');
-        const settings = { ...getDefaultSettings(), ...storedSettings };
-
-        const newTabItem: TabItem = {
-            id: crypto.randomUUID(),
-            url: normalizeUrl(linkUrl),
-            title: linkUrl, // Use URL as title since we don't have the link text
-            favicon: undefined,
-            timestamp: Date.now(),
-            groupId: groupId
-        };
-
-        // Check for duplicates if setting is enabled
-        if (settings.duplicateHandling === 'reject') {
-            const isDuplicate = targetGroup.tabs.some(tab =>
-                normalizeUrl(tab.url) === normalizeUrl(newTabItem.url)
-            );
-            if (isDuplicate) {
-                return; // Silently reject duplicate
-            }
-        }
-
-        // Add link to the target group
-        const updatedGroups = groups.map(group => {
-            if (group.id === groupId) {
-                return {
-                    ...group,
-                    tabs: [...group.tabs, newTabItem],
-                    modified: Date.now()
-                };
-            }
-            return group;
-        });
-
-        await Storage.set('groups', updatedGroups);
+        const settings = { ...getDefaultSettings(), ...(await Storage.get<Settings>('settings')) };
+        const urlKey = normalizeUrl(linkUrl);
+        let targetName: string | undefined;
+        await Storage.atomicUpdate<TabGroup[]>('groups', current => {
+            const groups = current ?? [];
+            const target = groups.find(group => group.id === groupId);
+            if (!target || (settings.duplicateHandling === 'reject'
+                && target.tabs.some(tab => normalizeUrl(tab.url) === urlKey))) return groups;
+            const now = Date.now();
+            const tab: TabItem = { id: crypto.randomUUID(), url: linkUrl, title: linkUrl, timestamp: now, groupId };
+            targetName = target.name;
+            return groups.map(group => group === target ? { ...group, tabs: [...group.tabs, tab], modified: now } : group);
+        }, [], { skipUnchanged: true, throwOnError: true });
+        if (targetName === undefined) return;
         await openBlueTabManagerIfEnabled();
 
         // Show notification
         try {
             await createBasicNotification(
-                translate('notifications.linkAddedToGroup', { group: targetGroup.name }),
+                translate('notifications.linkAddedToGroup', { group: targetName }),
             );
         } catch (notificationError) {
             console.error('Notification error:', notificationError);

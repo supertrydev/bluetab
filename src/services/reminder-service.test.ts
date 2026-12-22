@@ -7,6 +7,7 @@
  * All tests mock Storage, crypto.randomUUID, and use chrome mocks from jest-setup.ts.
  */
 
+import { openBrainDumpNote } from './brain-dump-focus';
 import { ReminderService } from './reminder-service';
 import { Storage } from '@/utils/storage';
 import { ALARM_NAMES } from '@/config/alarms';
@@ -17,6 +18,11 @@ jest.mock('@/utils/storage', () => ({
     get: jest.fn(),
     set: jest.fn(),
     remove: jest.fn(),
+    withKeyLock: (_key: string, write: () => Promise<unknown>) => write(),
+    atomicUpdate: async (key: string, update: (current: unknown) => unknown) => {
+      const { Storage: mocked } = jest.requireMock('@/utils/storage');
+      await mocked.set(key, await update(await mocked.get(key)));
+    },
   },
 }));
 
@@ -55,6 +61,51 @@ afterEach(() => {
 });
 
 describe('ReminderService', () => {
+  it('opens Brain Dump on notification click and never opens the page when a note reminder fires', async () => {
+    const reminder = makeReminder({ noteId: 'note/id', notificationOnly: true, notificationBody: 'The new thought' });
+    mockedStorage.get.mockResolvedValue([reminder]);
+    (chrome.tabs.create as jest.Mock).mockClear().mockResolvedValue({ id: 32 });
+
+    await ReminderService.handleFired(reminder.alarmName);
+    const notificationId = 'reminder-test-uuid-1:note%2Fid';
+    expect(chrome.notifications.create).toHaveBeenCalledWith(notificationId,
+      expect.objectContaining({ message: 'The new thought' }));
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(ReminderService.idFromNotification(notificationId)).toBe(reminder.id);
+
+    // Simulate the note and its reminder being removed before the click.
+    mockedStorage.get.mockResolvedValue([]);
+    (chrome.storage.local.get as jest.Mock).mockImplementationOnce((_key, done) => done({ settings: { showSidePanelInManager: true } }));
+    await ReminderService.handleNotificationClick(notificationId, openBrainDumpNote);
+    expect(chrome.tabs.create).toHaveBeenCalledWith(expect.objectContaining({
+      url: expect.stringMatching(/\/src\/options\/index\.html$/),
+      active: true,
+    }));
+    expect(chrome.storage.session.set).toHaveBeenCalledWith({
+      'managerBrainDumpFocus:32': { entryId: 'note/id', requestedAt: expect.any(Number) },
+    });
+    expect(chrome.notifications.clear).toHaveBeenCalledWith(notificationId);
+  });
+
+  it('hands pending reminders to the group when their note becomes a group', async () => {
+    const note = { noteId: 'n1', notificationOnly: true, notificationBody: 'Buy tickets', targetType: 'tab' as const, targetUrls: [] };
+    const pending = makeReminder({ ...note, id: 'pending', fireAt: Date.now() + 60_000 });
+    const fired = makeReminder({ ...note, id: 'fired', fireAt: Date.now() - 1 });
+    const other = makeReminder({ ...note, id: 'other', noteId: 'n2', fireAt: Date.now() + 60_000 });
+    mockedStorage.get.mockResolvedValue([pending, fired, other]);
+
+    await ReminderService.moveNoteToGroup('n1', { id: 'g1', name: 'Trip', tabs: [{ url: 'https://trip.example/' }] as never });
+
+    const [moved, ...rest] = mockedStorage.set.mock.lastCall![1] as Reminder[];
+    expect(moved).toMatchObject({
+      id: 'pending', alarmName: pending.alarmName, targetType: 'group', targetId: 'g1', targetName: 'Trip',
+      targetUrls: ['https://trip.example/'],
+    });
+    expect(moved).not.toHaveProperty('noteId');
+    expect(moved).not.toHaveProperty('notificationOnly');
+    expect(rest).toEqual([fired, other]);
+  });
+
   it('restores missing alarms after an update, including a schedule that fell due during reload', async () => {
     const future = makeReminder({ id: 'future', alarmName: `${ALARM_NAMES.REMINDER_PREFIX}future`, fireAt: 1100000 });
     const crossed = makeReminder({ id: 'crossed', alarmName: `${ALARM_NAMES.REMINDER_PREFIX}crossed`, fireAt: 999990 });
@@ -74,6 +125,16 @@ describe('ReminderService', () => {
   });
 
   describe('create', () => {
+    it('rolls back the reminder record when the alarm cannot be scheduled', async () => {
+      const existing = [makeReminder({ id: 'existing' })];
+      mockedStorage.get.mockResolvedValue(existing);
+      const alarms = jest.spyOn(chrome.alarms, 'create').mockImplementationOnce(() => { throw new Error('Alarm unavailable'); });
+      await expect(ReminderService.createForNote('note', 'Keep this', Date.now() + 60_000))
+        .rejects.toThrow('Alarm unavailable');
+      expect(mockedStorage.set).toHaveBeenLastCalledWith('reminders', existing);
+      expect(alarms).toHaveBeenCalledTimes(1);
+    });
+
     it('stores a reminder with generated UUID and alarmName', async () => {
       mockUUID.mockReturnValue('gen-uuid-abc');
       mockedStorage.get.mockResolvedValue(null);

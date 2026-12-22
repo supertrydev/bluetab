@@ -16,6 +16,7 @@
  * NOT:  Does not render UI or ask for confirmation itself.
  */
 
+import { redactSharedUrl } from '@/utils/url-redaction';
 import { toLocalIsoWithOffset } from '@/utils/local-date';
 import { BrainDumpService } from '@/services/brain-dump-service';
 import { ReminderService } from '@/services/reminder-service';
@@ -83,7 +84,7 @@ async function createNote(args: AIToolArgs) {
         entryId: saved.id,
         // Same page already had a note: Brain Dump appends to it instead of adding a second one.
         merged: Boolean(mergeTarget),
-        linkedUrl: saved.tabContext?.url,
+        linkedUrl: redactSharedUrl(saved.tabContext?.url),
         snippet: snippet(saved.text),
     };
 }

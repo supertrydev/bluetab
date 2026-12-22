@@ -206,7 +206,7 @@ export function getDefaultSettings(): Settings {
         contextMenuGroupLimit: 25,
         groupMemoryEnabled: true,
         groupMemoryAutoRemember: true,
-        openManagerAfterSave: true,
+        openManagerAfterSave: false,
         floatingButtonEnabled: true,
         floatingButtonPosition: 'bottom-right',
         floatingButtonConfirmSaveAll: true,

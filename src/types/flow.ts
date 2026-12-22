@@ -52,6 +52,7 @@ export const FlowActionSchema = z.object({
     type: FlowActionTypeSchema,
     targetGroupId: z.string().optional(),   // For 'add_to_existing_group'
     newGroupName: z.string().optional(),    // For 'create_group' or 'add_to_or_create'
+    projectId: z.string().optional(),      // Only assigned when creating a group
     groupColor: z.string().optional(),      // Optional color for new groups
     tags: z.array(z.string()).optional(),   // Tag IDs to apply to matched tabs
 });
@@ -105,7 +106,7 @@ export interface FlowSettings {
     executionCount: number;     // Total tabs processed by Flow
     lastExecuted?: number;      // Last time Flow was executed
     version: string;            // For future migrations
-    showRuleTest?: boolean;     // Show Rule Test panel (default: false)
+    showRuleTest?: boolean;     // Pin the test panel on wide screens
 }
 
 /**

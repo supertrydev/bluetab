@@ -22,5 +22,8 @@
   },
   "commandBrainDump": {
     "message": "احفظ فكرة في صندوق وارد Brain Dump"
+  },
+  "commandQuickSearch": {
+    "message": "فتح البحث السريع"
   }
 }

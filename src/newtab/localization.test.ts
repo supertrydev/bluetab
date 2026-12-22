@@ -57,9 +57,7 @@ describe('New Tab localization', () => {
   it('provides Arabic New Tab product copy with Latin digits', () => {
     const strings = getNewTabStrings('ar');
 
-    expect(strings.searchPlaceholder).toBe('ابحث في المجموعات أو علامات التبويب أو الويب...');
-    expect(strings.groupLabel).toBe('مجموعة');
-    expect(strings.tabLabel).toBe('علامة تبويب');
+    expect(strings.searchPlaceholder).toContain('Bluetab');
     expect(strings.tabsCount(3)).toBe('3 علامات تبويب');
   });
 
@@ -94,34 +92,28 @@ describe('New Tab localization', () => {
   it('provides Indonesian New Tab product copy', () => {
     const strings = getNewTabStrings('id');
 
-    expect(strings.searchPlaceholder).toBe('Cari grup, tab, atau web...');
-    expect(strings.groupLabel).toBe('Grup');
-    expect(strings.tabLabel).toBe('Tab');
+    expect(strings.searchPlaceholder).toContain('Bluetab');
     expect(strings.tabsCount(2)).toBe('2 tab');
   });
 
   it('provides Brazilian Portuguese New Tab product copy', () => {
     const strings = getNewTabStrings('pt-BR');
 
-    expect(strings.searchPlaceholder).toBe('Pesquisar grupos, abas ou na web...');
-    expect(strings.groupLabel).toBe('Grupo');
-    expect(strings.tabLabel).toBe('Aba');
+    expect(strings.searchPlaceholder).toContain('Bluetab');
     expect(strings.tabsCount(2)).toBe('2 abas');
   });
 
   it('provides Spanish New Tab product copy', () => {
     const strings = getNewTabStrings('es');
 
-    expect(strings.searchPlaceholder).toBe('Buscar grupos, pestañas o en la web...');
-    expect(strings.groupLabel).toBe('Grupo');
-    expect(strings.tabLabel).toBe('Pestaña');
+    expect(strings.searchPlaceholder).toContain('Bluetab');
     expect(strings.tabsCount(2)).toBe('2 pestañas');
   });
 
   it('preserves existing English New Tab output', () => {
     const strings = getNewTabStrings('en');
 
-    expect(strings.searchPlaceholder).toBe('Search groups, tabs, or the web...');
+    expect(strings.searchPlaceholder).toContain('Bluetab');
     expect(strings.tabsCount(2)).toBe('2 tabs');
   });
 });

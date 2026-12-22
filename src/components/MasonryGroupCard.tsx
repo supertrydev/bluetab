@@ -165,7 +165,8 @@ export const MasonryGroupCard = memo(function MasonryGroupCard({
 
   return (
     <div
-      data-group-card
+      data-group-card={group.id}
+      tabIndex={-1}
       className={`
         bt-group-row
         ${project ? 'project-tint' : ''}

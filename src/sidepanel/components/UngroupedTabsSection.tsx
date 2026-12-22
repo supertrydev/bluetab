@@ -1,3 +1,4 @@
+import { memoryPageKey } from '@/utils/group-memory-storage';
 import { useState } from 'react';
 import { Minus, ChevronDown, ChevronRight, Plus, MoreHorizontal, Archive, Copy, Trash2, LayersPlus, BedDouble } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -211,7 +212,7 @@ export function UngroupedTabsSection({
                                 key={tab.id}
                                 tab={tab}
                                 containerId="ungrouped"
-                                isInGroupMemory={groupMemoryUrls?.has(tab.url)}
+                                isInGroupMemory={groupMemoryUrls?.has(memoryPageKey(tab.url))}
                                 isSelected={selectedTabIds?.has(tab.id)}
                                 isFocusHighlighted={focusHighlightTabId === tab.id}
                                 isSelectionMode={isSelectionMode}

@@ -1,3 +1,4 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { GroupMemoryStorageService } from '../../../utils/group-memory-storage';
@@ -168,7 +169,8 @@ async function sendGroupToTrello(
   }
 
   const settled = await Promise.allSettled(
-    group.tabs.map((tab) => {
+    group.tabs.map((source) => {
+      const tab = redactTabAddress(source);
       const tabTitle = tab.title?.trim() || tab.url || 'Untitled tab';
       const notes = (tab as { notes?: string }).notes;
       const desc = notes ? `${tab.url}\n\n${notes}` : tab.url;
@@ -215,7 +217,7 @@ async function pushBrainDumpToTrello(
   }
 
   const text = asString(args.text) || entry.text;
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   const desc = tabUrl ? `${text}\n\n${tabUrl}` : text;
   const name = text.slice(0, 200) || 'Brain dump';
   return postCard({ idList, name, desc }, token);

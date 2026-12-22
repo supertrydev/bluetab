@@ -31,6 +31,37 @@ export interface GroupMemoryData {
     urlIndex: Record<string, string>;         // normalizedUrl -> groupId (for fast lookup)
 }
 
+export function memoryPageKey(url: string): string {
+    return normalizeUrl(url.split('#', 1)[0]);
+}
+
+// Keep the persisted index keyed by full address. A separate in-memory lookup
+// lets an exact fragment-less address take precedence over a fallback.
+function buildMemoryLookups(memory: GroupMemoryData) {
+    const exact = new Map<string, RememberedGroup>();
+    const pages = new Map<string, RememberedGroup>();
+    // The index also knows tabs that were reopened one by one before the group was remembered again.
+    const indexed = new Map<string, string[]>();
+    for (const [url, id] of Object.entries(memory.urlIndex)) {
+        indexed.set(id, [...(indexed.get(id) ?? []), url]);
+    }
+    // A missing index entry can occur when an address shared by two
+    // remembered groups was last indexed to a group that was later removed.
+    const oldestFirst = Object.values(memory.groups).sort((a, b) => a.rememberedAt - b.rememberedAt);
+    for (const group of oldestFirst) {
+        for (const url of [...(indexed.get(group.id) ?? []), ...group.tabs.map(tab => tab.url)]) {
+            exact.set(normalizeUrl(url), group);
+            pages.set(memoryPageKey(url), group);
+        }
+    }
+    return { exact, pages };
+}
+
+/** Pages that go back to a remembered group when they are saved. */
+export function rememberedPageKeys(memory: GroupMemoryData): Set<string> {
+    return new Set(buildMemoryLookups(memory).pages.keys());
+}
+
 const MEMORY_KEY = 'groupMemory';
 
 export class GroupMemoryStorageService {
@@ -110,11 +141,9 @@ export class GroupMemoryStorageService {
      * Stores group properties and creates URL index for fast lookup
      */
     static async rememberGroup(group: TabGroup): Promise<void> {
-        const memory = await this.getMemory();
-
         // Convert TabItems to RememberedTabs
         const rememberedTabs: RememberedTab[] = group.tabs.map(tab => ({
-            url: normalizeUrl(tab.url),
+            url: tab.url,
             title: tab.title,
             favicon: tab.favicon,
             originalId: tab.id
@@ -139,16 +168,14 @@ export class GroupMemoryStorageService {
             integrationState,
         };
 
-        // Add to groups
-        memory.groups[group.id] = rememberedGroup;
-
-        // Update URL index - map each tab URL to this group
-        for (const tab of rememberedTabs) {
-            // If URL already exists in index, update to the newer group
-            memory.urlIndex[tab.url] = group.id;
-        }
-
-        await Storage.set(MEMORY_KEY, memory);
+        await Storage.atomicUpdate<GroupMemoryData>(MEMORY_KEY, current => {
+            const memory = current ?? { groups: {}, urlIndex: {} };
+            // Entries of tabs that already left the group stay: reopening a group tab by tab
+            // remembers it once per click, and every one of those tabs still belongs to it.
+            memory.groups[group.id] = rememberedGroup;
+            for (const tab of rememberedTabs) memory.urlIndex[normalizeUrl(tab.url)] = group.id;
+            return memory;
+        }, { groups: {}, urlIndex: {} });
         console.log(`[BlueTab][Memory] Remembered group "${group.name}" with ${rememberedTabs.length} URLs` + (integrationState ? ' (with integration state)' : ''));
     }
 
@@ -185,7 +212,7 @@ export class GroupMemoryStorageService {
                 }
 
                 const rememberedTabs: RememberedTab[] = updatedGroup.tabs.map((tab) => ({
-                    url: normalizeUrl(tab.url),
+                    url: tab.url,
                     title: tab.title,
                     favicon: tab.favicon,
                     originalId: tab.id,
@@ -209,7 +236,7 @@ export class GroupMemoryStorageService {
                 };
 
                 for (const tab of rememberedTabs) {
-                    memory.urlIndex[tab.url] = groupId;
+                    memory.urlIndex[normalizeUrl(tab.url)] = groupId;
                 }
             }
 
@@ -297,24 +324,20 @@ export class GroupMemoryStorageService {
      * Removes group and its URL mappings from memory AND cleans up integration states
      */
     static async forgetGroup(groupId: string): Promise<void> {
-        const memory = await this.getMemory();
-
-        const group = memory.groups[groupId];
-        if (!group) {
-            return; // Group not in memory, nothing to do
-        }
-
-        // Remove URL index entries for this group
-        for (const tab of group.tabs) {
-            if (memory.urlIndex[tab.url] === groupId) {
-                delete memory.urlIndex[tab.url];
+        const empty: GroupMemoryData = { groups: {}, urlIndex: {} };
+        let group: RememberedGroup | undefined;
+        await Storage.atomicUpdate<GroupMemoryData>(MEMORY_KEY, current => {
+            const memory = current ?? empty;
+            group = memory.groups[groupId];
+            if (!group) return memory;
+            for (const [url, id] of Object.entries(memory.urlIndex)) {
+                if (id === groupId) delete memory.urlIndex[url];
             }
-        }
-
-        // Remove the group
-        delete memory.groups[groupId];
-
-        await Storage.set(MEMORY_KEY, memory);
+            const groups = { ...memory.groups };
+            delete groups[groupId];
+            return { groups, urlIndex: memory.urlIndex };
+        }, empty, { skipUnchanged: true });
+        if (!group) return;
 
         // Clean up integration states (this is permanent delete, not memory restore)
         // Note: Integration states are NOT restored when permanently deleting
@@ -327,31 +350,11 @@ export class GroupMemoryStorageService {
      * Returns the group if URL matches any tab in remembered groups
      */
     static async findGroupByUrl(url: string): Promise<RememberedGroup | null> {
-        const normalizedUrl = normalizeUrl(url);
-        const memory = await this.getMemory();
-
-        const groupId = memory.urlIndex[normalizedUrl];
-        if (!groupId) {
-            return null;
-        }
-
-        const group = memory.groups[groupId];
-        if (!group) {
-            // Orphaned index entry, clean it up
-            delete memory.urlIndex[normalizedUrl];
-            await Storage.set(MEMORY_KEY, memory);
-            return null;
-        }
-
-        return group;
+        const { buckets } = await this.partitionTabsByMemory([{ url }]);
+        return buckets.values().next().value?.group ?? null;
     }
 
-    /**
-     * Partition a batch of tabs into buckets by remembered group.
-     * Each tab whose normalized URL is in urlIndex is placed in the bucket
-     * for its remembered group. Tabs with no memory match land in remainingTabs.
-     * Orphaned urlIndex entries (pointing at deleted groups) are swept.
-     */
+    /** Partition tabs by exact address first, then by address without its fragment. */
     static async partitionTabsByMemory<T extends { url: string }>(
         tabs: T[]
     ): Promise<{
@@ -363,32 +366,23 @@ export class GroupMemoryStorageService {
         if (tabs.length === 0) return { buckets, remainingTabs };
 
         const memory = await this.getMemory();
-        const orphanedUrls: string[] = [];
+        let lookups: ReturnType<typeof buildMemoryLookups> | undefined;
 
         for (const tab of tabs) {
-            const normalizedUrl = normalizeUrl(tab.url);
-            const groupId = memory.urlIndex[normalizedUrl];
-            if (!groupId) {
-                remainingTabs.push(tab);
-                continue;
-            }
-            const group = memory.groups[groupId];
+            const exact = normalizeUrl(tab.url);
+            const group = memory.groups[memory.urlIndex[exact]]
+                ?? (lookups ??= buildMemoryLookups(memory)).exact.get(exact)
+                ?? lookups?.pages.get(memoryPageKey(tab.url));
             if (!group) {
-                orphanedUrls.push(normalizedUrl);
                 remainingTabs.push(tab);
                 continue;
             }
-            let bucket = buckets.get(groupId);
+            let bucket = buckets.get(group.id);
             if (!bucket) {
                 bucket = { group, tabs: [] };
-                buckets.set(groupId, bucket);
+                buckets.set(group.id, bucket);
             }
             bucket.tabs.push(tab);
-        }
-
-        if (orphanedUrls.length > 0) {
-            for (const url of orphanedUrls) delete memory.urlIndex[url];
-            await Storage.set(MEMORY_KEY, memory);
         }
 
         return { buckets, remainingTabs };

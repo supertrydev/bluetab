@@ -1,3 +1,4 @@
+import type { QuickSearchSettings } from '@/quick-search/preferences';
 /**
  * @module types/productivity
  *
@@ -127,15 +128,11 @@ export interface Reminder {
     interval: 'daily' | 'weekly' | 'weekdays' | 'custom';
     customDays?: number[]; // 0=Sun, 1=Mon, etc.
   };
-  /**
-   * Notification-only reminder (post-ship iteration — Phase 9 Brain Dump).
-   * When true, handleFired shows the notification but opens no tabs — used
-   * for linkless Brain Dump entries that have no deep-link target. An
-   * optional `notificationBody` carries extra copy shown in the toast body
-   * (e.g. the captured thought text).
-   */
+  /** Show a notification without opening any tabs when it fires. */
   notificationOnly?: boolean;
   notificationBody?: string;
+  /** Optional Brain Dump target. Notification-only reminders focus it on click. */
+  noteId?: string;
 }
 
 export interface ReminderSettings {
@@ -169,6 +166,7 @@ export interface BackupSavedData {
   pinSettings?: PinSettings;
   collapsedGroups?: Record<string, boolean>;
   layoutMode?: string;
+  quickSearchSettings?: QuickSearchSettings;
   settings?: Settings;
   textSettings?: Partial<TextSizeSettings>;
   adhd_settings?: ADHDSettings;

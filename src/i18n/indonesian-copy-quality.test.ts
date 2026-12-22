@@ -75,7 +75,6 @@ describe('Indonesian copy quality', () => {
     'managerWelcome.tabs.bluetab', // Product name stays unchanged in every locale.
     'flow.ruleCard.templateBadge',
     'navigation.menu',
-    'newTab.tabLabel',
     'newTab.tabsCount_one',
     'notifications.appTitle',
     'notifications.pomodoroTitle',

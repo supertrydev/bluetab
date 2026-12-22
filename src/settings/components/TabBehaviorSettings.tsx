@@ -214,7 +214,7 @@ export function TabBehaviorSettings(props: SettingsSectionProps) {
                     <div className="flex items-start gap-3 p-3 rounded-md border border-border bg-bg-1">
                         <Switch
                             id="open-manager-after-save"
-                            checked={settings.openManagerAfterSave ?? true}
+                            checked={settings.openManagerAfterSave ?? false}
                             onCheckedChange={(checked) => updateSetting('openManagerAfterSave', checked)}
                         />
                         <Label htmlFor="open-manager-after-save" className="flex-1 cursor-pointer space-y-1">

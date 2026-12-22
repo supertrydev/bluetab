@@ -1,3 +1,5 @@
+import { tryOpenSavedAddress } from '@/platform/open-saved-address';
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 /**
  * @module sidepanel/components/BrainDumpEntry
  *
@@ -31,7 +33,7 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { MoreVertical, FolderPlus, Bell, Trash2, ExternalLink } from 'lucide-react';
+import { Check, MoreVertical, FolderPlus, Bell, Trash2, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isolateBidi } from '@/i18n/bidi';
 import { cn } from '@/lib/utils';
@@ -42,12 +44,14 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { splitBrainDumpText } from '@/utils/brain-dump-text';
 import { formatRelativeTime } from '@/utils/format-time';
 import type { BrainDumpEntry as BrainDumpEntryType } from '@/types/adhd';
 
 export interface BrainDumpEntryProps {
   entry: BrainDumpEntryType;
   relatedToPage?: boolean;
+  pendingReminder?: boolean;
   focusRequestedAt?: number;
   onFocusHandled?: (requestedAt: number) => void;
   onConvertToGroup: (entry: BrainDumpEntryType) => void;
@@ -55,23 +59,35 @@ export interface BrainDumpEntryProps {
   onDelete: (entry: BrainDumpEntryType) => void;
   /** Post-ship iteration — inline edit. Receives the new trimmed text. */
   onSave: (entry: BrainDumpEntryType, nextText: string) => Promise<void> | void;
+  /** Set while notes are being selected; the whole card then works as a checkbox. */
+  selected?: boolean;
+  onToggleSelected?: (entry: BrainDumpEntryType) => void;
 }
 
-function openInNewTab(url: string): void {
-  chrome.tabs.create({ url, active: true }).catch((err) => {
-    console.debug('[BlueTab][BrainDumpEntry] open-in-tab error', err);
-  });
+async function openInNewTab(url: string): Promise<void> {
+  const result = await tryOpenSavedAddress(url, () => chrome.tabs.create({ url, active: true }));
+  if (result.failure) showSavedAddressFailures([result.failure]);
+}
+
+/** The thoughts of a note, with a thin line between the ones written at different times. */
+function NoteText({ text }: { text: string }) {
+  return splitBrainDumpText(text).map((part, index) => (
+    <span key={index} dir="auto" className={cn('block', index > 0 && 'mt-3 border-t border-foreground/15 pt-3')}>{part}</span>
+  ));
 }
 
 export function BrainDumpEntry({
   entry,
   relatedToPage = false,
+  pendingReminder,
   focusRequestedAt,
   onFocusHandled,
   onConvertToGroup,
   onConvertToReminder,
   onDelete,
   onSave,
+  selected,
+  onToggleSelected,
 }: BrainDumpEntryProps) {
   const { t } = useTranslation();
   const { tabContext } = entry;
@@ -84,11 +100,14 @@ export function BrainDumpEntry({
   const noteRef = useRef<HTMLParagraphElement>(null);
   const relatedLabelId = useId();
   const [highlightedRequest, setHighlightedRequest] = useState<number>();
+  // Focus given by opening the note, not by the keyboard: no ring until a key is used.
+  const [quietFocus, setQuietFocus] = useState(false);
 
   useEffect(() => {
     if (focusRequestedAt === undefined) return;
     const target = noteRef.current ?? textareaRef.current;
     target?.scrollIntoView?.({ block: 'nearest' });
+    setQuietFocus(true);
     target?.focus({ preventScroll: true });
     setHighlightedRequest(focusRequestedAt);
     onFocusHandled?.(focusRequestedAt);
@@ -155,6 +174,48 @@ export function BrainDumpEntry({
     }
   };
 
+  if (selected !== undefined) {
+    const toggle = () => onToggleSelected?.(entry);
+    return (
+      <div
+        role="checkbox"
+        aria-checked={selected}
+        tabIndex={0}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key !== ' ' && e.key !== 'Enter') return;
+          e.preventDefault();
+          toggle();
+        }}
+        className={cn(
+          'flex cursor-pointer select-none gap-3 rounded-lg border p-4 transition-colors duration-fast',
+          selected
+            ? 'border-primary/40 bg-primary-muted dark:border-primary/30 dark:bg-primary/10'
+            : 'border-border bg-bg-1 hover:border-field/60',
+        )}
+        data-bluetab-brain-dump-entry
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            'mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-xs border',
+            selected ? 'border-primary bg-primary text-primary-foreground' : 'border-field bg-bg-1',
+          )}
+        >
+          {selected && <Check className="h-3 w-3" />}
+        </span>
+        <span className="min-w-0 flex-1 space-y-1.5">
+          <span className="block whitespace-pre-wrap break-words text-sm leading-snug text-foreground">
+            <NoteText text={entry.text} />
+          </span>
+          {tabContext && (
+            <span className="block truncate text-xs text-muted-foreground"><bdi dir="auto">{tabContext.title}</bdi></span>
+          )}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -162,7 +223,7 @@ export function BrainDumpEntry({
         // set apart by a soft accent surface, not by a heavier edge.
         'group flex gap-2 rounded-lg border p-4 transition-colors duration-fast',
         relatedToPage
-          ? 'border-primary/40 bg-primary-muted'
+          ? 'border-primary/40 bg-primary-muted dark:border-primary/30 dark:bg-primary/10'
           : 'border-border bg-bg-1 hover:border-field/60',
         highlightedRequest !== undefined && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
       )}
@@ -172,6 +233,12 @@ export function BrainDumpEntry({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span dir="ltr">{formatRelativeTime(entry.createdAt)}</span>
           {entry.updatedAt ? <span>{t('sidepanel.brainDumpEntry.edited')}</span> : null}
+          {pendingReminder && (
+            <span className="inline-flex items-center gap-1">
+              <Bell aria-hidden="true" className="h-3 w-3" />
+              {t('brainDumpModal.reminderPending')}
+            </span>
+          )}
           {relatedToPage && (
             <span
               id={relatedLabelId}
@@ -217,16 +284,24 @@ export function BrainDumpEntry({
             dir="auto"
             tabIndex={0}
             onClick={beginEdit}
+            onBlur={(e) => {
+              // Switching windows also blurs, but the note stays the active element.
+              if (document.activeElement !== e.currentTarget) setQuietFocus(false);
+            }}
             onKeyDown={(e) => {
+              setQuietFocus(false);
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 beginEdit();
               }
             }}
             title={t('sidepanel.brainDumpEntry.clickToEdit')}
-            className="text-sm text-foreground whitespace-pre-wrap break-words leading-snug cursor-text rounded-sm hover:bg-bg-1/40 px-0.5 -mx-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            className={cn(
+              'text-sm text-foreground whitespace-pre-wrap break-words leading-snug cursor-text rounded-sm hover:bg-bg-1/40 px-0.5 -mx-0.5 focus-visible:outline-none',
+              !quietFocus && 'focus-visible:ring-1 focus-visible:ring-primary',
+            )}
           >
-            {entry.text}
+            <NoteText text={entry.text} />
           </p>
         )}
 

@@ -22,5 +22,8 @@
   },
   "commandBrainDump": {
     "message": "Simpan ide ke Kotak Masuk Brain Dump"
+  },
+  "commandQuickSearch": {
+    "message": "Buka pencarian cepat"
   }
 }

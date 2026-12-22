@@ -1,6 +1,3 @@
-import { createUncountedTab } from '@/services/stats-service';
-import { StatsService } from '@/services/stats-service';
-import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module sidepanel/hooks/useAIChat
  *
@@ -27,6 +24,13 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *       Does not handle payment — that is feature-gate.ts.
  */
 
+import { redactTabAddress } from '@/utils/url-redaction';
+import { resolveBrowserTabGroups } from '@/services/browser-tab-groups-for-save';
+import { tryOpenSavedAddress, type AddressFailure } from '@/platform/open-saved-address';
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
+import { createUncountedTab } from '@/services/stats-service';
+import { StatsService } from '@/services/stats-service';
+import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { createBrowserTabGroup } from '@/platform/create-browser-tab-group';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useChat } from '@ai-sdk/react';
@@ -45,8 +49,7 @@ import { planSettingsWrite } from '@/utils/ai-settings-write';
 import { t as translate } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 import { Storage } from '@/utils/storage';
-import { GroupMemoryStorageService } from '@/utils/group-memory-storage';
-import { saveTabsToBlueTab } from '@/services/saved-tab-actions';
+import { saveTabsToBlueTab, unchangedBrowserTabs } from '@/services/saved-tab-actions';
 import { getAccessToken, getAuthState } from '@/utils/auth-state';
 import { normalizeFocusSettings } from '@/config/focus-presets';
 import { config } from '@/config/config';
@@ -440,266 +443,52 @@ export function useAIChat(): UseAIChatReturn {
             return { status: 'error', message: 'No matching open tabs found.' };
           }
 
-          // No confirmation — auto-save and report results (CONTEXT.md locked decision)
-          // Browser protection: ensure manager tab stays open
-          await ensureManagerTabOpen(validTabIds);
-
-          if (requestedMode === 'preserve_set') {
-            const authState = await getAuthState();
-            let groupsCreated = 0;
-            const groupNames: string[] = [];
-            const preservedTabIds = new Set<number>();
-
-            for (const [index, group] of batchGroups.entries()) {
-              const ids = (Array.isArray(group.tabIds) ? group.tabIds : Array.isArray(group.ids) ? group.ids : [])
-                .filter((id): id is number => liveIdMap.has(id) && !preservedTabIds.has(id));
-              if (ids.length === 0) continue;
-              ids.forEach((id) => preservedTabIds.add(id));
-
-              const tabsToSave = ids
-                .map((id) => liveIdMap.get(id)!)
-                .filter((tab): tab is chrome.tabs.Tab => Boolean(tab));
-
-              const explicitName = group.groupName?.trim()
-                || (batchGroups.length === 1
-                  ? translate('contextMenu.generatedGroups.saved', { date: formatDate(Date.now()) })
-                  : translate('contextMenu.generatedGroups.savedSet', { index: index + 1 }));
-
-              const result = await saveTabsToBlueTab(
-                tabsToSave,
-                explicitName,
-                {
-                  closeSourceTabs: false,
-                  now: Date.now(),
-                  isPro: authState.isPro,
-                  mode: 'preserve_set',
-                },
-              );
-
-              groupsCreated += result.defaultGroupedCount > 0 ? 1 : 0;
-              if (result.defaultGroupedCount > 0) {
-                groupNames.push(explicitName);
-              }
-            }
-
-            if (await shouldCloseTabs()) {
-              await ensureManagerTabOpen(validTabIds);
-              try { await chrome.tabs.remove(validTabIds); } catch { /* some may already be closed */ }
-            }
-
-            return {
-              status: 'success',
-              savedCount: validTabIds.length,
-              groupsCreated,
-              groupsUpdated: 0,
-              groupNames,
-              mode: 'preserve_set',
-            };
-          }
-
-          // ---- 3-step smart pipeline ----
-          // Track which tab IDs have been handled to avoid duplicates
-          const handledTabIds = new Set<number>();
-          const existingGroups = (await Storage.get<TabGroup[]>('groups')) ?? [];
-          // We'll accumulate updates: new groups to create, existing groups to update
-          const newGroupsToAdd: TabGroup[] = [];
-          let groupsRecreatedFromMemory = 0;
-          const groupUpdates = new Map<string, TabGroup>(); // existing group id -> updated group
-
-          // Build tab items ONCE for all pipeline steps.
-          const tabItems = validTabIds.map((id) => {
-            const t = liveIdMap.get(id)!;
-            return {
-              id: crypto.randomUUID(),
-              url: t.url ?? '',
-              title: t.title ?? '',
-              favicon: t.favIconUrl ?? '',
-              timestamp: Date.now(),
-              groupId: '',
-              _originalTabId: id, // private: maps back to chrome tab ID
-            };
-          });
-
-          // --- Step 0: Group Memory partition (restore remembered groups first) ---
-          const settings = await Storage.getSettings();
-          if (settings.groupMemoryEnabled !== false) {
-            const { buckets } = await GroupMemoryStorageService.partitionTabsByMemory(tabItems);
-            if (buckets.size > 0) {
-              const projects = await Storage.getProjects();
-              for (const { group: remembered, tabs: memoryTabs } of buckets.values()) {
-                // Validate projectId — only use if the project still exists.
-                let validProjectId: string | undefined = undefined;
-                if (remembered.projectId && projects.some((p) => p.id === remembered.projectId)) {
-                  validProjectId = remembered.projectId;
-                }
-
-                const existing = existingGroups.find((g) => g.id === remembered.id);
-                if (existing) {
-                  // Merge into existing: append deduped (by URL) tabs.
-                  const base = groupUpdates.get(existing.id) ?? existing;
-                  const existingUrls = new Set(base.tabs.map((t) => t.url));
-                  const mergedTabs = memoryTabs
-                    .filter((t) => !existingUrls.has(t.url))
-                    .map((t) => ({
-                      id: crypto.randomUUID(),
-                      url: t.url,
-                      title: t.title,
-                      favicon: t.favicon,
-                      timestamp: t.timestamp,
-                      groupId: base.id,
-                    }));
-                  groupUpdates.set(existing.id, {
-                    ...base,
-                    tabs: [...base.tabs, ...mergedTabs],
-                    modified: Date.now(),
-                  });
-                } else {
-                  // Recreate restored group from remembered properties.
-                  groupsRecreatedFromMemory++;
-                  newGroupsToAdd.push({
-                    id: remembered.id,
-                    name: remembered.name,
-                    color: remembered.color,
-                    tags: remembered.tags,
-                    isPinned: remembered.isPinned,
-                    pinnedAt: remembered.pinnedAt,
-                    projectId: validProjectId,
-                    tabs: memoryTabs.map((t) => ({
-                      id: crypto.randomUUID(),
-                      url: t.url,
-                      title: t.title,
-                      favicon: t.favicon,
-                      timestamp: t.timestamp,
-                      groupId: remembered.id,
-                    })),
-                    created: remembered.created,
-                    modified: Date.now(),
-                  });
-                }
-
-                for (const t of memoryTabs) handledTabIds.add(t._originalTabId);
-              }
+          const now = Date.now();
+          const authState = await getAuthState();
+          const defaultName = translate('contextMenu.generatedGroups.saved', { date: formatDate(now) });
+          const requestedSets = new Map<number, { key: string; name: string }>();
+          for (const [index, group] of batchGroups.entries()) {
+            const name = group.groupName?.trim() || (batchGroups.length === 1 ? defaultName
+              : translate('contextMenu.generatedGroups.savedSet', { index: index + 1 }));
+            for (const id of group.tabIds ?? group.ids ?? []) {
+              if (!requestedSets.has(id)) requestedSets.set(id, { key: String(index), name });
             }
           }
-
-          // --- Step 1 (Pro only): Flow rules on tabs NOT consumed by memory ---
-          const flowInputItems = tabItems.filter((t) => !handledTabIds.has(t._originalTabId));
-          if (flowInputItems.length > 0) {
-            try {
-              const { FlowService } = await import('@/services/flow-service');
-              const flowResult = await FlowService.processTabs(
-                flowInputItems as Parameters<typeof FlowService.processTabs>[0],
-                existingGroups
-              );
-              // Mark tabs that were handled by Flow rules
-              for (const r of flowResult.results) {
-                if (r.actionTaken === 'added_to_group' || r.actionTaken === 'created_group') {
-                  // Map back to original chrome tab ID via URL match
-                  for (const [chromeId, chromeTab] of liveIdMap) {
-                    if (chromeTab.url === r.tabUrl) {
-                      handledTabIds.add(chromeId);
-                    }
-                  }
-                }
-              }
-              // Reload existing groups to pick up Flow-created groups
-              const updatedAfterFlow = (await Storage.get<TabGroup[]>('groups')) ?? [];
-              existingGroups.splice(0, existingGroups.length, ...updatedAfterFlow);
-            } catch {
-              // FlowService not available or Pro not active — fall through
-            }
-          }
-
-          // --- Step 2: Browser tab group matching ---
-          try {
-            const browserGroups = await chrome.tabGroups.query({ windowId: chrome.windows.WINDOW_ID_CURRENT });
-            for (const browserGroup of browserGroups) {
-              if (!browserGroup.title) continue;
-              const memberTabs = await chrome.tabs.query({ groupId: browserGroup.id });
-              const memberTabIds = memberTabs.map((t) => t.id!).filter((id) => validTabIds.includes(id) && !handledTabIds.has(id));
-              if (memberTabIds.length === 0) continue;
-
-              const browserGroupTitle = browserGroup.title.toLowerCase();
-              // Case-insensitive exact match, then normalized (no whitespace) match
-              const existingMatch = existingGroups.find((g) =>
-                g.name.toLowerCase() === browserGroupTitle ||
-                g.name.toLowerCase().replace(/\s+/g, '') === browserGroupTitle.replace(/\s+/g, '')
-              );
-
-              if (existingMatch) {
-                // Append to existing group (deduplicate by URL)
-                const base = groupUpdates.get(existingMatch.id) ?? existingMatch;
-                const existingUrls = new Set(base.tabs.map((t) => t.url));
-                const newTabs = memberTabIds
-                  .filter((id) => !existingUrls.has(liveIdMap.get(id)?.url ?? ''))
-                  .map((id) => {
-                    const tab = liveIdMap.get(id)!;
-                    return { id: crypto.randomUUID(), url: tab.url ?? '', title: tab.title ?? '', favicon: tab.favIconUrl ?? '', timestamp: Date.now(), groupId: base.id };
-                  });
-                groupUpdates.set(existingMatch.id, { ...base, tabs: [...base.tabs, ...newTabs], modified: Date.now() });
-              } else {
-                // Create new Bluetab group with browser group name
-                const newGroupId = crypto.randomUUID();
-                const tabs = memberTabIds.map((id) => {
-                  const tab = liveIdMap.get(id)!;
-                  return { id: crypto.randomUUID(), url: tab.url ?? '', title: tab.title ?? '', favicon: tab.favIconUrl ?? '', timestamp: Date.now(), groupId: newGroupId };
-                });
-                newGroupsToAdd.push({ id: newGroupId, name: browserGroup.title, tabs, created: Date.now(), modified: Date.now() });
-              }
-
-              for (const id of memberTabIds) handledTabIds.add(id);
-            }
-          } catch {
-            // chrome.tabGroups may not be available in all contexts
-          }
-
-          // --- Step 3: Ungrouped tab categorization by domain ---
-          const remainingIds = validTabIds.filter((id) => !handledTabIds.has(id));
-          if (remainingIds.length > 0) {
-            // Group by TLD hostname (strip www.)
-            const domainMap = new Map<string, number[]>();
-            for (const id of remainingIds) {
-              const tab = liveIdMap.get(id)!;
-              let domain = '';
-              try { domain = new URL(tab.url ?? '').hostname.replace(/^www\./, ''); } catch { domain = 'Other'; }
-              if (!domainMap.has(domain)) domainMap.set(domain, []);
-              domainMap.get(domain)!.push(id);
-            }
-
-            for (const [domain, tabIds] of domainMap) {
-              const domainRoot = domain.split('.')[0];
-              const groupName = domainRoot.charAt(0).toUpperCase() + domainRoot.slice(1) || translate('contextMenu.generatedGroups.saved', { date: formatDate(Date.now()) });
-              const newGroupId = crypto.randomUUID();
-              const tabs = tabIds.map((id) => {
-                const tab = liveIdMap.get(id)!;
-                return { id: crypto.randomUUID(), url: tab.url ?? '', title: tab.title ?? '', favicon: tab.favIconUrl ?? '', timestamp: Date.now(), groupId: newGroupId };
-              });
-              newGroupsToAdd.push({ id: newGroupId, name: groupName, tabs, created: Date.now(), modified: Date.now() });
-            }
-          }
-
-          // ---- Merge updates and save atomically ----
-          const finalGroups = existingGroups.map((g) => groupUpdates.get(g.id) ?? g);
-          await Storage.set('groups', [...newGroupsToAdd, ...finalGroups]);
-          const groupsSaved = newGroupsToAdd.length - groupsRecreatedFromMemory;
-          if (groupsSaved) await StatsService.recordGroupSaved(groupsSaved);
-
-          // ---- Close tabs if setting allows ----
-          if (await shouldCloseTabs()) {
-            await ensureManagerTabOpen(validTabIds);
-            try { await chrome.tabs.remove(validTabIds); } catch { /* some may already be closed */ }
-          }
-
-          const totalSaved = validTabIds.length;
-          const groupsCreatedCount = newGroupsToAdd.length;
-          const groupsUpdatedCount = groupUpdates.size;
-
+          const selected = new Set(validTabIds);
+          const previousGroups = (await Storage.get<TabGroup[]>('groups')) ?? [];
+          const previousById = new Map(previousGroups.map(group => [group.id, group]));
+          const closeSourceTabs = await shouldCloseTabs();
+          if (closeSourceTabs) await ensureManagerTabOpen([...selected]);
+          const result = await saveTabsToBlueTab(
+            liveTabs.filter(tab => tab.id !== undefined && selected.has(tab.id)),
+            defaultName,
+            {
+              now,
+              isPro: authState.isPro,
+              mode: requestedMode,
+              renameDefaultGroups: requestedMode === 'preserve_set',
+              closeSourceTabs,
+              onCloseError: () => {}, // Tabs may have been closed while saving.
+              defaultGroupForTab: tab => {
+                if (requestedMode === 'preserve_set') return requestedSets.get(tab.id!) ?? { key: '', name: defaultName };
+                let domain = '';
+                try { domain = new URL(tab.url ?? '').hostname.replace(/^www\./, ''); } catch { /* Use the default name. */ }
+                const root = domain.split('.')[0];
+                return { key: domain, name: root ? root[0].toUpperCase() + root.slice(1) : defaultName };
+              },
+            },
+          );
+          const created = result.savedGroups.filter(group => !previousById.has(group.id));
           return {
             status: 'success',
-            savedCount: totalSaved,
-            groupsCreated: groupsCreatedCount,
-            groupsUpdated: groupsUpdatedCount,
-            groupNames: newGroupsToAdd.map((g) => g.name),
+            savedCount: result.processedCount,
+            groupsCreated: created.length,
+            groupsUpdated: result.savedGroups.filter(group => {
+              const before = previousById.get(group.id);
+              return before && (before.modified !== group.modified || before.name !== group.name || before.tabs.length !== group.tabs.length);
+            }).length,
+            groupNames: created.map(group => group.name),
+            mode: requestedMode,
           };
         }
 
@@ -760,43 +549,54 @@ export function useAIChat(): UseAIChatReturn {
             return { status: 'error', message: 'No matching open tabs found.' };
           }
 
-          // Group tabs by domain for archive organization
-          const domainMap = new Map<string, number[]>();
-          for (const id of validTabIds) {
-            const tab = liveIdMap.get(id)!;
+          const selected = new Set(validTabIds);
+          const tabsToArchive = liveTabs.filter(tab => tab.id !== undefined && selected.has(tab.id))
+            .sort((a, b) => a.index - b.index);
+          const nativeGroups = await resolveBrowserTabGroups(tabsToArchive);
+          const now = Date.now();
+          const buckets = new Map<string, { name: string; tabs: chrome.tabs.Tab[] }>();
+          for (const tab of tabsToArchive) {
+            const native = nativeGroups.get(tab);
             let domain = '';
-            try { domain = new URL(tab.url ?? '').hostname.replace(/^www\./, ''); } catch { domain = 'Other'; }
-            if (!domainMap.has(domain)) domainMap.set(domain, []);
-            domainMap.get(domain)!.push(id);
+            try { domain = new URL(tab.url ?? '').hostname.replace(/^www\./, ''); } catch { /* Use the default name. */ }
+            const root = domain.split('.')[0];
+            const key = native ? `group:${native.key}` : `domain:${domain}`;
+            const name = native ? native.title || translate('sidepanel.tabsPanel.unnamedGroup')
+              : root ? root[0].toUpperCase() + root.slice(1) : translate('contextMenu.generatedGroups.archive', { date: formatDate(now) });
+            const bucket = buckets.get(key) ?? { name, tabs: [] };
+            bucket.tabs.push(tab);
+            buckets.set(key, bucket);
           }
 
           const archiveIds: string[] = [];
           try {
             const { ArchiveService } = await import('@/services/archive-service');
-            for (const [domain, tabIds] of domainMap) {
-              const domainRoot = domain.split('.')[0];
-              const groupName = domainRoot.charAt(0).toUpperCase() + domainRoot.slice(1) || translate('contextMenu.generatedGroups.archive', { date: formatDate(Date.now()) });
+            for (const { name, tabs } of buckets.values()) {
               const newGroupId = crypto.randomUUID();
-              const tabItems = tabIds.map((id) => {
-                const tab = liveIdMap.get(id)!;
-                return { id: crypto.randomUUID(), url: tab.url ?? '', title: tab.title ?? '', favicon: tab.favIconUrl ?? '', timestamp: Date.now(), groupId: newGroupId };
-              });
-              const group: TabGroup = { id: newGroupId, name: groupName, tabs: tabItems, created: Date.now(), modified: Date.now() };
+              const tabItems = tabs.map(tab => ({
+                id: crypto.randomUUID(), groupId: newGroupId, url: tab.url ?? '',
+                title: tab.title ?? '', favicon: tab.favIconUrl, pinned: tab.pinned, timestamp: now,
+              }));
+              const group: TabGroup = { id: newGroupId, name, tabs: tabItems, created: now, modified: now };
               const result = await ArchiveService.createArchive(group, { groupId: newGroupId });
-              if (result.success && result.archiveId) archiveIds.push(result.archiveId);
+              if (!result.success) return { status: 'error', message: result.error ?? 'Archive failed.' };
+              if (result.archiveId) archiveIds.push(result.archiveId);
             }
           } catch (err) {
             return { status: 'error', message: String(err) };
           }
 
           if (await shouldCloseTabs()) {
-            await ensureManagerTabOpen(validTabIds);
-            try { await chrome.tabs.remove(validTabIds); } catch { /* some may already be closed */ }
+            const closing = (await unchangedBrowserTabs(tabsToArchive)).map(tab => tab.id);
+            if (closing.length) {
+              await ensureManagerTabOpen(closing);
+              try { await chrome.tabs.remove(closing); } catch { /* some may already be closed */ }
+            }
           }
 
           return {
             status: 'success',
-            archivedCount: validTabIds.length,
+            archivedCount: tabsToArchive.length,
             archiveIds,
           };
         }
@@ -816,7 +616,7 @@ export function useAIChat(): UseAIChatReturn {
               const url = (t.url ?? '');
               return matchesSearch(title, q) || matchesSearch(url, q);
             })
-            .map((t) => ({ id: t.id, title: t.title, url: t.url }));
+            .map((t) => redactTabAddress({ id: t.id, title: t.title, url: t.url }));
           return { matches, count: matches.length };
         }
 
@@ -908,15 +708,14 @@ export function useAIChat(): UseAIChatReturn {
           const urls = Array.isArray(args.urls) ? (args.urls as string[]) : [];
           const limitedUrls = urls.slice(0, 5);
           const createdIds: number[] = [];
+          const failures: AddressFailure[] = [];
           for (const url of limitedUrls) {
-            try {
-              const tab = await chrome.tabs.create({ url });
-              if (tab.id) createdIds.push(tab.id);
-            } catch {
-              // Skip URLs that fail to open
-            }
+            const result = await tryOpenSavedAddress(url, () => chrome.tabs.create({ url }));
+            if (result.failure) failures.push(result.failure);
+            else if (result.opened.id) createdIds.push(result.opened.id);
           }
-          return { status: 'success', openedCount: createdIds.length, tabIds: createdIds };
+          showSavedAddressFailures(failures);
+          return { status: 'success', openedCount: createdIds.length, failedCount: failures.length, tabIds: createdIds };
         }
 
         // --------------------------------------------------------------------
@@ -987,12 +786,13 @@ export function useAIChat(): UseAIChatReturn {
                 matchesSearch(tab.title, q) ||
                 matchesSearch(tab.url, q)
               ) {
+                const { title, url } = redactTabAddress(tab);
                 results.push({
                   groupId: group.id,
                   groupName: group.name,
                   tabId: tab.id,
-                  tabTitle: tab.title,
-                  tabUrl: tab.url,
+                  tabTitle: title,
+                  tabUrl: url,
                 });
               }
             }
@@ -1020,6 +820,7 @@ export function useAIChat(): UseAIChatReturn {
               return { status: 'not_found', entryId };
             }
 
+            const context = entry.tabContext && redactTabAddress(entry.tabContext);
             return {
               status: 'success',
               entry: {
@@ -1027,8 +828,8 @@ export function useAIChat(): UseAIChatReturn {
                 text: entry.text,
                 createdAt: entry.createdAt,
                 updatedAt: entry.updatedAt,
-                tabTitle: entry.tabContext?.title,
-                tabUrl: entry.tabContext?.url,
+                tabTitle: context?.title,
+                tabUrl: context?.url,
               },
             };
           }
@@ -1040,7 +841,10 @@ export function useAIChat(): UseAIChatReturn {
 
           return {
             status: 'success',
-            results: searchResponse.results,
+            results: searchResponse.results.map(result => {
+              const { url, title } = redactTabAddress({ url: result.tabUrl, title: result.tabTitle });
+              return { ...result, tabUrl: url, tabTitle: title };
+            }),
             count: searchResponse.totalCount,
             returnedCount: searchResponse.results.length,
             query,
@@ -1119,7 +923,7 @@ export function useAIChat(): UseAIChatReturn {
             const opened = await openSearchResults(sorted, query);
 
             return {
-              results: sorted.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })),
+              results: sorted.map((r) => redactTabAddress({ title: r.title, url: r.url, snippet: r.snippet })),
               openedResults: opened.openedResults,
               openedTabIds: opened.openedTabIds,
               openedCount: opened.openedCount,

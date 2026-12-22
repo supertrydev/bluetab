@@ -9,8 +9,8 @@ jest.mock('../../utils/group-memory-storage', () => ({
           id: 'group-1',
           name: 'Research',
           tabs: [
-            { url: 'https://example.com/a', title: 'Article A', originalId: 'tab-a' },
-            { url: 'https://example.com/b', title: 'Article B', originalId: 'tab-b' },
+            { url: 'https://example.com/a#access_token=private', title: 'Article A', originalId: 'tab-a' },
+            { url: 'https://example.com/b#page=12', title: 'Article B', originalId: 'tab-b' },
           ],
           created: 1,
           rememberedAt: 2,
@@ -219,6 +219,10 @@ describe('Linear adapter', () => {
       success: true,
       result: { created: 2, errors: 0 },
     });
+    const payloads = fetchMock.mock.calls.map(([, init]) => String(init?.body)).join('');
+    expect(payloads).toContain('https://example.com/a');
+    expect(payloads).toContain('https://example.com/b#page=12');
+    expect(payloads).not.toContain('private');
     await expect(adapter.executeVerb('push_brain_dump_to_linear', { entryId: 'entry-1', teamId: 'team-123' }, 'mock-tok', {})).resolves.toMatchObject({
       success: true,
     });

@@ -46,7 +46,9 @@ export async function aggregateHistory(startTime: number): Promise<DomainAggrega
         for (const url of batch) {
             let domain: string;
             try {
-                domain = new URL(url).hostname.replace(/^www\./, '');
+                const parsed = new URL(url);
+                if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+                domain = parsed.hostname.replace(/^www\./, '');
             } catch {
                 continue; // Skip malformed URLs
             }

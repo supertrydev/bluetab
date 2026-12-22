@@ -1,17 +1,4 @@
-// SYNC NOTE: Logic mirrors FlowService.matchesRule/matchesCondition in src/services/flow-service.ts. If either changes, update this file too.
-
-/**
- * flow-matcher.ts — Pure flow rule matching functions (DESIGN-04)
- *
- * WHY: The Flow Proposal Modal needs to dry-run proposed rules against open tabs
- *      without importing FlowService (which has async storage dependencies).
- * WHAT: Exports testRule() and matchesCondition() as pure, side-effect-free functions.
- * HOW:  Logic copied verbatim from FlowService.matchesRule/matchesCondition.
- *       DO NOT import FlowService here — circular-dep risk + unnecessary coupling.
- * NOT:  Does NOT remove or replace the existing static methods on FlowService.
- *       FlowService.processTab continues to use its own static methods internally.
- */
-
+/** Shared by saving, saved-tab plans, the tester and proposal previews. */
 import type { FlowRule, FlowCondition } from '../types/flow';
 import { makeSafeUserRegex } from '../utils/safe-regex';
 
@@ -42,8 +29,6 @@ export function testRule(rule: FlowRule, tab: { url: string; title?: string }): 
  * Check if a URL/title matches a single condition.
  * Supports negate flag (NOT operator).
  * Pure function — no storage reads, no side effects.
- *
- * Copied verbatim from FlowService.matchesCondition (src/services/flow-service.ts lines 367-461).
  *
  * @param url        The full tab URL
  * @param title      The tab title

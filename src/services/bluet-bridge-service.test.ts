@@ -450,3 +450,11 @@ describe('signIn', () => {
     await expect(BluetBridgeService.signIn()).resolves.toMatchObject({ success: false, code: 'network' })
   })
 })
+
+it('shares navigation fragments, but removes sensitive fragments from links and URL-only titles', () => {
+  const base = 'https://app.example/?b=a%20b&a=1'
+  const secret = base + '#/callback?token=private'
+  const { tabs } = toShareableTabs([tab('safe', base + '#/page'), tab('secret', secret, secret)])
+  expect(tabs.map(item => item.url)).toEqual([base + '#/page', base])
+  expect(tabs[1].title).toBe(base)
+})

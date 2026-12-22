@@ -1,3 +1,4 @@
+import { redactTabAddress, stripUrlFragment } from '@/utils/url-redaction';
 import { sendOffscreenMessage } from '@/platform/offscreen-bridge'
 import { config } from '@/config/config'
 import { AIAllowanceService } from '@/services/ai-allowance-service'
@@ -129,8 +130,7 @@ export class AIPageSummaryService {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            url: input.url,
-            title: extraction.title || input.title || input.url,
+            ...redactTabAddress({ url: input.url, title: extraction.title || input.title || input.url }, stripUrlFragment),
             byline: extraction.byline ?? undefined,
             contentText,
           }),

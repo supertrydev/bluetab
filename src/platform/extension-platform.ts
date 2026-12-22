@@ -22,10 +22,12 @@ import { FIREFOX_OPTIONAL_DATA_COLLECTION } from './firefox-manifest';
 type FirefoxSidebarAction = {
   open: () => Promise<void>;
   toggle: () => Promise<void>;
+  isOpen: (details: { windowId?: number }) => Promise<boolean>;
 };
 
 type FirefoxExtras = {
   sidebarAction?: FirefoxSidebarAction;
+  search?: { query: (input: { text: string; tabId: number }) => Promise<void> };
   commands?: { openShortcutSettings?: () => Promise<void> };
   permissions?: {
     request: (permissions: { data_collection?: string[] }) => Promise<boolean>;
@@ -84,24 +86,24 @@ export function configureToolbar(handlers: ToolbarHandlers, readSettings: () => 
   });
 }
 
-/**
- * Open the side panel for a tab or window. Firefox only opens the sidebar
- * from a user action in an extension page or the toolbar; when the request
- * comes from a content script it may be refused, so the panel page opens
- * in a tab instead.
- */
+/** Open the side panel for a tab or window. In Firefox, check `isFirefoxSidebarOpen` first. */
 export async function openSidePanel(options: { tabId: number } | { windowId: number }): Promise<void> {
-  if (!IS_FIREFOX) {
-    await chrome.sidePanel.open(options);
-    return;
-  }
+  if (!IS_FIREFOX) await chrome.sidePanel.open(options);
+}
+
+/**
+ * Firefox opens the sidebar only from a click on its own buttons or from a
+ * click or key in an extension page (see below), never from the background. The background can use it only
+ * when the user already has it open.
+ */
+export async function isFirefoxSidebarOpen(windowId?: number): Promise<boolean> {
+  return await firefoxApi().sidebarAction?.isOpen(windowId === undefined ? {} : { windowId }).catch(() => false) ?? false;
+}
+
+/** Call this during a click or key press in an extension page. Resolves to false when Firefox refuses. */
+export async function openFirefoxSidebar(): Promise<boolean> {
   const sidebar = firefoxApi().sidebarAction;
-  try {
-    if (!sidebar) throw new Error('sidebarAction unavailable');
-    await sidebar.open();
-  } catch {
-    await chrome.tabs.create({ url: chrome.runtime.getURL('src/sidepanel/index.html') });
-  }
+  return sidebar ? sidebar.open().then(() => true, () => false) : false;
 }
 
 /** Open the browser UI directly during an onboarding click. */
@@ -131,6 +133,16 @@ export function openShortcutSettings(): void {
   }
   // chrome:// pages cannot be opened from an <a href>; tabs.create is allowed.
   void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+}
+
+export async function searchWithDefaultEngine(text: string, tabId: number): Promise<void> {
+  if (IS_FIREFOX) {
+    const search = firefoxApi().search;
+    if (!search) throw new Error('Browser search unavailable');
+    await search.query({ text, tabId });
+    return;
+  }
+  await chrome.search.query({ text, tabId });
 }
 
 // ---------------------------------------------------------------------------
@@ -254,5 +266,21 @@ export async function hasAccountDataConsent(): Promise<boolean> {
     return await permissions.contains({ data_collection: [...FIREFOX_ACCOUNT_DATA_COLLECTION] });
   } catch {
     return false;
+  }
+}
+
+// Chromium blocks top-level extension URLs in incognito windows for spanning
+// extensions. The browser can still show its own action popup in that window.
+export const needsPrivateActionPopup = (tab: chrome.tabs.Tab) =>
+  !IS_FIREFOX && Boolean(tab.incognito) && !!chrome.action?.openPopup;
+
+export async function openPrivateActionPopup(tab: chrome.tabs.Tab, popup: string) {
+  const tabId = tab.id!;
+  const previous = await chrome.action.getPopup({ tabId });
+  await chrome.action.setPopup({ tabId, popup });
+  try {
+    await chrome.action.openPopup({ windowId: tab.windowId });
+  } finally {
+    await chrome.action.setPopup({ tabId, popup: previous }).catch(() => {});
   }
 }

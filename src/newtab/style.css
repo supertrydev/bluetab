@@ -1,0 +1,144 @@
+@import './backgrounds.css';
+
+html:root:has(body.newtab) { color-scheme: light; background-color: var(--bg-0); background-attachment: fixed; }
+html.dark:root:has(body.newtab) { color-scheme: dark; }
+
+body.newtab {
+  --ink: var(--text-strong);
+  --soft: var(--text-muted);
+  --edge: var(--border);
+  --thin: var(--bg-1);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100dvh;
+  padding: 1.75rem 2rem;
+  background: none;
+  color: var(--ink);
+}
+
+/* Text sits directly on the colour fields, so it is darker or lighter than usual there. */
+html:not([data-new-tab-background=plain], [data-simplify]) .newtab {
+  --ink: hsl(228 28% 13%);
+  --soft: hsl(228 25% 23%);
+  --edge: hsl(228 30% 20% / .18);
+  --thin: hsl(0 0% 100% / .62);
+}
+html.dark:not([data-new-tab-background=plain], [data-simplify]) .newtab {
+  --ink: hsl(230 25% 95%);
+  --soft: hsl(230 18% 84%);
+  --edge: hsl(230 40% 92% / .2);
+  --thin: hsl(230 22% 8% / .42);
+}
+
+#newtab-pomodoro { position: fixed; inset: 0 0 auto; z-index: 50; }
+#newtab-pomodoro :is(span, button, svg) { color: var(--ink); }
+.newtab:has(#newtab-pomodoro > *) { padding-block-start: 3.25rem; }
+
+#newtab-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.5rem; }
+#newtab-clock { color: var(--soft); font-weight: 500; overflow-wrap: anywhere; }
+#newtab-clock time > bdi { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+#newtab-dump { flex: 0 1 16.5rem; min-width: 9rem; }
+
+.newtab .quick-note { position: relative; }
+.quick-note svg { position: absolute; inset-block: 0; margin-block: auto; inset-inline-start: .75rem; color: var(--soft); pointer-events: none; }
+.newtab .quick-note input {
+  width: 100%;
+  height: auto;
+  padding: .55rem .75rem;
+  padding-inline-start: 2.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--thin);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.quick-note [role=status] { position: absolute; inset-block-start: calc(100% + .35rem); inset-inline-start: .75rem; font-size: var(--text-xs); }
+.quick-note [role=status]:empty { display: none; }
+.newtab :is(input, textarea)::placeholder { color: var(--soft); }
+
+#newtab-search, .reminders { width: min(100%, 38.75rem); }
+
+#newtab-search {
+  flex-shrink: 0;
+  max-height: none;
+  margin: clamp(1.25rem, 18dvh, 9.5rem) auto 0;
+  border-color: var(--edge);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+#newtab-search header {
+  box-sizing: border-box;
+  min-height: 3.5rem;
+  padding: .4rem .9rem;
+  gap: .5rem;
+}
+
+#newtab-search:focus-within { outline: 2px solid var(--primary-text); outline-offset: -1px; }
+#newtab-search header { border-color: var(--border); }
+#newtab-search.home header { border-bottom: 0; }
+#newtab-search #lead:empty, #newtab-search #tools:empty { display: none; }
+#newtab-search :is(input, textarea) { font-size: var(--text-base); line-height: 1.5; }
+#newtab-search input { height: auto; }
+/* An empty dir=auto field counts as left-to-right, which scrambles an Arabic placeholder. */
+[dir=rtl] .newtab input:placeholder-shown { direction: rtl; }
+#newtab-search.search #results { display: block; max-height: min(55dvh, 32rem); }
+#newtab-search.search .matches { padding: .5rem; }
+#newtab-search footer { flex-wrap: wrap; }
+#newtab-search .go:not(:disabled):hover { background: var(--primary); text-decoration: underline; }
+#newtab-search.done { flex-direction: column; align-items: stretch; }
+#newtab-search.done header { position: static; clip-path: none; width: auto; height: auto; }
+#newtab-search [role=option] { font-size: var(--text-sm); }
+#newtab-search :is(.detail, .alias, .head, button, kbd) { font-size: var(--text-xs); }
+
+#newtab-home { flex: 1; display: flex; flex-direction: column; }
+#newtab-home ul { list-style: none; margin: 0; padding: 0; }
+:is(#newtab-home, .quick-note) svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+#newtab-home .reminders { margin: .75rem auto 0; }
+.reminders a {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .4rem calc(.9rem + 1px);
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+.reminders a:hover { background: var(--thin); }
+.reminder-name { overflow-wrap: anywhere; }
+.reminder-time { flex-shrink: 0; color: var(--soft); font-size: var(--text-xs); }
+.reminders svg { color: var(--soft); }
+
+.recent-groups { margin-block-start: auto; padding-block-start: 2rem; text-align: center; }
+.recent-groups p { margin: 0 0 .6rem; font-size: var(--text-sm); }
+.recent-groups ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+.recent-groups li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.newtab .group-open { gap: .55rem; min-width: 0; padding: .45rem .75rem; border-radius: 9px; font-size: var(--text-sm); line-height: 1.5; }
+.newtab .group-restore { padding: .55rem; margin-inline-start: -.35rem; border-radius: 9px; color: var(--soft); line-height: 0; }
+.newtab :is(.group-open, .group-restore):hover { background: var(--thin); color: var(--ink); }
+.group-icons { display: flex; flex-shrink: 0; gap: .2rem; }
+.group-name { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.newtab :is(a, .group-open, .group-restore, .quick-note input):focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+[data-simplify]:root { background-image: none; }
+[data-simplify] :is(#newtab-top, #newtab-home, #newtab-search.home #tools) { display: none; }
+
+@media (max-width: 560px) {
+  body.newtab { padding: 1rem .75rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .newtab *, .newtab *::before, .newtab *::after { scroll-behavior: auto !important; transition: none !important; }
+}

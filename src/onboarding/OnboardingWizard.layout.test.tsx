@@ -39,15 +39,15 @@ it('keeps the same footer outside the scrolling content for every core and advan
   const scrollArea = card.querySelector('.overflow-y-auto')!;
   expect(scrollArea.contains(footer)).toBe(false);
   expect(footer.classList.contains('shrink-0')).toBe(true);
-  for (let step = 0; step < 12; step++) {
+  for (let step = 0; step < 13; step++) {
     expect(container.querySelector('footer')).toBe(footer);
     expect(footer.parentElement).toBe(card);
     expect(scrollArea.querySelector('h1')?.textContent).toBeTruthy();
-    if (step === 6) {
+    if (step === 7) {
       const explore = Array.from(scrollArea.querySelectorAll('button')).find(b => b.textContent?.includes(i18n.t('onboarding.done.exploreAdvanced')))!;
       await act(async () => explore.click());
     }
-    if (step < 11) {
+    if (step < 12) {
       scrollArea.scrollTop = 80;
       await act(async () => (footer.querySelectorAll('button')[1] as HTMLButtonElement).click());
       expect(scrollArea.scrollTop).toBe(0);
@@ -74,7 +74,7 @@ it('uses labelled language and theme selects with all original options and immed
 
 it('keeps the focus questions in the existing card and writes nothing when skipped', async () => {
   const footer = container.querySelector('footer')!;
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 7; step++) {
     await act(async () => (footer.querySelectorAll('button')[1] as HTMLButtonElement).click());
   }
   const counter = footer.querySelector('p')!.textContent;

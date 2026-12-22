@@ -44,3 +44,11 @@ it('keeps the default name when authentication, HTTP or network requests fail', 
   jest.mocked(fetch).mockRejectedValueOnce(new Error('timeout'));
   expect(await suggestGroupName(tabs)).toBeNull();
 });
+
+it('strips fragments from naming requests, including URL-only titles', async () => {
+  const address = 'https://example.com/';
+  const full = address + '#access_token=private';
+  await suggestGroupName([{ url: full, title: full }, { url: address + '#page=12', title: 'Guide' }]);
+  const body = JSON.parse(jest.mocked(fetch).mock.calls[0][1]?.body as string);
+  expect(body.tabs).toEqual([{ url: address, title: address }, { url: address, title: 'Guide' }]);
+});

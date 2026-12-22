@@ -1,3 +1,4 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { Storage } from '../../../utils/storage';
@@ -140,7 +141,8 @@ async function sendGroupToJira(
   }
 
   const description = group.tabs
-    .map((tab, index) => {
+    .map((source, index) => {
+      const tab = redactTabAddress(source);
       const tabTitle = tab.title?.trim() || tab.url || 'Untitled tab';
       const notes = (tab as { notes?: string }).notes;
       return notes
@@ -181,7 +183,7 @@ async function pushBrainDumpToJira(
   }
 
   const text = asString(args.text) || entry.text;
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   const description = tabUrl ? `${text}\n\n${tabUrl}` : text;
   const summary = text.slice(0, 100) || 'Brain dump';
 

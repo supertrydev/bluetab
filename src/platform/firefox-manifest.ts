@@ -53,6 +53,8 @@ type Manifest = Record<string, unknown> & {
   host_permissions?: string[];
   background?: { service_worker?: string; type?: string };
   side_panel?: { default_path?: string };
+  commands?: Record<string, { suggested_key?: Record<string, string>; description?: string }>;
+  web_accessible_resources?: Array<{ use_dynamic_url?: boolean; resources: string[]; matches: string[] }>;
   action?: { default_icon?: Record<string, string> };
 };
 
@@ -61,6 +63,10 @@ export function toFirefoxManifest(chromeManifest: Manifest): Manifest {
 
   // Chrome pins the unpacked extension ID with `key`; Firefox uses gecko.id.
   delete manifest.key;
+  if (manifest.commands?._execute_action) {
+    manifest.commands._execute_action.suggested_key = { default: 'Alt+T' };
+  }
+  for (const resource of manifest.web_accessible_resources ?? []) delete resource.use_dynamic_url;
 
   const permissions = new Set(manifest.permissions ?? []);
   permissions.add('idle');

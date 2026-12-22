@@ -20,6 +20,7 @@
  *      Does not handle Bluet server logic - that lives in the bluet repo.
  */
 
+import { redactTabAddress } from '@/utils/url-redaction';
 import { config } from '../config/config'
 import { Storage } from '../utils/storage'
 import { getAccessToken, getAuthState } from '../utils/auth-state'
@@ -90,10 +91,11 @@ export function toShareableTabs(tabs: TabItem[]): { tabs: BridgeTab[]; skipped: 
   for (const tab of tabs) {
     if (!isShareableUrl(tab.url) || seen.has(tab.id)) continue
     seen.add(tab.id)
+    const shared = redactTabAddress(tab)
     result.push({
       id: tab.id,
-      url: tab.url,
-      title: clampBluetTitle(tab.title, tab.url),
+      url: shared.url,
+      title: clampBluetTitle(shared.title, shared.url),
       // Bluet only keeps public https icons; data: URIs would just bloat the request.
       favicon: tab.favicon?.startsWith('https://') ? tab.favicon : undefined,
     })

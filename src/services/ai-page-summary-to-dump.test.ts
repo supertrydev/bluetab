@@ -52,7 +52,7 @@ describe('AIPageSummaryService', () => {
 
   it('extracts page content, truncates it safely, and returns the summary', async () => {
     const result = await AIPageSummaryService.summarizePage({
-      url: 'https://example.com/story',
+      url: 'https://example.com/story#access_token=private',
       title: 'Page title',
       html: '<html></html>',
     })
@@ -64,7 +64,7 @@ describe('AIPageSummaryService', () => {
     expect(ensureReason).toHaveBeenCalledWith('DOM_PARSER')
     expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
       type: 'EXTRACT_OFFLINE_ARTICLE',
-      url: 'https://example.com/story',
+      url: 'https://example.com/story#access_token=private',
       html: '<html></html>',
     })
     expect(global.fetch).toHaveBeenCalledWith(
@@ -77,6 +77,7 @@ describe('AIPageSummaryService', () => {
       }),
     )
     const fetchBody = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body as string)
+    expect(fetchBody.url).toBe('https://example.com/story')
     expect(fetchBody.contentText).toHaveLength(MAX_SUMMARIZE_PAGE_CONTENT_CHARS)
     expect(AIAllowanceService.syncFromAIResponse).toHaveBeenCalledTimes(1)
   })

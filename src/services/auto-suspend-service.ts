@@ -52,6 +52,7 @@
  *       Task 9-02-02.
  */
 
+import { isNewTabPage } from '@/newtab/identity';
 import { ADHDService } from '@/services/adhd-service';
 import { Storage } from '@/utils/storage';
 import type { SuspendedTabRecord } from '@/types/adhd';
@@ -206,6 +207,12 @@ export const SuspendedSessionCache = {
 // AutoSuspendService
 // ============================================================================
 
+export function canDiscardTab(tab: chrome.tabs.Tab, whitelistDomains: string[] = []): boolean {
+  return typeof tab.id === 'number' && !tab.active && !tab.pinned && !tab.audible && !tab.discarded
+    && !isNewTabPage(tab.pendingUrl || tab.url)
+    && !whitelistDomains.some(domain => domain && tab.url?.includes(domain));
+}
+
 let listenersRegistered = false;
 
 export class AutoSuspendService {
@@ -238,17 +245,7 @@ export class AutoSuspendService {
     const eligible: number[] = [];
 
     for (const tab of tabs) {
-      if (typeof tab.id !== 'number') continue;
-      if (tab.active) continue;            // ADHD-05: not active
-      if (tab.pinned) continue;            // ADHD-05: not pinned
-      if (tab.audible) continue;           // ADHD-05: not audible
-      if (tab.discarded) continue;         // already suspended — skip
-
-      // Whitelist — ADHD-08. Substring match against the tab URL keeps the
-      // check resilient to www. / protocol / port variants without pulling
-      // in a full URL parser. FocusService uses the same pattern.
-      const url = tab.url ?? '';
-      if (url && whitelistDomains.some((d) => d && url.includes(d))) continue;
+      if (typeof tab.id !== 'number' || !canDiscardTab(tab, whitelistDomains)) continue;
 
       // Inactivity gate — missing record ⇒ treat as just-active-now (SAFE).
       const last = activity[String(tab.id)] ?? now;
@@ -274,7 +271,7 @@ export class AutoSuspendService {
    * chrome.tabs.update({url: 'chrome-extension://...'}), or
    * chrome.tabGroups.remove. The safety contract test enforces this.
    */
-  static async suspend(tabId: number): Promise<void> {
+  static async suspend(tabId: number, canStillSuspend?: (tab: chrome.tabs.Tab) => boolean): Promise<void> {
     // Capture title / url / favicon BEFORE discard — discard reloads the
     // page on re-activation and wipes runtime state; pre-capture gives
     // SuspendedTabsSection meaningful content to render.
@@ -283,6 +280,7 @@ export class AutoSuspendService {
     let favicon: string | undefined;
     try {
       const tab = await chrome.tabs.get(tabId);
+      if (isNewTabPage(tab.pendingUrl || tab.url) || (canStillSuspend && !canStillSuspend(tab))) return;
       title = tab.title ?? '';
       url = tab.url ?? '';
       favicon = tab.favIconUrl ?? undefined;
@@ -344,9 +342,14 @@ export class AutoSuspendService {
     }
 
     // 3. Discard — the never-closes invariant. ADHD-05 / SAFETY-01.
+    if (canStillSuspend && !canStillSuspend(await chrome.tabs.get(tabId))) {
+      await chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
+      return;
+    }
     await chrome.tabs.discard(tabId);
 
     // 4. Record for the sidepanel session-scoped UI.
+    if (canStillSuspend && (await chrome.tabs.get(tabId)).incognito) return;
     SuspendedSessionCache.record({
       tabId,
       title,

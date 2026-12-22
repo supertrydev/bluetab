@@ -1,3 +1,4 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { GroupMemoryStorageService } from '../../../utils/group-memory-storage';
@@ -154,7 +155,8 @@ async function sendGroupToGitLab(
   }
 
   const groupName = group.name?.trim() || 'Bluetab group';
-  const tabLines = group.tabs.map((tab, index) => {
+  const tabLines = group.tabs.map((source, index) => {
+    const tab = redactTabAddress(source);
     const tabTitle = tab.title?.trim() || tab.url || `Tab ${index + 1}`;
     const notes = (tab as { notes?: string }).notes?.trim();
     return notes
@@ -200,7 +202,7 @@ async function pushBrainDumpToGitLab(
   }
 
   const text = asString(args.text) || entry.text;
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   const description = tabUrl ? `${text}\n\n${tabUrl}` : text;
   const title = text.slice(0, 100) || 'Brain dump';
   return postIssue({ project_id: projectId, title, description }, accessToken);

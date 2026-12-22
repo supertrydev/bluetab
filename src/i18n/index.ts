@@ -114,12 +114,32 @@ async function readStoredLanguagePreference(): Promise<LanguagePreference | null
   try {
     const result = await chrome.storage.local.get('settings');
     const settings = result.settings as Partial<Settings> | undefined;
-    const language = settings?.language;
-    return language === 'en' || language === 'tr' || language === 'es' || language === 'pt-BR' || language === 'id' || language === 'ar' || language === 'system'
-      ? language
-      : null;
+    return asLanguagePreference(settings?.language);
   } catch {
     return null;
+  }
+}
+
+function asLanguagePreference(language: unknown): LanguagePreference | null {
+  return language === 'system' || SUPPORTED_LANGUAGES.includes(language as SupportedLanguage)
+    ? language as LanguagePreference
+    : null;
+}
+
+/**
+ * Pages that stay open, such as the side panel and the manager, reload when the
+ * language setting changes in another page. Some texts are read only once, so
+ * switching in place would leave them in the old language.
+ */
+export function reloadOnLanguageChange(reload: () => void = () => location.reload()): void {
+  try {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local' || !changes.settings || !i18n.isInitialized) return;
+      const preference = asLanguagePreference((changes.settings.newValue as Partial<Settings> | undefined)?.language);
+      if (resolveLanguagePreference(preference) !== getCurrentLanguage()) reload();
+    });
+  } catch {
+    // No chrome.storage (tests or plain pages).
   }
 }
 

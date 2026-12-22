@@ -9,14 +9,18 @@ describe('standalone RTL presentation contract', () => {
   it('keeps New Tab time, dates, user input, and result content direction-safe', () => {
     const newTab = source('newtab/NewTab.tsx');
 
-    expect(newTab).toContain('className="fixed inset-x-0 top-0 z-50"');
-    expect(newTab).toContain('dir="ltr"');
-    expect(newTab).toContain('className="absolute inset-y-0 start-4');
-    expect(newTab).toContain('dir="auto"');
-    expect(newTab).toContain('ps-12 pe-4');
-    expect(newTab).toContain('text-start');
-    expect(newTab).toContain('<bdi dir="auto">{result.title}</bdi>');
-    expect(newTab).toContain('<bdi dir="auto">{result.subtitle}</bdi>');
+    const markup = source('newtab/app.html');
+    const style = source('newtab/style.css');
+    const results = source('quick-search/rows.ts');
+
+    expect(markup).toMatch(/id="query" dir="auto"/);
+    expect(markup).toMatch(/id="note" dir="auto"/);
+    expect(newTab).toContain('<bdi>{time(now)}</bdi>');
+    expect(newTab).toContain('<span className="group-name"><bdi>{group.name}</bdi></span>');
+    expect(newTab).toContain('<bdi>{reminder.targetName}</bdi>');
+    expect(newTab).toContain('applyNewTabDocumentMetadata(language)');
+    expect(style).toContain('[dir=rtl] .newtab input:placeholder-shown { direction: rtl; }');
+    expect(results).toContain("'bdi'");
   });
 
   it('mirrors onboarding navigation only and isolates its keyboard shortcut', () => {

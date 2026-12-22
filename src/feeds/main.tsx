@@ -1,3 +1,4 @@
+import { listenForBrainDumpShortcut } from '@/services/own-page-brain-dump';
 import { ManagerSidePanel } from '@/options/components/ManagerSidePanel';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,7 +11,7 @@ import {
 import { Separator } from '../components/ui/separator';
 import { Toaster } from '@/components/Toast';
 import { LocaleDirectionProvider } from '@/components/LocaleDirectionProvider';
-import { initI18n, setDocumentTitle } from '@/i18n';
+import { initI18n, reloadOnLanguageChange, setDocumentTitle } from '@/i18n';
 import { Storage } from '../utils/storage';
 import { textSizeService } from '../utils/TextSizeService';
 import { FeedsPage } from './components/FeedsPage';
@@ -90,6 +91,8 @@ function FeedsStandalonePage() {
 
 async function mountFeedsPage(): Promise<void> {
     await initI18n();
+    reloadOnLanguageChange();
+    listenForBrainDumpShortcut();
     setDocumentTitle('components.feeds.documentTitle');
 
     try {

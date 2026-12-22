@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwXwOiJvmfhZrgak/MPbLarD7BC7qJFjP9JljPhSVDwZ61Q/SU6jzhkdp6LEivD17H/C8Q3hL6deomiApsTKqryXft/g87uvqO2P+ph58lOdesExjmOqFBgUJOT9YFAJColk+H2MoUjw5NgOHmpSVKVSOUJbJfuYOXx9DFtqL27kJGYq37mVS/9AoyLWMJgccy37vHc6BhzaEM6MVs4GDO7k3qF1fYnqL5Lsjb60mk33cZKh8LortQoFVn+nzpHSKPGIwYiZ5JjYxtWUW3lzMzq88oGIqfHPFC+kO5b2Tc7scqocH7glCO+wBEU4RWwJzQ41+xLboTINt10kq0tTHSQIDAQAB",
   "description": "__MSG_appDescription__",
   "default_locale": "en",
@@ -24,7 +24,8 @@
     "favicon",
     "clipboardWrite",
     "offscreen",
-    "scripting"
+    "scripting",
+    "search"
   ],
   "side_panel": {
     "default_path": "src/sidepanel/index.html"
@@ -37,6 +38,11 @@
     {
       "resources": ["src/assets/*", "src/blocked/*", "src/onboarding/*"],
       "matches": ["http://*/*", "https://*/*"]
+    },
+    {
+      "resources": ["src/quick-search/index.html"],
+      "matches": ["http://*/*", "https://*/*"],
+      "use_dynamic_url": true
     }
   ],
   "omnibox": {
@@ -69,9 +75,6 @@
   "options_page": "src/options/index.html",
   "commands": {
     "_execute_action": {
-      "suggested_key": {
-        "default": "Alt+T"
-      },
       "description": "__MSG_commandActivate__"
     },
     "save-all-tabs": {
@@ -91,6 +94,12 @@
         "default": "Alt+B"
       },
       "description": "__MSG_commandOpenManager__"
+    },
+    "quick-search": {
+      "suggested_key": {
+        "default": "Alt+K"
+      },
+      "description": "__MSG_commandQuickSearch__"
     },
     "brain-dump": {
       "suggested_key": {

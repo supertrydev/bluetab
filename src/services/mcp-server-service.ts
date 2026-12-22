@@ -1,5 +1,3 @@
-import { StatsService } from '@/services/stats-service';
-import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 /**
  * @module services/mcp-server-service
  *
@@ -94,11 +92,13 @@ import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
  *       Supertry side and are never exposed by this service.
  */
 
+import { StatsService } from '@/services/stats-service';
+import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { z } from 'zod';
 
 import { Storage } from '@/utils/storage';
 import { config } from '@/config/config';
-import { redactSensitiveParams } from '@/utils/url-redaction';
+import { redactSensitiveParams, redactTabAddress } from '@/utils/url-redaction';
 import { logInvocation } from './mcp-invocation-log';
 import { KillSwitchService } from './kill-switch-service';
 import { BrainDumpService } from './brain-dump-service';
@@ -226,8 +226,7 @@ export async function buildSnapshot(): Promise<MCPSnapshot> {
     ...(g.notes ? { notes: g.notes } : {}),
     tabs: (g.tabs ?? []).map((t: TabItem) => ({
       id: t.id,
-      title: t.title,
-      url: redactSensitiveParams(t.url),
+      ...redactTabAddress({ title: t.title, url: t.url }, redactSensitiveParams),
       // TabItem in v3.0 has no per-tab `notes` field; the schema
       // declares it optional so future expansion is forward-compat.
     })),
@@ -251,12 +250,7 @@ export async function buildSnapshot(): Promise<MCPSnapshot> {
     timestamp: e.createdAt,
     ...(e.tabContext
       ? {
-          context: {
-            ...(e.tabContext.title ? { title: e.tabContext.title } : {}),
-            ...(e.tabContext.url
-              ? { url: redactSensitiveParams(e.tabContext.url) }
-              : {}),
-          },
+          context: redactTabAddress({ url: e.tabContext.url, title: e.tabContext.title }, redactSensitiveParams),
         }
       : {}),
   }));
@@ -477,11 +471,12 @@ type WriteHandler = (args: unknown, ctx: HandlerCtx) => Promise<unknown>;
 const WRITE_HANDLERS: Record<string, WriteHandler> = {
   save_tab_group: async (args) => {
     const parsed = MCP_TOOL_REGISTRY.save_tab_group.args.parse(args);
+    const tabs = await withSavedAddresses(parsed.tabs);
     const now = Date.now();
     const newGroup: TabGroup = {
       id: `mcp-${now}-${Math.random().toString(36).slice(2, 9)}`,
       name: parsed.name,
-      tabs: parsed.tabs.map((t, i) => ({
+      tabs: tabs.map((t, i) => ({
         id: `mcp-tab-${now}-${i}`,
         url: t.url,
         title: t.title,
@@ -499,13 +494,14 @@ const WRITE_HANDLERS: Record<string, WriteHandler> = {
   },
   update_group: async (args) => {
     const parsed = MCP_TOOL_REGISTRY.update_group.args.parse(args);
+    const addTabs = await withSavedAddresses(parsed.addTabs ?? []);
     await patchGroup(parsed.id, (g) => {
       const next: TabGroup = { ...g, modified: Date.now() };
       if (parsed.name !== undefined) next.name = parsed.name;
       if (parsed.notes !== undefined) next.notes = parsed.notes;
-      if (parsed.addTabs && parsed.addTabs.length > 0) {
+      if (addTabs.length > 0) {
         const baseTs = Date.now();
-        const newTabs: TabItem[] = parsed.addTabs.map((t, i) => ({
+        const newTabs: TabItem[] = addTabs.map((t, i) => ({
           id: `mcp-tab-${baseTs}-${i}`,
           url: t.url,
           title: t.title,
@@ -552,16 +548,12 @@ const WRITE_HANDLERS: Record<string, WriteHandler> = {
   },
   add_brain_dump: async (args) => {
     const parsed = MCP_TOOL_REGISTRY.add_brain_dump.args.parse(args);
+    const [tabContext] = parsed.context?.url
+      ? await withSavedAddresses([{ url: parsed.context.url, title: parsed.context.title ?? '' }])
+      : [];
     const result = await BrainDumpService.add({
       text: parsed.text,
-      ...(parsed.context && parsed.context.url
-        ? {
-            tabContext: {
-              url: parsed.context.url,
-              title: parsed.context.title ?? '',
-            },
-          }
-        : {}),
+      ...(tabContext ? { tabContext } : {}),
     });
     const created = result[result.length - 1];
     return { id: created.id, status: 'created' };
@@ -618,8 +610,7 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
       ...(g.notes ? { notes: g.notes } : {}),
       tabs: (g.tabs ?? []).map((t) => ({
         id: t.id,
-        title: t.title,
-        url: redactSensitiveParams(t.url),
+        ...redactTabAddress({ title: t.title, url: t.url }, redactSensitiveParams),
       })),
       created: g.created,
       modified: g.modified,
@@ -646,8 +637,7 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
             group_name: g.name,
             tab: {
               id: t.id,
-              title: t.title,
-              url: redactSensitiveParams(t.url),
+              ...redactTabAddress({ title: t.title, url: t.url }, redactSensitiveParams),
             },
           });
         }
@@ -681,12 +671,7 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
       timestamp: e.createdAt,
       ...(e.tabContext
         ? {
-            context: {
-              ...(e.tabContext.title ? { title: e.tabContext.title } : {}),
-              ...(e.tabContext.url
-                ? { url: redactSensitiveParams(e.tabContext.url) }
-                : {}),
-            },
+            context: redactTabAddress({ url: e.tabContext.url, title: e.tabContext.title }, redactSensitiveParams),
           }
         : {}),
     };
@@ -705,6 +690,53 @@ const READ_HANDLERS: Record<string, ReadHandler> = {
 // dedicated GroupService class; service-worker.ts and a handful of
 // hooks share the read-modify-write pattern).
 // ============================================================================
+
+/** One spelling per address: AI apps may send `[REDACTED]` or spaces encoded differently. */
+function comparableAddress(address: string): string {
+  try {
+    const url = new URL(address);
+    url.search = url.searchParams.toString();
+    return url.toString();
+  } catch {
+    return address;
+  }
+}
+
+/**
+ * AI apps read addresses without the part after `#` and without secret values.
+ * When one sends a saved tab or note link back, for example to move it to
+ * another group, keep the saved address instead of the shortened one. The
+ * title must match too, unless a removed value shows that the link was read
+ * from Bluetab. If several saved addresses fit, the sent one stays.
+ */
+async function withSavedAddresses<T extends { title: string; url: string }>(sent: T[]): Promise<T[]> {
+  if (sent.length === 0) return sent;
+  const [groups, notes] = await Promise.all([
+    Storage.get<TabGroup[]>('groups'),
+    Storage.get<BrainDumpEntry[]>('brain_dump_inbox'),
+  ]);
+  const saved = new Map<string, Array<{ title: string; url: string }>>();
+  for (const link of [
+    ...(groups ?? []).flatMap((g) => g.tabs ?? []),
+    ...(notes ?? []).flatMap((n) => (n.tabContext ? [n.tabContext] : [])),
+  ]) {
+    if (!link.url) continue;
+    const shown = redactTabAddress({ title: link.title, url: link.url }, redactSensitiveParams);
+    const key = comparableAddress(shown.url);
+    const entry = { title: shown.title, url: link.url };
+    const links = saved.get(key);
+    if (links) links.push(entry);
+    else saved.set(key, [entry]);
+  }
+  return sent.map((tab) => {
+    const key = comparableAddress(tab.url);
+    const links = saved.get(key) ?? [];
+    const sameTitle = links.filter((link) => link.title === tab.title);
+    const matches = sameTitle.length > 0 || !key.includes('%5BREDACTED%5D') ? sameTitle : links;
+    const addresses = new Set(matches.map((link) => link.url));
+    return addresses.size === 1 ? { ...tab, url: [...addresses][0] } : tab;
+  });
+}
 
 async function appendGroup(group: TabGroup): Promise<void> {
   const existing = (await Storage.get<TabGroup[]>('groups')) ?? [];

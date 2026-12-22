@@ -1,218 +1,183 @@
-import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
-import React, { useState, useEffect } from 'react';
-import { AuroraBackground } from '@/components/ui/aurora-background';
-import { Search } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { Folder, PanelTop, RotateCcw, StickyNote } from 'lucide-react';
+import { resolveNewTabBackground, validateNewTabHome } from '@/config/new-tab';
+import { localFaviconUrl } from '@/platform/local-favicon';
+import { BRAIN_DUMP_PREFS_KEY } from '@/services/brain-dump-keys';
+import { GROUP_ACTIVITY_KEY } from '@/utils/group-recency';
+import { formatReminderWhen } from '@/utils/reminder-display';
 import {
-    applyNewTabDocumentMetadata,
-    formatNewTabDate,
-    formatNewTabTime,
-    type NewTabTimeFormat,
-    getNewTabStrings,
-    resolveNewTabLanguage,
-    type NewTabLanguage,
+    applyNewTabDocumentMetadata, formatNewTabDate, formatNewTabTime, getNewTabLocaleTag,
+    getNewTabStrings, resolveNewTabLanguage,
 } from './localization';
 import { PomodoroStatusDeferred } from './PomodoroStatusDeferred';
-import { applyNewTabTheme, loadNewTabGroups, loadNewTabSettings } from './runtime';
+import { applyNewTabLook, watchHome, type HomeData } from './runtime';
 import { useNewTabSimplifyMode } from './useNewTabSimplifyMode';
+import { recentGroups, upcomingReminders } from './home-data';
+import { NEW_TAB_GROUP } from './identity';
 
-interface SearchResult {
-    type: 'group' | 'tab';
-    id: string;
-    title: string;
-    subtitle?: string;
-    url?: string;
-    groupId?: string;
+function SiteIcon({ url, favicon }: { url?: string; favicon?: string }) {
+    const src = localFaviconUrl(url, favicon);
+    const [failed, setFailed] = useState(false);
+    if (!src || failed) return <PanelTop aria-hidden="true" />;
+    return <img src={src} alt="" width={16} height={16} onError={() => setFailed(true)} />;
 }
 
-const NewTab = () => {
-    const [time, setTime] = useState(new Date());
-    const [searchQuery, setSearchQuery] = useState('');
-    const [isEnabled, setIsEnabled] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
-    const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-    const [showResults, setShowResults] = useState(false);
-    const [language, setLanguage] = useState<NewTabLanguage>('en');
-    const [timeFormat, setTimeFormat] = useState<NewTabTimeFormat>('system');
-
-    // Phase 9 Plan 09-04 — wire Simplify Mode attributes on <html> so
-    // simplify.css rules cascade across the newtab surface.
-    useNewTabSimplifyMode();
-
+function useMinute() {
+    const [now, setNow] = useState(Date.now);
     useEffect(() => {
-        // Check if custom new tab is enabled and get theme
-        const checkSettings = async () => {
-            const settings = await loadNewTabSettings();
-
-            if (!settings.customNewTabEnabled) {
-                // Redirect to blank page when disabled
-                window.location.replace('about:blank');
-                return;
-            }
-
-            applyNewTabTheme(settings.theme);
-            const resolvedLanguage = resolveNewTabLanguage(settings.language);
-            applyNewTabDocumentMetadata(resolvedLanguage);
-            setLanguage(resolvedLanguage);
-            setTimeFormat(settings.timeFormat === '12h' || settings.timeFormat === '24h' ? settings.timeFormat : 'system');
-            setIsEnabled(true);
-            setIsLoading(false);
+        let timer: ReturnType<typeof setTimeout>;
+        const tick = () => {
+            clearTimeout(timer);
+            if (document.hidden) return;
+            const current = Date.now();
+            setNow(current);
+            timer = setTimeout(tick, 60_000 - current % 60_000);
         };
-
-        checkSettings();
+        tick();
+        document.addEventListener('visibilitychange', tick);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', tick);
+        };
     }, []);
+    return now;
+}
+
+export default function NewTab() {
+    const [data, setData] = useState<HomeData>({});
+    const [note, setNote] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [noteStatus, setNoteStatus] = useState<'noteSaved' | 'noteFailed'>();
+    const [opening, setOpening] = useState(false);
+    const [groupFailed, setGroupFailed] = useState(false);
+    const now = useMinute();
+
+    useNewTabSimplifyMode();
+    useEffect(() => watchHome(next => {
+        if (next.settings?.customNewTabEnabled !== true) {
+            location.replace('about:blank');
+            return;
+        }
+        setData(next);
+    }), []);
+
+    const { settings } = data;
+    const language = resolveNewTabLanguage(settings?.language);
+    const strings = getNewTabStrings(language);
+    const sections = validateNewTabHome(settings?.newTabHome);
+    const background = resolveNewTabBackground(sections.background);
 
     useEffect(() => {
-        if (!isEnabled) return;
-
-        const timer = setInterval(() => {
-            setTime(new Date());
-        }, 1000);
-        return () => clearInterval(timer);
-    }, [isEnabled]);
+        applyNewTabDocumentMetadata(language);
+        const input = document.querySelector<HTMLInputElement>('#newtab-search.home #query');
+        input?.setAttribute('placeholder', strings.searchPlaceholder);
+        input?.setAttribute('aria-label', strings.searchPlaceholder);
+    }, [language, strings.searchPlaceholder]);
 
     useEffect(() => {
-        const searchInStorage = async () => {
-            if (!searchQuery.trim()) {
-                setSearchResults([]);
-                setShowResults(false);
-                return;
-            }
+        if (!settings) return;
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const apply = () => applyNewTabLook(settings.theme, background);
+        apply();
+        media.addEventListener('change', apply);
+        return () => media.removeEventListener('change', apply);
+    }, [settings, background]);
 
-            const groups = await loadNewTabGroups();
-            const results: SearchResult[] = [];
-            const query = normalizeForSearch(searchQuery);
-            const strings = getNewTabStrings(language);
+    useEffect(() => {
+        if (noteStatus !== 'noteSaved') return;
+        const timer = setTimeout(() => setNoteStatus(undefined), 2200);
+        return () => clearTimeout(timer);
+    }, [noteStatus]);
 
-            // Search groups
-            groups.forEach(group => {
-                if (matchesSearch(group.name, query)) {
-                    results.push({
-                        type: 'group',
-                        id: group.id,
-                        title: group.name,
-                        subtitle: strings.tabsCount(group.tabs.length),
-                    });
-                }
-
-                // Search tabs within groups
-                group.tabs.forEach(tab => {
-                    if (matchesSearch(tab.title, query) || matchesSearch(tab.url, query)) {
-                        results.push({
-                            type: 'tab',
-                            id: tab.id,
-                            title: tab.title,
-                            subtitle: group.name,
-                            url: tab.url,
-                            groupId: group.id
-                        });
-                    }
-                });
-            });
-
-            setSearchResults(results.slice(0, 8)); // Limit to 8 results
-            setShowResults(results.length > 0);
-        };
-
-        const debounce = setTimeout(searchInStorage, 200);
-        return () => clearTimeout(debounce);
-    }, [searchQuery, language]);
-
-    const handleSearch = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (searchQuery.trim()) {
-            window.location.href = `https://www.google.com/search?q=${encodeURIComponent(searchQuery.trim())}`;
+    async function saveNote(event: FormEvent) {
+        event.preventDefault();
+        const text = note.trim();
+        if (!text || saving) return;
+        setNoteStatus(undefined);
+        setSaving(true);
+        try {
+            const response = await chrome.runtime.sendMessage({ action: 'brain-dump:save', text });
+            if (!response?.success) throw new Error('Note save failed');
+            setNote(current => current.trim() === text ? '' : current);
+            setNoteStatus('noteSaved');
+        } catch {
+            setNoteStatus('noteFailed');
+        } finally {
+            setSaving(false);
         }
-    };
-
-    const handleResultClick = async (result: SearchResult) => {
-        if (result.type === 'group') {
-            // Open BlueTab manager (it will show the groups)
-            chrome.runtime.openOptionsPage();
-        } else if (result.type === 'tab' && result.url) {
-            // Open the specific tab
-            window.location.href = result.url;
-        }
-        setShowResults(false);
-        setSearchQuery('');
-    };
-
-    if (isLoading || !isEnabled) {
-        return null;
     }
 
-    const strings = getNewTabStrings(language);
+    async function openGroup(groupId: string, restore: boolean) {
+        if (opening) return;
+        setOpening(true);
+        setGroupFailed(false);
+        try {
+            const result = await chrome.runtime.sendMessage({ action: NEW_TAB_GROUP, groupId, restore });
+            if (!result?.success) setGroupFailed(true);
+        } catch {
+            setGroupFailed(true);
+        } finally {
+            setOpening(false);
+        }
+    }
 
-    return (
-        <AuroraBackground>
-            <div className="fixed inset-x-0 top-0 z-50">
-                <PomodoroStatusDeferred />
-            </div>
-            <div className="relative flex flex-col gap-8 items-center justify-center px-4 w-full max-w-4xl h-screen">
-                <div className="flex-1 flex flex-col gap-8 items-center justify-center w-full">
-                    <div dir="ltr" className="text-7xl md:text-9xl font-semibold text-text-strong tracking-tighter">
-                        {formatNewTabTime(time, language, { hour: '2-digit', minute: '2-digit' }, timeFormat)}
-                    </div>
-
-                    <div dir="ltr" className="text-xl md:text-2xl text-text-muted font-light">
-                        {formatNewTabDate(time, language, { weekday: 'long', month: 'long', day: 'numeric' })}
-                    </div>
-
-                    <div className="w-full max-w-2xl mt-8 relative">
-                        <form onSubmit={handleSearch} className="relative group">
-                            <div className="absolute inset-y-0 start-4 flex items-center pointer-events-none z-10">
-                                <Search className="h-5 w-5 text-text-muted group-focus-within:text-primary transition-colors" />
-                            </div>
-                            <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                onFocus={() => searchResults.length > 0 && setShowResults(true)}
-                                onBlur={() => setTimeout(() => setShowResults(false), 200)}
-                                placeholder={strings.searchPlaceholder}
-                                dir="auto"
-                                className="w-full py-4 ps-12 pe-4 text-lg bg-glass-bg backdrop-blur-md border border-field rounded-full shadow-sm transition-all hover:shadow-md text-text-strong placeholder:text-text-muted"
-                                autoFocus
-                            />
-                        </form>
-
-                        {/* Search Results Dropdown */}
-                        {showResults && searchResults.length > 0 && (
-                            <div className="absolute top-full mt-2 w-full bg-glass-bg backdrop-blur-lg border border-border-glass rounded-lg shadow-xl overflow-hidden z-50">
-                                <div className="max-h-96 overflow-y-auto">
-                                    {searchResults.map((result, index) => (
-                                        <button
-                                            key={`${result.type}-${result.id}-${index}`}
-                                            onClick={() => handleResultClick(result)}
-                                                className="w-full px-4 py-3 flex items-center gap-3 hover:bg-accent transition-colors text-start border-b border-border last:border-b-0"
-                                        >
-                                            <div className={`px-2 py-1 rounded text-xs font-medium ${result.type === 'group'
-                                                ? 'bg-primary-muted text-primary'
-                                                : 'bg-success-muted text-success'
-                                                }`}>
-                                                {result.type === 'group'
-                                                    ? strings.groupLabel
-                                                    : strings.tabLabel}
-                                            </div>
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="font-medium text-text-strong truncate">
-                                                        <bdi dir="auto">{result.title}</bdi>
-                                                    </div>
-                                                    {result.subtitle && (
-                                                        <div className="text-sm text-text-muted truncate">
-                                                            <bdi dir="auto">{result.subtitle}</bdi>
-                                                        </div>
-                                                )}
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </AuroraBackground>
-    );
-};
-
-export default NewTab;
+    const relative = new Intl.RelativeTimeFormat(getNewTabLocaleTag(language), { numeric: 'auto' });
+    const countBack = (timestamp: number) => {
+        const minutes = Math.max(0, Math.floor((now - timestamp) / 60_000));
+        if (minutes < 60) return relative.format(-minutes, 'minute');
+        if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), 'hour');
+        return relative.format(-Math.floor(minutes / 1440), 'day');
+    };
+    const time = (value: number | Date) => formatNewTabTime(value, language, undefined, settings?.timeFormat);
+    const groups = sections.recentGroups === false ? [] : recentGroups(data.groups ?? [], data[GROUP_ACTIVITY_KEY]);
+    const reminders = sections.reminders === false ? [] : upcomingReminders(data.reminders ?? [], now);
+    return <>
+        {data.pomodoroState?.isActive && createPortal(<PomodoroStatusDeferred />, document.getElementById('newtab-pomodoro')!)}
+        {sections.clock !== false && createPortal(
+            <time dateTime={new Date(now).toISOString()}><bdi>{time(now)}</bdi> <span>{formatNewTabDate(now, language)}</span></time>,
+            document.getElementById('newtab-clock')!,
+        )}
+        {sections.quickNote !== false && data[BRAIN_DUMP_PREFS_KEY]?.enabled !== false && createPortal(
+            <form className="quick-note" onSubmit={saveNote}>
+                <StickyNote aria-hidden="true" />
+                <input dir="auto" aria-label={strings.quickNote} placeholder={strings.quickNote}
+                    value={note} onChange={event => { setNote(event.target.value); setNoteStatus(undefined); }} />
+                <span role="status">{noteStatus && strings[noteStatus]}</span>
+            </form>,
+            document.getElementById('newtab-dump')!,
+        )}
+        {!!reminders.length && <ul className="reminders" aria-label={strings.reminders}>
+            {reminders.map(reminder => <li key={reminder.id}>
+                <a href={chrome.runtime.getURL('src/settings/index.html') + '#reminders'}>
+                    {reminder.noteId ? <StickyNote aria-hidden="true" />
+                        : reminder.targetType === 'group' ? <Folder aria-hidden="true" />
+                            : <SiteIcon url={reminder.targetUrls?.[0]} />}
+                    <span className="reminder-name"><bdi>{reminder.targetName}</bdi></span>
+                    <span className="reminder-time">{formatReminderWhen(reminder.fireAt, new Date(now), time,
+                        date => formatNewTabDate(date, language, { month: 'short', day: 'numeric' }),
+                        value => strings.todayAt.replace('{{time}}', value),
+                        value => strings.tomorrowAt.replace('{{time}}', value))}</span>
+                </a>
+            </li>)}
+        </ul>}
+        {!!groups.length && <section className="recent-groups" aria-label={strings.recentGroups}>
+            {groupFailed && <p role="status">{strings.groupFailed}</p>}
+            <ul>
+                {groups.map(group => <li key={group.id}>
+                    <button type="button" className="group-open" onClick={() => void openGroup(group.id, false)}
+                        title={[group.name, group.tabCount !== undefined && strings.tabsCount(group.tabCount), countBack(group.recent)]
+                            .filter(Boolean).join(' · ')}>
+                        {!!group.sites?.length && <span className="group-icons">
+                            {group.sites.map(tab => <SiteIcon key={tab.id} url={tab.url} favicon={tab.favicon} />)}
+                        </span>}
+                        <span className="group-name"><bdi>{group.name}</bdi></span>
+                    </button>
+                    {!!group.tabCount && <button type="button" className="group-restore" title={strings.openAll}
+                        aria-label={strings.openAll + ' · ' + group.name}
+                        onClick={() => void openGroup(group.id, true)}><RotateCcw aria-hidden="true" /></button>}
+                </li>)}
+            </ul>
+        </section>}
+    </>;
+}

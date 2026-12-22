@@ -65,7 +65,6 @@ export const SaveTabGroupArgsSchema = z.object({
     z.object({
       title: z.string(),
       url: z.string().url(),
-      notes: z.string().optional(),
     })
   ),
   notes: z.string().optional(),
@@ -80,7 +79,6 @@ export const UpdateGroupArgsSchema = z.object({
       z.object({
         title: z.string(),
         url: z.string().url(),
-        notes: z.string().optional(),
       })
     )
     .optional(),
@@ -208,7 +206,7 @@ export const MCP_TOOL_REGISTRY = {
       type: 'object',
       properties: {
         name: { type: 'string', minLength: 1, maxLength: 200 },
-        tabs: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, url: { type: 'string', format: 'uri' }, notes: { type: 'string' } }, required: ['title', 'url'] } },
+        tabs: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, url: { type: 'string', format: 'uri' } }, required: ['title', 'url'] } },
         notes: { type: 'string' },
       },
       required: ['name', 'tabs'],
@@ -228,7 +226,7 @@ export const MCP_TOOL_REGISTRY = {
         id: { type: 'string', minLength: 1 },
         name: { type: 'string', minLength: 1, maxLength: 200 },
         notes: { type: 'string' },
-        addTabs: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, url: { type: 'string', format: 'uri' }, notes: { type: 'string' } }, required: ['title', 'url'] } },
+        addTabs: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, url: { type: 'string', format: 'uri' } }, required: ['title', 'url'] } },
         removeTabIds: { type: 'array', items: { type: 'string' } },
       },
       required: ['id'],

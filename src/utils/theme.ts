@@ -4,7 +4,17 @@ import { Storage } from './storage';
 export type Theme = 'light' | 'dark' | 'system';
 
 export class ThemeManager {
-    private static mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    private static mediaQuery: MediaQueryList | undefined;
+
+    private static getMediaQuery() {
+        return this.mediaQuery ??= window.matchMedia('(prefers-color-scheme: dark)');
+    }
+
+    static async setStoredTheme(theme: Theme) {
+        await Storage.atomicUpdate<Settings>('settings', async current => ({
+            ...(current ?? await Storage.getSettings()), theme,
+        }), null, { throwOnError: true });
+    }
 
     static applyTheme(theme: Theme) {
         const isDark = this.isDarkMode(theme);
@@ -26,7 +36,7 @@ export class ThemeManager {
             case 'light':
                 return false;
             case 'system':
-                return this.mediaQuery.matches;
+                return this.getMediaQuery().matches;
             default:
                 return false;
         }
@@ -42,7 +52,7 @@ export class ThemeManager {
         this.applyTheme(theme);
 
         // Listen for system theme changes
-        this.mediaQuery.addEventListener('change', () => {
+        this.getMediaQuery().addEventListener('change', () => {
             this.getCurrentTheme().then(currentTheme => {
                 if (currentTheme === 'system') {
                     this.applyTheme('system');

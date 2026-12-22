@@ -1,3 +1,4 @@
+import { activeReminders } from '@/utils/reminder-display';
 /**
  * @module settings/components/ReminderSettings
  *
@@ -80,11 +81,7 @@ export function ReminderSettings() {
     const listener = (changes: { [key: string]: chrome.storage.StorageChange }) => {
       if (changes.reminders) {
         const all: Reminder[] = changes.reminders.newValue || [];
-        const now = Date.now();
-        const active = all
-          .filter((r) => r.fireAt > now)
-          .sort((a, b) => a.fireAt - b.fireAt);
-        setReminders(active);
+        setReminders(activeReminders(all));
       }
       if (changes.reminderSettings) {
         const s = changes.reminderSettings.newValue;

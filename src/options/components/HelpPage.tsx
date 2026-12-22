@@ -1,10 +1,13 @@
-import { openShortcutSettings, SHORTCUTS_SETTINGS_LABEL } from '@/platform/extension-platform';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { KeyCaps } from '@/components/KeyCaps';
+import { COMMANDS } from '@/quick-search/commands';
+import { actionShortcuts } from '@/quick-search/shortcuts';
+import { QUICK_SEARCH_OPEN } from '@/quick-search/protocol';
+import { openShortcutSettings } from '@/platform/extension-platform';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ChevronDown, BookOpen, ExternalLink, HelpCircle, Keyboard, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { t as translate } from '@/i18n';
-import { isolateBidi } from '@/i18n/bidi';
 import { Storage } from '../../utils/storage';
 import { SUPPORT_EMAIL } from '@/utils/support-contact';
 import { getReleaseChangesVersion } from '@/utils/release-changes-route';
@@ -68,16 +71,102 @@ const FAQ_ITEMS = [
   },
 ];
 
-// Keyboard shortcuts data
-const SHORTCUTS_SETTINGS_URL = SHORTCUTS_SETTINGS_LABEL;
 const SHORTCUTS = [
-  { keys: ['Alt', 'T'], actionKey: 'options.helpPage.shortcutActions.openBluetab' },
-  { keys: ['Alt', 'S'], actionKey: 'options.helpPage.shortcutActions.saveAllTabs' },
-  { keys: ['Alt', 'Q'], actionKey: 'options.helpPage.shortcutActions.openBrainDump' },
-  { keys: ['Alt', 'B'], actionKey: 'options.helpPage.shortcutActions.openManager' },
+  ['_execute_action', 'options.helpPage.shortcutActions.openBluetab'],
+  ['save-all-tabs', 'options.helpPage.shortcutActions.saveAllTabs'],
+  ['save-current-tab', 'quickSearch.command.saveTab'],
+  ['restore-last-group', 'quickSearch.command.restoreLast'],
+  ['brain-dump', 'options.helpPage.shortcutActions.openBrainDump'],
+  ['open-manager', 'options.helpPage.shortcutActions.openManager'],
+  ['quick-search', 'quickSearch.title'],
 ];
 
+function ShortcutList() {
+  const [assigned, setAssigned] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const refresh = () => {
+      void chrome.commands.getAll().then(commands => setAssigned(Object.fromEntries(
+        commands.map(command => [command.name, command.shortcut || '']),
+      ))).catch(() => setAssigned({}));
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+
+  const help = (key: string) => translate('quickSearch.help.' + key);
+  const examples = [
+    [help('word'), help('find')],
+    [translate('quickSearch.command.closeDuplicates'), help('command')],
+    ['+ ' + help('note'), help('write')],
+    ['/', help('filter')],
+    ['200 + 18%', '236'],
+    ['yt ' + help('cats'), help('youtube')],
+    [help('alias'), help('jump')],
+  ];
+  const keys = [
+    ['↑+↓', help('move')], ['←+→', help('columns')], ['Enter', help('enter')],
+    ['Ctrl+K', help('actions')], [actionShortcuts.restoreGroup, help('alternate')],
+    [actionShortcuts.copyAddress, translate('quickSearch.action.copyAddress')],
+    [actionShortcuts.addFavorite, help('favorite')], ['Shift+Enter', help('line')],
+    ['Backspace', help('remove')], ['Esc', help('back')], ['Tab', help('tab')],
+    ...(assigned['quick-search'] ? [[assigned['quick-search'], translate('common.close')]] : []),
+  ];
+  return <>
+    <dl className="divide-y divide-border">
+      {SHORTCUTS.map(([name, key]) => <div key={name} className="flex items-center justify-between gap-3 py-2 text-sm">
+        <dt>{translate(key)}</dt>
+        <dd>{assigned[name] ? <KeyCaps shortcut={assigned[name]} /> :
+          <button type="button" className="text-primary hover:underline" onClick={openShortcutSettings}>
+            {translate('options.helpPage.shortcutActions.assign')}
+          </button>}</dd>
+      </div>)}
+    </dl>
+    <section className="mt-7 border-t border-border pt-5 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold me-auto">{translate('quickSearch.title')}</h2>
+        <button type="button" className="rounded-full bg-primary text-primary-foreground px-4 py-2"
+          onClick={() => { void chrome.runtime.sendMessage({ action: QUICK_SEARCH_OPEN }).catch(() => {}); }}>
+          {help('try')}
+        </button>
+        <a className="text-primary hover:underline" href={chrome.runtime.getURL('src/settings/index.html#quick-search')}>
+          {translate('quickSearch.preferences.title')}
+        </a>
+      </div>
+      {[examples, keys].map((items, index) => <div key={index} className="mt-5">
+        <h3 className="font-semibold mb-2">{help(index ? 'keys' : 'type')}</h3>
+        <dl className="divide-y divide-border">
+          {items.map(([value, meaning]) => <div className="grid grid-cols-[35%_1fr] items-center gap-3 py-1.5" key={value}>
+            <dt>{index ? <KeyCaps shortcut={value} /> : <bdi dir="ltr" className="text-primary font-medium">{value}</bdi>}</dt>
+            <dd>{meaning}</dd>
+          </div>)}
+        </dl>
+        {!index && <>
+          <p className="mt-2 text-text-muted">{help('sources')}</p>
+          <details className="mt-3">
+            <summary className="cursor-pointer font-medium text-primary">
+              {translate('quickSearch.filter.commands')} ({COMMANDS.length})
+            </summary>
+            <ul className="mt-2 grid grid-cols-1 manager-sm:grid-cols-2 gap-x-6 gap-y-1.5">
+              {COMMANDS.map(id => <li key={id}>{translate('quickSearch.command.' + id)}</li>)}
+            </ul>
+          </details>
+        </>}
+      </div>)}
+    </section>
+  </>;
+}
+
 const CHANGELOG = [
+  {
+    version: '2.4.0',
+    changeKeys: [
+      'options.helpPage.changelog.v2_4_0_1',
+      'options.helpPage.changelog.v2_4_0_2',
+      'options.helpPage.changelog.v2_4_0_3',
+      'options.helpPage.changelog.v2_4_0_4',
+    ],
+  },
   {
     version: '2.3.0',
     changeKeys: [
@@ -247,9 +336,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
             <Tabs.Content value="shortcuts" className="py-4">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-                  {t('options.helpPage.shortcutIntro', {
-                    path: isolateBidi(SHORTCUTS_SETTINGS_URL, 'ltr'),
-                  })}
+                  {t('options.helpPage.shortcutIntro')}
                 </p>
                 {/* chrome:// pages cannot be opened from an <a href>; see openShortcutSettings. */}
                 <button
@@ -262,26 +349,7 @@ export function HelpPage({ sidebarTrigger }: HelpPageProps) {
                   <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                 </button>
               </div>
-              <div className="grid grid-cols-1 manager-sm:grid-cols-2 gap-3">
-                {SHORTCUTS.map(({ keys, actionKey }) => (
-                  <div
-                    key={actionKey}
-                    className="flex items-center justify-between gap-3 rounded-md bg-muted px-4 py-3"
-                  >
-                    <span className="text-sm">{translate(actionKey)}</span>
-                    <div className="flex items-center gap-1">
-                      {keys.map((k, i) => (
-                        <Fragment key={k}>
-                          {i > 0 && <span className="text-muted-foreground text-xs">+</span>}
-                          <kbd dir="ltr" className="inline-flex h-6 min-w-6 items-center justify-center rounded-xs bg-bg-1 border border-border px-1.5 text-xs font-mono text-text-muted">
-                            {k}
-                          </kbd>
-                        </Fragment>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ShortcutList />
             </Tabs.Content>
 
             {/* Changelog Tab */}

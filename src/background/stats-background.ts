@@ -1,3 +1,7 @@
+import { consumeReplacementRemoval, replacingNewTab } from './replace-new-tab';
+import { isNewTabPage } from '@/newtab/identity';
+import { IS_FIREFOX } from '@/platform/browser-target';
+import { rememberStatsIcon, STATS_ICONS_KEY } from '@/platform/stats-icon';
 import { ALARM_NAMES } from '@/config/alarms';
 import { STATS_MESSAGE, STATS_STORAGE_KEY, WRAPPED_SNAPSHOTS_KEY, setStatsCommandHandler, writeWrappedSnapshot, type StatsCommand } from '@/services/stats-service';
 import { runningFocusIntervals } from '@/utils/stats-time';
@@ -11,9 +15,10 @@ const CHECKPOINT = ALARM_NAMES.STATS_CHECKPOINT;
 const IDLE_SECONDS = 60;
 
 function activeTab(tab?: chrome.tabs.Tab): ActiveTab | undefined {
-  if (!tab || tab.id === undefined || !tab.active) return undefined;
+  if (!tab || tab.id === undefined || !tab.active || (IS_FIREFOX && tab.incognito)) return undefined;
   return {
     tabId: tab.id, windowId: tab.windowId, url: tab.url ?? tab.pendingUrl, audible: tab.audible,
+    ...(IS_FIREFOX && { favicon: tab.favIconUrl }),
   };
 }
 
@@ -33,8 +38,9 @@ export function registerStatistics(): void {
     read: async () => (await chrome.storage.local.get(STATS_STORAGE_KEY))[STATS_STORAGE_KEY] as StatsState | undefined,
     write: (state, clear) => chrome.storage.local.set({
       [STATS_STORAGE_KEY]: state,
-      ...(clear && { [WRAPPED_SNAPSHOTS_KEY]: [] }),
+      ...(clear && { [WRAPPED_SNAPSHOTS_KEY]: [], ...(IS_FIREFOX && { [STATS_ICONS_KEY]: [] }) }),
     }),
+    ...(IS_FIREFOX && { rememberIcon: rememberStatsIcon }),
     readSession: async () => (await chrome.storage.session.get(JOURNAL_KEY))[JOURNAL_KEY],
     writeSession: journal => chrome.storage.session.set({ [JOURNAL_KEY]: journal }),
     getCandidate: () => focusedTab().catch(() => undefined),
@@ -175,22 +181,29 @@ export function registerStatistics(): void {
   chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
     const at = Date.now();
     const tab = chrome.tabs.get(tabId);
-    void tab.then(({ url, pendingUrl }) =>
-      tracker.record({ kind: 'tab', event: 'activated', url: url ?? pendingUrl }, at)).catch(() => {});
+    const replacing = replacingNewTab(windowId);
+    void tab.then(({ url, pendingUrl, incognito }) =>
+      (IS_FIREFOX && incognito || replacing && isNewTabPage(pendingUrl || url)) ? undefined : tracker.record({ kind: 'tab', event: 'activated', url: url ?? pendingUrl }, at)).catch(() => {});
     refresh(Promise.all([tab, chrome.windows.get(windowId)]).then(([current, window]) =>
       window.focused ? activeTab({ ...current, active: true }) : focusedTab()));
   });
   chrome.tabs.onUpdated.addListener((_tabId, changes, tab) => {
-    if (!tab.active || (changes.url === undefined && changes.audible === undefined)) return;
+    const iconUpdated = IS_FIREFOX && (changes.favIconUrl !== undefined || changes.status === 'complete');
+    if (!tab.active || (!iconUpdated && changes.url === undefined && changes.audible === undefined)) return;
     refresh(chrome.windows.get(tab.windowId).then(window =>
-      window.focused ? activeTab({ ...tab, url: changes.url ?? tab.url, audible: changes.audible ?? tab.audible }) : focusedTab()));
+      window.focused ? activeTab({
+        ...tab,
+        url: changes.url ?? tab.url,
+        audible: changes.audible ?? tab.audible,
+        favIconUrl: changes.favIconUrl ?? (changes.url === undefined ? tab.favIconUrl : undefined),
+      }) : focusedTab()));
   });
   chrome.tabs.onRemoved.addListener((tabId, info) => {
     if (!pendingClassification.has(tabId)) {
       startupTabs.delete(tabId);
       uncountedIds.delete(tabId);
     }
-    void tracker.record({ kind: 'tab', event: 'removed' }).catch(report);
+    if (!consumeReplacementRemoval(tabId)) void tracker.record({ kind: 'tab', event: 'removed' }).catch(report);
     refresh(focusedTab().then(tab => tab?.tabId === tabId || (info.isWindowClosing && tab?.windowId === info.windowId)
       ? undefined : tab));
   });

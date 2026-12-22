@@ -28,6 +28,8 @@
  *       Does not manage tab broadcasting interval — that lives in Plan 03 UI layer.
  */
 
+import { isNewTabPage } from '@/newtab/identity'
+import { redactTabAddress } from '@/utils/url-redaction';
 import { createUncountedTab } from '@/services/stats-service';
 import { createBrowserTabGroup, minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { canAccessFeature, getFeatureGateMessage } from '@/utils/feature-gate'
@@ -465,7 +467,7 @@ async function broadcastTabsImpl(): Promise<void> {
     const allTabs = await chrome.tabs.query({})
 
     const filtered = allTabs.filter((t) => {
-        if (!t.url) return false
+        if (!t.url || isNewTabPage(t.pendingUrl || t.url)) return false
         for (const prefix of INTERNAL_URL_PREFIXES) {
             if (t.url.startsWith(prefix)) return false
         }
@@ -475,7 +477,7 @@ async function broadcastTabsImpl(): Promise<void> {
 
     const tabs: SharedTab[] = filtered
         .slice(0, TAB_BROADCAST_MAX)
-        .map((t) => ({
+        .map((t) => redactTabAddress({
             id: t.id,
             title: t.title || '',
             url: t.url || '',
@@ -859,7 +861,7 @@ export class TeamsService {
      * Share a group to all session participants (no-op if not connected).
      */
     static pushGroup(group: { id: string; name: string; tabs: SharedTab[] }): void {
-        send({ type: 'GROUP_SHARE', group })
+        send({ type: 'GROUP_SHARE', group: { ...group, tabs: group.tabs.map(tab => redactTabAddress(tab)) } })
     }
 
     /**

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { buildChartSlots, chartScale, comparePeriods, getPeriods, totalsFor } from './stats-display';
-import { statsIconUrl } from '@/platform/stats-icon';
+import { MAX_STATS_ICONS, rememberStatsIcon, statsIconUrl, STATS_ICONS_KEY, type StatsIconCache } from '@/platform/stats-icon';
 import type { DailyStats } from '@/types/stats';
 import { addHourlyTime, forEachDay } from '@/utils/stats-time';
 
@@ -62,6 +62,7 @@ it('uses extension URLs for Chrome and embedded icons or letters on Firefox', ()
   const embeddedIcon = { url: 'https://example.com', favicon: 'data:image/png;base64,AAAAAAAA' };
   expect(statsIconUrl('example.com', [externalIcon], true)).toBeUndefined();
   expect(statsIconUrl('example.com', [embeddedIcon], true)).toBe(embeddedIcon.favicon);
+  expect(statsIconUrl('example.com', [], true, [{ site: 'example.com', icon: embeddedIcon.favicon }])).toBe(embeddedIcon.favicon);
 });
 
 it('builds no third-party favicon service URL in the stats sources', () => {
@@ -125,4 +126,25 @@ it('starts the next date at its own midnight after a midnight DST jump', () => {
   expect(dates).toEqual([['2026-09-06', 60_000], ['2026-09-07', 60_000]]);
   const period = getPeriods('week', new Date(2026, 8, 9, 12), 1);
   expect(new Date(period.current.start)).toEqual(new Date(2026, 8, 7));
+});
+
+it('evicts the least recently seen icon and rejects external or oversized images', async () => {
+  const embedded = 'data:image/png;base64,AAAA';
+  let cache: StatsIconCache = Array.from({ length: MAX_STATS_ICONS }, (_, index) => ({
+    site: `site${index}.test`, icon: embedded,
+  }));
+  jest.mocked(chrome.storage.local.get).mockImplementation((async () => ({ [STATS_ICONS_KEY]: cache })) as never);
+  jest.mocked(chrome.storage.local.set).mockImplementation((async (value: Record<string, StatsIconCache>) => {
+    cache = value[STATS_ICONS_KEY];
+  }) as never);
+  await rememberStatsIcon('site0.test', embedded);
+  await rememberStatsIcon('new.test', embedded);
+  await rememberStatsIcon('external.test', 'https://example.test/favicon.png');
+  await rememberStatsIcon('big.test', embedded + 'A'.repeat(48_000));
+  expect(cache).toHaveLength(MAX_STATS_ICONS);
+  const writes = jest.mocked(chrome.storage.local.set).mock.calls.length;
+  await rememberStatsIcon('site0.test', embedded);
+  expect(chrome.storage.local.set).toHaveBeenCalledTimes(writes);
+  expect(cache[0].site).toBe('site2.test');
+  expect(cache.slice(-2).map(entry => entry.site)).toEqual(['site0.test', 'new.test']);
 });

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const FLOW_MAIN_FILE = path.resolve(__dirname, '../main.tsx');
+const FLOW_MAIN_FILE = path.resolve(__dirname, '../RuleEditor.tsx');
 const FLOW_PROPOSAL_FILE = path.resolve(__dirname, '../FlowProposalModal.tsx');
 
 const flowMainSource = fs.readFileSync(FLOW_MAIN_FILE, 'utf-8');

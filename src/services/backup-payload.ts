@@ -1,3 +1,5 @@
+import { validateNewTabHome } from '@/config/new-tab';
+import { QUICK_SEARCH_SETTINGS_KEY, validateQuickSearchSettings } from '@/quick-search/preferences';
 import type { RSSBackup } from '@/types/rss';
 import type { ArchiveStorage } from '@/types/archive';
 import type { BackupSavedData, BackupSection, BackupSession } from '@/types/productivity';
@@ -10,7 +12,7 @@ export const BACKUP_FORMAT_VERSION = 3;
 export const BACKUP_SETTINGS_KEYS = [
   'settings', 'textSettings', 'adhd_settings', 'focusSettings', 'pomodoroSettings',
   'reminderSettings', 'ai_settings', 'rssSettings', 'brain_dump_prefs', 'backupSettings',
-  'layoutMode',
+  'layoutMode', QUICK_SEARCH_SETTINGS_KEY,
 ] as const satisfies readonly (keyof BackupSavedData)[];
 
 // A storage key can use a different name in the file for compatibility with older exporters.
@@ -37,6 +39,7 @@ const LOCAL_SECTIONS = {
   brain_dump_prefs: 'brain_dump_prefs',
   backupSettings: 'backupSettings',
   bluet_shared_refs: 'bluet_shared_refs',
+  [QUICK_SEARCH_SETTINGS_KEY]: QUICK_SEARCH_SETTINGS_KEY,
 } as const satisfies Record<Exclude<keyof BackupSavedData, 'archivedGroups' | 'rss'>, string>;
 
 // RSSService exports these sync keys together under the rss section.
@@ -69,6 +72,13 @@ function forWriting(data: BackupSavedData): BackupSavedData {
   if (saved.ai_settings) {
     const { alwaysAllowIntegrationActions: _allow, ...preferences } = saved.ai_settings;
     saved.ai_settings = preferences;
+  }
+  if (saved.settings?.newTabHome !== undefined) {
+    saved.settings = { ...saved.settings, newTabHome: validateNewTabHome(saved.settings.newTabHome) };
+  }
+  if (saved.quickSearchSettings !== undefined) {
+    saved.quickSearchSettings = validateQuickSearchSettings(saved.quickSearchSettings);
+    if (!saved.quickSearchSettings) throw new Error('Invalid Quick Search settings');
   }
   return saved;
 }

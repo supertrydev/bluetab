@@ -1,3 +1,4 @@
+import { showSavedAddressFailures } from '@/components/saved-address-feedback';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toLocalDateKey } from '@/utils/local-date';
 import { Button } from '@/components/ui/button';
@@ -39,21 +40,20 @@ import {
     Trash2,
     Upload,
 } from 'lucide-react';
+import type { ImportAnalysis } from '@/services/import-format-service';
 import {
-    analyzeImportFile,
-    type ImportAnalysis,
-} from '@/services/import-format-service';
+    appendImportedGroups, collectBookmarkFolderIds, IMPORT_FILE_EXTENSIONS,
+    loadImportBookmarks, readImportFile, restoreImportedBackup,
+} from '@/services/tab-import';
 import {
     formatBackupRestoreWarning,
     formatBackupSections,
     formatBlueTabBackupImportSuccess,
-    importBlueTabBackup,
 } from '@/services/bluetab-backup-import-service';
 import { CWSReviewPromptService } from '@/services/cws-review-prompt-service';
 import {
     convertToTabGroups,
     countBookmarks,
-    parseChromeBookmarks,
     type BookmarkNode,
 } from '@/services/bookmark-import-service';
 import { ArchiveStorageService } from '@/utils/archive-storage';
@@ -183,17 +183,6 @@ function BookmarkFolderTree({
     );
 }
 
-function collectBookmarkFolderIds(nodes: BookmarkNode[]): string[] {
-    const ids: string[] = [];
-    for (const node of nodes) {
-        if (node.children !== undefined) {
-            ids.push(node.id);
-            ids.push(...collectBookmarkFolderIds(node.children));
-        }
-    }
-    return ids;
-}
-
 export function BackupSettings({ settings, groups, onSettingsChange, onGroupsChange }: BackupSettingsProps) {
     const { t } = useTranslation();
     const [showClearModal, setShowClearModal] = useState(false);
@@ -203,7 +192,7 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
     const [sessionAction, setSessionAction] = useState<BackupSessionAction>('none');
     const [replaceMatching, setReplaceMatching] = useState(false);
     const [restoreSettings, setRestoreSettings] = useState(false);
-    const importReader = useRef<FileReader | null>(null);
+    const importReader = useRef<File | null>(null);
     const [isImporting, setIsImporting] = useState(false);
     const [importSource, setImportSource] = useState<'file' | 'browser'>('file');
     const [bookmarkTree, setBookmarkTree] = useState<BookmarkNode[] | null>(null);
@@ -283,17 +272,12 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
         setBookmarkLoading(true);
         setBookmarkError(null);
         try {
-            // Request first (no awaited contains): Firefox only allows the
-            // prompt during user input. Already granted → resolves true.
-            const granted = await chrome.permissions.request({ permissions: ['bookmarks'] });
-            if (!granted) {
+            const tree = await loadImportBookmarks();
+            setBookmarkTree(tree);
+            if (!tree) {
                 setBookmarkError(t('components.backupStatus.bookmarkPermissionRequired'));
-                setBookmarkTree(null);
                 return;
             }
-
-            const tree = await chrome.bookmarks.getTree();
-            setBookmarkTree(parseChromeBookmarks(tree));
             setSelectedBookmarkIds(new Set());
         } catch {
             setBookmarkError(t('components.backupStatus.bookmarksUnavailable'));
@@ -372,33 +356,11 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
         // A new browser has no choices of its own to lose; elsewhere the user decides.
         setRestoreSettings(groups.length === 0);
 
-        const reader = new FileReader();
-        importReader.current = reader;
-        reader.onload = (readerEvent) => {
-            if (importReader.current !== reader) return;
-            const content = String(readerEvent.target?.result || '');
-            const preview = analyzeImportFile({
-                fileName: file.name,
-                content,
-                existingGroups: groups,
-                duplicateHandling: settings.duplicateHandling,
+        importReader.current = file;
+        void readImportFile(file, { existingGroups: groups, duplicateHandling: settings.duplicateHandling })
+            .then(preview => {
+                if (importReader.current === file) setImportPreview(preview);
             });
-            setImportPreview(preview);
-        };
-        reader.onerror = () => {
-            if (importReader.current !== reader) return;
-            setImportPreview({
-                format: 'unsupported',
-                label: t('components.backupStatus.unsupported'),
-                groupCount: 0,
-                tabCount: 0,
-                skippedInvalidUrls: [],
-                skippedDuplicates: [],
-                warnings: [],
-                error: t('components.backupStatus.fileReadFailed'),
-            });
-        };
-        reader.readAsText(file);
     };
 
     const handleImportConfirm = async () => {
@@ -409,16 +371,15 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
         setIsImporting(true);
         try {
             if (importSource === 'browser') {
-                const currentGroups = await Storage.get<TabGroup[]>('groups') || [];
-                const updatedGroups = [...currentGroups, ...bookmarkPreviewGroups];
-                await Storage.set('groups', updatedGroups);
+                const { updatedGroups } = await appendImportedGroups(bookmarkPreviewGroups);
                 onGroupsChange(updatedGroups);
                 await CWSReviewPromptService.recordImportCompleted(bookmarkPreviewTabCount);
                 ToastManager.getInstance().success(
                     t('settings.backup.importedGroups', { count: bookmarkPreviewGroups.length, tabs: bookmarkPreviewTabCount })
                 );
             } else if (filePreview?.format === 'bluetab-backup') {
-                const result = await importBlueTabBackup(filePreview.backupData, sessionAction, { replaceMatching, restoreSettings });
+                const result = await restoreImportedBackup(filePreview, sessionAction, { replaceMatching, restoreSettings });
+                showSavedAddressFailures(result.addressFailures ?? []);
                 onGroupsChange(result.updatedGroups);
                 if (result.updatedSettings) {
                     onSettingsChange(result.updatedSettings);
@@ -434,10 +395,7 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
                 else toast.success(success);
             } else {
                 if (!filePreview || filePreview.format === 'unsupported') return;
-                const groupsToImport = filePreview.groups || [];
-                const currentGroups = await Storage.get<TabGroup[]>('groups') || [];
-                const updatedGroups = [...currentGroups, ...groupsToImport];
-                await Storage.set('groups', updatedGroups);
+                const { updatedGroups } = await appendImportedGroups(filePreview.groups ?? []);
                 onGroupsChange(updatedGroups);
                 await CWSReviewPromptService.recordImportCompleted(filePreview.tabCount);
                 ToastManager.getInstance().success(
@@ -586,7 +544,7 @@ export function BackupSettings({ settings, groups, onSettingsChange, onGroupsCha
                                     {t('settings.backup.chooseFile')}
                                     <input
                                         type="file"
-                                        accept=".json,.html,.htm,.txt"
+                                        accept={IMPORT_FILE_EXTENSIONS}
                                         onChange={handleImportFileSelect}
                                         className="hidden"
                                     />

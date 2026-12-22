@@ -382,3 +382,28 @@ describe('DESIGN-03 edit-before-accept invariant', () => {
     expect(payload.enabled).toBe(true);
   });
 });
+
+it('removes the original cached suggestion after accepting a renamed edit with a project', async () => {
+  mockedFlowStorage.createRule.mockResolvedValue({ success: true, ruleId: 'saved' });
+  mockedStorage.get.mockResolvedValue({ generatedAt: 1, proposals: [WELL_FORMED_PROPOSAL] });
+  const edited = { ...WELL_FORMED_PROPOSAL, name: 'Edited', action: { ...WELL_FORMED_PROPOSAL.action, projectId: 'work' } };
+  expect(await FlowDesignerService.accept(edited, WELL_FORMED_PROPOSAL)).toEqual({ success: true, ruleId: 'saved' });
+  expect(mockedFlowStorage.createRule).toHaveBeenCalledWith(expect.objectContaining({ action: edited.action }));
+  expect(mockedStorage.set).toHaveBeenCalledWith('flow_proposal_cache', { generatedAt: 1, proposals: [] });
+});
+
+it('sends recent unlocked saved groups and HTTP(S) open tabs without fragments', async () => {
+  setupHappyPathMocks();
+  const address = 'https://example.com/';
+  const full = address + '#/callback?token=private';
+  mockedStorage.get.mockImplementation(async key => key === 'groups' ? [
+    { name: 'Locked', modified: 10, locked: true, tabs: [{ url: full }] },
+    { name: 'Saved', modified: 1, tabs: [{ url: full }, { url: 'file:///private' }, { url: 'chrome-extension://id/options' }] },
+  ] as never : null);
+  (chrome.tabs.query as jest.Mock).mockResolvedValue([{ url: full, title: full }, { url: 'file:///private' }]);
+  await FlowDesignerService.propose('token');
+  expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toMatchObject({
+    recentGroups: [{ name: 'Saved', tabUrls: [address] }],
+    openTabs: [{ url: address, title: address }],
+  });
+});

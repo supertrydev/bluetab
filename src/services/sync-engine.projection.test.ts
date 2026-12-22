@@ -97,6 +97,7 @@ function device(deviceId: string, lastSeq = 0) {
   let encryption!: typeof import('./sync-crypto');
   const storage = {
     get: async (key: string) => structuredClone(values.get(key) ?? null),
+    withKeyLock: async (_key: string, write: () => Promise<unknown>) => write(),
     set: async (key: string, value: unknown) => storage.setMany({ [key]: value }),
     setMany: async (writes: Record<string, unknown>) => {
       const changes = Object.fromEntries(Object.entries(writes).map(([key, newValue]) => {
@@ -646,6 +647,20 @@ it('waits for a concurrent Brain Dump inbox capture before reading the inbox for
   expect(a.values.get('brain_dump_inbox')).toEqual([local, remote]);
 });
 
+it('keeps the note association in reminder snapshots and deltas', async () => {
+  const a = device('a');
+  const reminder = { id: 'reminder', noteId: 'note', fireAt: 1234, notificationBody: 'A new thought' };
+  await a.applier.applySnapshot('reminders', [reminder]);
+  const data = { ...reminder, fireAt: 5678 };
+  const encrypted = await a.encryption.encryptDelta({ entityId: reminder.id, entityOp: 'update', data });
+  const result = await a.applier.applyDelta({
+    id: '1', userId: 'user', deviceId: 'b', storageKey: 'reminders', seq: 1,
+    clientTimestamp: 1, serverTimestamp: 1, encryptedPayload: encrypted.encryptedData, payloadIv: encrypted.iv,
+  });
+  expect(result).toMatchObject({ success: true });
+  expect(a.values.get('reminders')).toEqual([data]);
+});
+
 it('converges when both devices upload a baseline for different local IDs at the same time', async () => {
   const a = device('a');
   const b = device('b');
@@ -719,4 +734,75 @@ it('keeps the sync record while the account still lists this device', async () =
   server.devices = ['a', 'b'];
   await a.engine.getDevices();
   expect(a.values.get('syncDeviceInfo')).toEqual(record);
+});
+
+it('keeps a concurrent outbound flush from advancing the sequence of an older snapshot', async () => {
+  const a = device('a');
+  a.values.set('settings', { theme: 'light' });
+
+  let snapshotInFlight!: () => void;
+  let finishSnapshot!: () => void;
+  const started = new Promise<void>(resolve => { snapshotInFlight = resolve; });
+  const held = new Promise<void>(resolve => { finishSnapshot = resolve; });
+  jest.mocked(fetch).mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/api/sync/snapshot') && init?.method === 'POST') {
+      snapshotInFlight();
+      await held;
+    }
+    return server.fetch(String(input), init);
+  });
+
+  const upload = a.engine.uploadSnapshots();
+  await started;
+  const { encryptedData, iv } = await a.encryption.encryptDelta({ data: { theme: 'dark' } });
+  a.values.set('settings', { theme: 'dark' });
+  a.values.set('syncOutboundQueue', { entries: [{
+    id: 'last-change', retryCount: 0, createdAt: 1,
+    delta: { storageKey: 'settings', encryptedPayload: encryptedData, payloadIv: iv, clientTimestamp: 1 },
+  }] });
+  const flush = a.engine.flushOutboundQueue();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  finishSnapshot();
+  await expect(upload).resolves.toMatchObject({ success: true });
+  await expect(flush).resolves.toMatchObject({ success: true, flushed: 1 });
+  expect(server.snapshots.get('settings')?.seq).toBe(0);
+
+  const b = device('b');
+  await b.engine.downloadSnapshots();
+  await b.engine.pull();
+  expect(b.values.get('settings')).toMatchObject({ theme: 'dark' });
+});
+
+it('sends good entries even if another entry keeps failing and discards it after three tries', async () => {
+  const a = device('a');
+  const delta = { storageKey: 'settings', payloadIv: 'test', clientTimestamp: 1 };
+  a.values.set('syncOutboundQueue', { entries: [
+    { id: 'bad', retryCount: 0, createdAt: 1, delta: { ...delta, encryptedPayload: 'bad' } },
+    { id: 'good', retryCount: 0, createdAt: 1, delta: { ...delta, encryptedPayload: 'good' } },
+  ] });
+  jest.mocked(fetch).mockImplementation(async (input, init) => {
+    const body = JSON.parse(String(init?.body)) as SyncPushRequest;
+    if (body.deltas[0].encryptedPayload === 'bad') {
+      return Response.json({ success: false, error: 'Invalid entry' }, { status: 400 });
+    }
+    return server.fetch(String(input), init);
+  });
+  await expect(a.engine.flushOutboundQueue()).resolves.toEqual({ success: false, flushed: 1, failed: 0 });
+  await a.engine.flushOutboundQueue();
+  await a.engine.flushOutboundQueue();
+  await expect(a.engine.flushOutboundQueue()).resolves.toEqual({ success: true, flushed: 0, failed: 1 });
+  expect(fetch).toHaveBeenCalledTimes(4);
+  expect(server.deltas).toHaveLength(1);
+});
+
+it('preserves full saved addresses in encrypted Cloud Sync snapshots', async () => {
+  const a = device('a');
+  const url = 'https://app.example/?b=a%20b&a=1#/callback?token=local-only';
+  const groups = [{ id: 'app', name: 'App', tabs: [{ id: 'tab', groupId: 'app', url, title: 'App', timestamp: 1 }],
+    created: 1, modified: 1 }];
+  a.values.set('groups', groups);
+  await expect(a.engine.uploadSnapshots()).resolves.toMatchObject({ success: true });
+  const b = device('b');
+  await expect(b.engine.downloadSnapshots()).resolves.toMatchObject({ success: true });
+  expect(b.values.get('groups')).toEqual(groups);
 });

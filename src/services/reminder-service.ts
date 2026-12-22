@@ -1,3 +1,5 @@
+import { brainDumpLine } from '@/utils/brain-dump-text';
+import { activeReminders } from '@/utils/reminder-display';
 /**
  * @module services/reminder-service
  *
@@ -35,7 +37,9 @@ import { getLocaleWeekInfo } from '@/i18n/format';
 import { computeNextRecurringFireAt } from '@/utils/reminder-recurrence';
 import { jsonEqual } from '@/utils/json-equal';
 import { Storage } from '@/utils/storage';
+import type { TabGroup } from '@/types/models';
 import type { Reminder } from '@/types/productivity';
+import { isFutureReminderTime } from '@/utils/reminder-presets';
 
 const LOG_PREFIX = '[BlueTab][Reminder]';
 const MAX_REMINDERS = 50;
@@ -139,38 +143,113 @@ export class ReminderService {
     notificationOnly?: boolean;
     /** Extra copy shown in the notification body; used for the captured thought. */
     notificationBody?: string;
+    noteId?: string;
   }): Promise<void> {
-    const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
+    await Storage.withKeyLock('reminders', async () => {
+      const reminders = (await Storage.get<Reminder[]>('reminders', { throwOnError: true })) || [];
 
-    if (reminders.length >= MAX_REMINDERS) {
-      throw new Error(
-        `${LOG_PREFIX} Cannot create reminder: limit of ${MAX_REMINDERS} active reminders reached`,
+      if (reminders.length >= MAX_REMINDERS) {
+        throw new Error(
+          `${LOG_PREFIX} Cannot create reminder: limit of ${MAX_REMINDERS} active reminders reached`,
+        );
+      }
+
+      if (params.noteId && !isFutureReminderTime(params.fireAt)) {
+        throw new Error('Reminder time must be in the future.');
+      }
+
+      const id = crypto.randomUUID();
+      const alarmName = ALARM_NAMES.REMINDER_PREFIX + id;
+
+      const reminder: Reminder = {
+        id,
+        targetType: params.targetType,
+        targetId: params.targetId,
+        targetName: params.targetName,
+        targetUrls: params.targetUrls,
+        fireAt: params.fireAt,
+        createdAt: Date.now(),
+        alarmName,
+        ...(params.noteId ? { noteId: params.noteId } : {}),
+        ...(params.recurring ? { recurring: params.recurring } : {}),
+        ...(params.notificationOnly ? { notificationOnly: true } : {}),
+        ...(params.notificationBody ? { notificationBody: params.notificationBody } : {}),
+      };
+
+      await Storage.set('reminders', [...reminders, reminder]);
+      try {
+        await chrome.alarms.create(alarmName, { when: params.fireAt });
+      } catch (error) {
+        await Storage.set('reminders', reminders);
+        throw error;
+      }
+
+      console.log(
+        `${LOG_PREFIX} Created reminder "${params.targetName}" firing at ${new Date(params.fireAt).toISOString()}`,
       );
-    }
+    });
+  }
 
-    const id = crypto.randomUUID();
-    const alarmName = ALARM_NAMES.REMINDER_PREFIX + id;
+  static async createForNote(noteId: string, text: string, fireAt: number, recurring?: Reminder['recurring']): Promise<void> {
+    const characters = Array.from(brainDumpLine(text));
+    const shorten = (max: number) => characters.length > max
+      ? characters.slice(0, max - 1).join('') + '…'
+      : characters.join('');
+    await this.create({
+      targetType: 'tab',
+      targetId: noteId,
+      targetUrls: [],
+      targetName: shorten(60),
+      notificationBody: shorten(200),
+      notificationOnly: true,
+      noteId,
+      fireAt,
+      recurring,
+    });
+  }
 
-    const reminder: Reminder = {
-      id,
-      targetType: params.targetType,
-      targetId: params.targetId,
-      targetName: params.targetName,
-      targetUrls: params.targetUrls,
-      fireAt: params.fireAt,
-      createdAt: Date.now(),
-      alarmName,
-      ...(params.recurring ? { recurring: params.recurring } : {}),
-      ...(params.notificationOnly ? { notificationOnly: true } : {}),
-      ...(params.notificationBody ? { notificationBody: params.notificationBody } : {}),
-    };
+  static async deletePendingForNote(noteId: string): Promise<void> {
+    await Storage.withKeyLock('reminders', async () => {
+      const reminders = (await Storage.get<Reminder[]>('reminders', { throwOnError: true })) || [];
+      const pending = new Set<Reminder>();
+      for (const reminder of reminders) {
+        if (reminder.noteId === noteId &&
+            (reminder.fireAt > Date.now() || await chrome.alarms.get(reminder.alarmName))) {
+          pending.add(reminder);
+        }
+      }
+      if (!pending.size) return;
 
-    await Storage.set('reminders', [...reminders, reminder]);
-    await chrome.alarms.create(alarmName, { when: params.fireAt });
+      // A fired notification can still be clicked, even if the note is gone.
+      await Storage.set('reminders', reminders.filter(reminder => !pending.has(reminder)));
+      await Promise.all([...pending].map(reminder => chrome.alarms.clear(reminder.alarmName)));
+    });
+  }
 
-    console.log(
-      `${LOG_PREFIX} Created reminder "${params.targetName}" firing at ${new Date(params.fireAt).toISOString()}`,
-    );
+  /** A note saved as a group keeps its pending reminders; they now belong to the group. */
+  static async moveNoteToGroup(noteId: string, group: Pick<TabGroup, 'id' | 'name' | 'tabs'>): Promise<void> {
+    await Storage.atomicUpdate<Reminder[]>('reminders', current => (current ?? []).map(reminder => {
+      if (reminder.noteId !== noteId || reminder.fireAt <= Date.now()) return reminder;
+      const { noteId: _noteId, notificationOnly: _only, notificationBody: _body, ...rest } = reminder;
+      return {
+        ...rest, targetType: 'group', targetId: group.id, targetName: group.name,
+        targetUrls: group.tabs.map(tab => tab.url),
+      };
+    }), []);
+  }
+
+  static async handleNotificationClick(
+    notificationId: string, openNote: (noteId: string) => Promise<void>,
+  ): Promise<void> {
+    const reminderId = this.idFromNotification(notificationId);
+    const noteId = notificationId.split(':')[1];
+    if (noteId) await openNote(decodeURIComponent(noteId));
+    await this.dismiss(reminderId);
+    await chrome.notifications.clear(notificationId);
+  }
+
+  static idFromNotification(notificationId: string): string {
+    return notificationId.slice('reminder-'.length).split(':', 1)[0];
   }
 
   /**
@@ -188,18 +267,20 @@ export class ReminderService {
    * Updates storage and recreates the chrome alarm.
    */
   static async reschedule(reminderId: string, newFireAt: number): Promise<void> {
-    const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
-    const idx = reminders.findIndex((r) => r.id === reminderId);
-    if (idx === -1) {
-      console.warn(`${LOG_PREFIX} Cannot reschedule: reminder ${reminderId} not found`);
-      return;
-    }
-    // A new schedule replaces any snooze; recurrence then counts from newFireAt.
-    const { snoozedFrom: _snoozedFrom, ...rest } = reminders[idx];
-    reminders[idx] = { ...rest, fireAt: newFireAt };
-    await Storage.set('reminders', reminders);
-    await chrome.alarms.create(reminders[idx].alarmName, { when: newFireAt });
-    console.log(`${LOG_PREFIX} Rescheduled reminder "${reminders[idx].targetName}" to ${new Date(newFireAt).toISOString()}`);
+    await Storage.withKeyLock('reminders', async () => {
+      const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
+      const idx = reminders.findIndex((r) => r.id === reminderId);
+      if (idx === -1) {
+        console.warn(`${LOG_PREFIX} Cannot reschedule: reminder ${reminderId} not found`);
+        return;
+      }
+      // A new schedule replaces any snooze; recurrence then counts from newFireAt.
+      const { snoozedFrom: _snoozedFrom, ...rest } = reminders[idx];
+      reminders[idx] = { ...rest, fireAt: newFireAt };
+      await Storage.set('reminders', reminders);
+      await chrome.alarms.create(reminders[idx].alarmName, { when: newFireAt });
+      console.log(`${LOG_PREFIX} Rescheduled reminder "${reminders[idx].targetName}" to ${new Date(newFireAt).toISOString()}`);
+    });
   }
 
   /**
@@ -229,17 +310,20 @@ export class ReminderService {
       return false;
     }
 
-    const notificationId = `reminder-${reminderId}`;
+    // Keep the note target available if the reminder is deleted after it fires.
+    const noteSuffix = reminder.noteId && reminder.notificationOnly ? `:${encodeURIComponent(reminder.noteId)}` : '';
+    const notificationId = `reminder-${reminderId}${noteSuffix}`;
     const iconUrl = chrome.runtime.getURL('src/assets/icon48.png');
 
     // Notification-only reminders (linkless Brain Dump dumps) surface the
     // captured thought in the notification body rather than the target
     // name; the target name stays the short summary that shows in the
     // notification title-adjacent area.
-    const message = reminder.notificationOnly && reminder.notificationBody
+    const notificationOnly = reminder.notificationOnly;
+    const message = notificationOnly && reminder.notificationBody
       ? reminder.notificationBody
       : reminder.targetName;
-    const fallbackMessage = reminder.notificationOnly
+    const fallbackMessage = notificationOnly
       ? message
       : `${reminder.targetName} — click to open tabs`;
 
@@ -273,10 +357,8 @@ export class ReminderService {
       }
     }
 
-    // Notification-only reminders skip the tab-opening step — they have no
-    // deep-link target (linkless Brain Dump dumps), so the notification
-    // body IS the payload.
-    if (reminder.notificationOnly) {
+    // Note reminders open their target only on notification click.
+    if (notificationOnly) {
       console.log(
         `${LOG_PREFIX} Fired notification-only reminder "${reminder.targetName}"`,
       );
@@ -306,46 +388,50 @@ export class ReminderService {
    * @param minutes - Minutes to snooze (default 15)
    */
   static async snooze(reminderId: string, minutes: number = 15): Promise<void> {
-    const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
-    const idx = reminders.findIndex((r) => r.id === reminderId);
+    await Storage.withKeyLock('reminders', async () => {
+      const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
+      const idx = reminders.findIndex((r) => r.id === reminderId);
 
-    if (idx === -1) {
-      console.warn(`${LOG_PREFIX} Cannot snooze: reminder ${reminderId} not found`);
-      return;
-    }
+      if (idx === -1) {
+        console.warn(`${LOG_PREFIX} Cannot snooze: reminder ${reminderId} not found`);
+        return;
+      }
 
-    const newFireAt = Date.now() + minutes * 60 * 1000;
-    reminders[idx] = {
-      ...reminders[idx],
-      fireAt: newFireAt,
-      snoozedFrom: reminders[idx].fireAt,
-    };
+      const newFireAt = Date.now() + minutes * 60 * 1000;
+      reminders[idx] = {
+        ...reminders[idx],
+        fireAt: newFireAt,
+        snoozedFrom: reminders[idx].fireAt,
+      };
 
-    await Storage.set('reminders', reminders);
-    await chrome.alarms.create(reminders[idx].alarmName, { when: newFireAt });
+      await Storage.set('reminders', reminders);
+      await chrome.alarms.create(reminders[idx].alarmName, { when: newFireAt });
 
-    console.log(
-      `${LOG_PREFIX} Snoozed reminder "${reminders[idx].targetName}" for ${minutes} minutes`,
-    );
+      console.log(
+        `${LOG_PREFIX} Snoozed reminder "${reminders[idx].targetName}" for ${minutes} minutes`,
+      );
+    });
   }
 
   /**
    * Dismiss a reminder: remove from storage and clear its alarm.
    */
   static async dismiss(reminderId: string): Promise<void> {
-    const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
-    const reminder = reminders.find((r) => r.id === reminderId);
+    await Storage.withKeyLock('reminders', async () => {
+      const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
+      const reminder = reminders.find((r) => r.id === reminderId);
 
-    if (!reminder) {
-      console.warn(`${LOG_PREFIX} Cannot dismiss: reminder ${reminderId} not found`);
-      return;
-    }
+      if (!reminder) {
+        console.warn(`${LOG_PREFIX} Cannot dismiss: reminder ${reminderId} not found`);
+        return;
+      }
 
-    const filtered = reminders.filter((r) => r.id !== reminderId);
-    await Storage.set('reminders', filtered);
-    await chrome.alarms.clear(reminder.alarmName);
+      const filtered = reminders.filter((r) => r.id !== reminderId);
+      await Storage.set('reminders', filtered);
+      await chrome.alarms.clear(reminder.alarmName);
 
-    console.log(`${LOG_PREFIX} Dismissed reminder "${reminder.targetName}"`);
+      console.log(`${LOG_PREFIX} Dismissed reminder "${reminder.targetName}"`);
+    });
   }
 
   /**
@@ -377,11 +463,7 @@ export class ReminderService {
    */
   static async listActive(): Promise<Reminder[]> {
     const reminders = (await Storage.get<Reminder[]>('reminders')) || [];
-    const now = Date.now();
-
-    return reminders
-      .filter((r) => r.fireAt > now)
-      .sort((a, b) => a.fireAt - b.fireAt);
+    return activeReminders(reminders);
   }
 
   /**

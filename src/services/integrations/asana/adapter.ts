@@ -1,3 +1,4 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { GroupMemoryStorageService } from '../../../utils/group-memory-storage';
@@ -122,7 +123,8 @@ async function sendGroupToAsana(
 
   const project = asString(args.project) ?? asString(accountMeta.project);
   const notes = group.tabs
-    .map((tab, index) => {
+    .map((source, index) => {
+      const tab = redactTabAddress(source);
       const tabTitle = tab.title?.trim() || tab.url || 'Untitled tab';
       const tabNotes = (tab as { notes?: string }).notes;
       return tabNotes
@@ -164,7 +166,7 @@ async function pushBrainDumpToAsana(
   }
 
   const text = asString(args.text) || entry.text;
-  const tabUrl = entry.tabContext?.url;
+  const tabUrl = redactSharedUrl(entry.tabContext?.url);
   const notes = tabUrl ? `${text}\n\n${tabUrl}` : text;
   const name = text.slice(0, 100) || 'Brain dump';
 

@@ -27,8 +27,8 @@ const BROWSER_DEFINE = { __BLUETAB_BROWSER__: JSON.stringify(BROWSER) };
  * without the IIFE its second run fails on the repeated top-level names.
  */
 const INJECTED_IIFE_SCRIPTS: Array<{ entry: string; outfile: string }> = [
-  { entry: 'src/content/brain-dump-modal.ts', outfile: `${OUT_DIR}/src/content/brain-dump-modal.js` },
-  { entry: 'src/content/floating-button.ts', outfile: `${OUT_DIR}/src/content/floating-button.js` },
+  { entry: 'src/content/brain-dump-modal.ts', outfile: `src/content/brain-dump-modal.js` },
+  { entry: 'src/content/floating-button.ts', outfile: `src/content/floating-button.js` },
 ];
 
 /**
@@ -66,12 +66,13 @@ export default defineConfig(({ mode }) => ({
         // Not part of the Rollup graph; watch them so `npm run dev` rebuilds.
         for (const script of INJECTED_IIFE_SCRIPTS) this.addWatchFile(resolve(__dirname, script.entry));
       },
-      async writeBundle() {
+      async writeBundle(output) {
+        const directory = output.dir ?? OUT_DIR;
         await Promise.all(
           INJECTED_IIFE_SCRIPTS.map((script) =>
             esbuild({
               entryPoints: [resolve(__dirname, script.entry)],
-              outfile: resolve(__dirname, script.outfile),
+              outfile: resolve(directory, script.outfile),
               bundle: true,
               format: 'iife',
               target: BROWSER === 'firefox' ? 'firefox140' : 'chrome120',
@@ -90,30 +91,31 @@ export default defineConfig(({ mode }) => ({
     },
     {
       name: 'copy-files',
-      writeBundle() {
+      writeBundle(output) {
+        const directory = output.dir ?? OUT_DIR;
         const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
         const outManifest = BROWSER === 'firefox' ? toFirefoxManifest(manifest) : manifest;
-        writeFileSync(`${OUT_DIR}/manifest.json`, `${JSON.stringify(outManifest, null, 2)}\n`);
+        writeFileSync(`${directory}/manifest.json`, `${JSON.stringify(outManifest, null, 2)}\n`);
         try {
-          cpSync('_locales', `${OUT_DIR}/_locales`, { recursive: true });
+          cpSync('_locales', `${directory}/_locales`, { recursive: true });
         } catch (error) {
           console.log('_locales folder not found or empty');
         }
         // Copy public folder contents to dist
         try {
-          cpSync('public', OUT_DIR, { recursive: true });
+          cpSync('public', directory, { recursive: true });
         } catch (error) {
           console.log('Public folder not found or empty');
         }
         // Copy extension icons to dist/src/assets
         try {
-          cpSync('src/assets', `${OUT_DIR}/src/assets`, { recursive: true });
+          cpSync('src/assets', `${directory}/src/assets`, { recursive: true });
         } catch (error) {
           console.log('Assets folder not found or empty');
         }
         // Copy scripts (theme-sync.js, theme-init.js, alpine-init.js)
         try {
-          cpSync('src/scripts', `${OUT_DIR}/src/scripts`, { recursive: true });
+          cpSync('src/scripts', `${directory}/src/scripts`, { recursive: true });
         } catch (error) {
           console.log('Scripts folder not found or empty');
         }
@@ -125,9 +127,8 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: {
         ...(ENABLE_POPUP ? { popup: resolve(__dirname, 'src/popup/index.html') } : {}),
-        newtab: resolve(__dirname, 'src/newtab/index.html'),
+        ...(BROWSER === 'chrome' ? { newtab: resolve(__dirname, 'src/newtab/index.html') } : {}),
         newtabApp: resolve(__dirname, 'src/newtab/app.html'),
-        urlCleaner: resolve(__dirname, 'src/newtab/url-cleaner.js'),
         options: resolve(__dirname, 'src/options/index.html'),
         feeds: resolve(__dirname, 'src/feeds/index.html'),
         settings: resolve(__dirname, 'src/settings/index.html'),
@@ -135,6 +136,7 @@ export default defineConfig(({ mode }) => ({
         flow: resolve(__dirname, 'src/flow/index.html'),
         sidepanel: resolve(__dirname, 'src/sidepanel/index.html'),
         blocked: resolve(__dirname, 'src/blocked/index.html'),
+        quickSearch: resolve(__dirname, 'src/quick-search/index.html'),
         onboarding: resolve(__dirname, 'src/onboarding/index.html'),
         background: resolve(__dirname, 'src/background/service-worker.ts'),
         // Chrome only: Firefox has no offscreen API (its background has DOM access).

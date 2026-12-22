@@ -30,15 +30,20 @@ export function parseChromeBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]):
  * Parse a Netscape Bookmark Format HTML file into our common BookmarkNode tree.
  * Handles Chrome, Firefox, Edge and Safari exports.
  */
-export function parseBookmarkHTML(html: string): BookmarkNode[] {
+export function parseBookmarkHTML(html: string, onSkipped?: (url: string) => void): BookmarkNode[] {
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, 'text/html');
     const rootDL = doc.querySelector('dl');
     if (!rootDL) return [];
-    return parseDL(rootDL);
+    const nodes = parseDL(rootDL, onSkipped);
+    // Firefox writes the links of its bookmarks menu outside any folder.
+    const loose = nodes.filter(node => node.url);
+    if (!loose.length) return nodes;
+    const title = doc.querySelector('h1')?.textContent?.trim() || 'Bookmarks';
+    return [{ id: crypto.randomUUID(), title, children: loose }, ...nodes.filter(node => !node.url)];
 }
 
-function parseDL(dl: Element): BookmarkNode[] {
+function parseDL(dl: Element, onSkipped?: (url: string) => void): BookmarkNode[] {
     const nodes: BookmarkNode[] = [];
     const children = Array.from(dl.children);
     let i = 0;
@@ -47,23 +52,22 @@ function parseDL(dl: Element): BookmarkNode[] {
         const el = children[i];
 
         if (el.tagName === 'DT') {
-            const h3 = el.querySelector('h3');
-            const a = el.querySelector('a');
+            const h3 = el.querySelector(':scope > h3');
+            const a = el.querySelector(':scope > a');
 
             if (h3) {
-                // Folder: find next DL sibling (sub-folder contents)
-                let subDL: Element | null = null;
-                let j = i + 1;
-                while (j < children.length && children[j].tagName !== 'DL') j++;
-                if (j < children.length && children[j].tagName === 'DL') {
-                    subDL = children[j];
-                    i = j; // skip the DL on next iteration
-                }
+                // The file leaves <DT> open, so browsers parse the folder's list as a
+                // child of it, or of the folder's <DD> description. Files that close
+                // the tag have the list right after it.
+                const next = children[i + 1];
+                let subDL = el.querySelector(':scope > dl');
+                if (!subDL && next?.tagName === 'DD') subDL = next.querySelector(':scope > dl');
+                if (!subDL && next?.tagName === 'DL') subDL = children[++i];
 
                 nodes.push({
                     id: crypto.randomUUID(),
                     title: h3.textContent?.trim() || 'Folder',
-                    children: subDL ? parseDL(subDL) : [],
+                    children: subDL ? parseDL(subDL, onSkipped) : [],
                 });
             } else if (a) {
                 const href = a.getAttribute('href') || '';
@@ -74,6 +78,8 @@ function parseDL(dl: Element): BookmarkNode[] {
                         title: a.textContent?.trim() || 'Untitled',
                         url: href,
                     });
+                } else {
+                    onSkipped?.(href);
                 }
             }
         }

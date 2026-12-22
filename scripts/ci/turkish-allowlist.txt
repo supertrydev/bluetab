@@ -39,3 +39,7 @@ src/utils/integration-labels.test.ts
 # 1.0.7 manager welcome: test fixture for the localized sample group name and
 # "Example" tag in Turkish. Test data, not rendered UI copy.
 src/services/manager-welcome.test.ts
+
+# Quick search: Turkish dotted and dotless i in the search tests. Test data.
+src/quick-search/search.test.ts
+src/settings/search-index.test.ts

@@ -65,7 +65,7 @@
     "expected": "https://example.com/some/path"
   },
   {
-    "description": "Fragment preserved, sensitive param stripped",
+    "description": "Heading kept, sensitive param stripped",
     "input": "https://example.com/page?token=abc#section2",
     "expected": "https://example.com/page?token=%5BREDACTED%5D#section2"
   },
@@ -93,5 +93,135 @@
     "description": "Malformed URL returned unchanged",
     "input": "not-a-valid-url",
     "expected": "not-a-valid-url"
+  },
+  {
+    "description": "Fragment kept: Heading",
+    "input": "https://example.com/post#pricing-and-plans",
+    "expected": "https://example.com/post#pricing-and-plans"
+  },
+  {
+    "description": "Fragment kept: Heading with a number",
+    "input": "https://example.com/docs#step-3-install",
+    "expected": "https://example.com/docs#step-3-install"
+  },
+  {
+    "description": "Fragment kept: Turkish heading",
+    "input": "https://example.com/yazi#kurulum-ad%C4%B1mlar%C4%B1",
+    "expected": "https://example.com/yazi#kurulum-ad%C4%B1mlar%C4%B1"
+  },
+  {
+    "description": "Fragment kept: Arabic heading",
+    "input": "https://example.com/a#%D8%A7%D9%84%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1",
+    "expected": "https://example.com/a#%D8%A7%D9%84%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1"
+  },
+  {
+    "description": "Fragment kept: PDF page",
+    "input": "https://example.com/file.pdf#page=5&zoom=100",
+    "expected": "https://example.com/file.pdf#page=5&zoom=100"
+  },
+  {
+    "description": "Fragment kept: Sheet tab",
+    "input": "https://docs.google.com/spreadsheets/d/1/edit#gid=1234567890",
+    "expected": "https://docs.google.com/spreadsheets/d/1/edit#gid=1234567890"
+  },
+  {
+    "description": "Fragment kept: App route",
+    "input": "https://app.example.com/#/settings/profile",
+    "expected": "https://app.example.com/#/settings/profile"
+  },
+  {
+    "description": "Fragment kept: App route with a query",
+    "input": "https://app.example.com/#/issues/ABC-123?view=list",
+    "expected": "https://app.example.com/#/issues/ABC-123?view=list"
+  },
+  {
+    "description": "Fragment kept: Hashbang route",
+    "input": "https://app.example.com/#!/inbox",
+    "expected": "https://app.example.com/#!/inbox"
+  },
+  {
+    "description": "Fragment kept: Code lines",
+    "input": "https://github.com/a/b/blob/main/c.ts#L10-L20",
+    "expected": "https://github.com/a/b/blob/main/c.ts#L10-L20"
+  },
+  {
+    "description": "Fragment kept: Comment",
+    "input": "https://github.com/a/b/issues/1#issuecomment-1234567890",
+    "expected": "https://github.com/a/b/issues/1#issuecomment-1234567890"
+  },
+  {
+    "description": "Fragment kept: Gmail message",
+    "input": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQbfVxKJqWnTrLp",
+    "expected": "https://mail.google.com/mail/u/0/#inbox/FMfcgzQbfVxKJqWnTrLp"
+  },
+  {
+    "description": "Fragment kept: A sensitive word as a heading",
+    "input": "https://example.com/docs#token-refresh",
+    "expected": "https://example.com/docs#token-refresh"
+  },
+  {
+    "description": "Fragment dropped: Sign-in token",
+    "input": "https://example.com/#access_token=abc&expires_in=3600",
+    "expected": "https://example.com/"
+  },
+  {
+    "description": "Fragment dropped: Token in an app route",
+    "input": "https://app.example.com/#/callback?token=abc",
+    "expected": "https://app.example.com/"
+  },
+  {
+    "description": "Fragment dropped: Token as a route segment",
+    "input": "https://app.example.com/#/reset-password/abc123",
+    "expected": "https://app.example.com/"
+  },
+  {
+    "description": "Fragment dropped: Token after a colon",
+    "input": "https://example.com/#token:abc",
+    "expected": "https://example.com/"
+  },
+  {
+    "description": "Fragment dropped: Encoded token name",
+    "input": "https://example.com/#%74oken=abc",
+    "expected": "https://example.com/"
+  },
+  {
+    "description": "Fragment dropped: Gmail address with a token",
+    "input": "https://mail.google.com/mail/u/0/#access_token=abc",
+    "expected": "https://mail.google.com/mail/u/0/"
+  },
+  {
+    "description": "Fragment dropped: Another host that looks like Gmail",
+    "input": "https://mail.google.com.example.com/#inbox/FMfcgzQbfVxKJqWnTrLp",
+    "expected": "https://mail.google.com.example.com/"
+  },
+  {
+    "description": "Fragment dropped: MEGA key",
+    "input": "https://mega.nz/file/abc#J8dF3kLq9sKdX2vBnM4pQwErTyUiOpAsDfGhJkLzXcV",
+    "expected": "https://mega.nz/file/abc"
+  },
+  {
+    "description": "Fragment dropped: Excalidraw room key",
+    "input": "https://excalidraw.com/#room=0a1b2c3d4e5f6a7b8c9d,Xk3JdPq9LmN2vRtYw8ZsAb",
+    "expected": "https://excalidraw.com/"
+  },
+  {
+    "description": "Fragment dropped: Short note password",
+    "input": "https://privnote.com/V1cU7oVh#JVzGZvXk2",
+    "expected": "https://privnote.com/V1cU7oVh"
+  },
+  {
+    "description": "Fragment dropped: Unrecognised ID",
+    "input": "https://app.example.com/#/projects/550e8400-e29b-41d4-a716-446655440000",
+    "expected": "https://app.example.com/"
+  },
+  {
+    "description": "Fragment dropped: Malformed encoding",
+    "input": "https://example.com/#%E0%A4%A",
+    "expected": "https://example.com/"
+  },
+  {
+    "description": "Fragment dropped: Very long fragment",
+    "input": "https://example.com/#word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-end",
+    "expected": "https://example.com/"
   }
 ]

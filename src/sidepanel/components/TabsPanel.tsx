@@ -1,4 +1,4 @@
-import { StatsService } from '@/services/stats-service';
+import { resolveBrowserTabGroups } from '@/services/browser-tab-groups-for-save';
 import { matchesSearch, normalizeForSearch } from '@/utils/search-text';
 import { createBrowserTabGroup, minimumBrowserGroupTabs } from '@/platform/create-browser-tab-group';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
@@ -19,15 +19,15 @@ import { NewGroupModal } from './NewGroupModal';
 import { Loader2, SearchX, ChevronUp, ChevronDown } from 'lucide-react';
 import { toast } from '@/components/Toast';
 import { useAuth } from '@/components/auth/useAuth';
-import { t as translate } from '@/i18n';
+import { getLocaleTag, t as translate } from '@/i18n';
 import { formatDate, formatTime } from '@/i18n/format';
 import { Storage } from '../../utils/storage';
-import type { TabGroup, TabItem, Settings } from '../../types/models';
+import type { TabItem, Settings } from '../../types/models';
 import type { BrowserGroup, TabGroupColor as BrowserGroupColor } from '../hooks/useBrowserGroups';
 import { FlowService } from '../../services/flow-service';
 import { FlowStorageService } from '../../utils/flow-storage';
 import { ArchiveService } from '../../services/archive-service';
-import { saveTabsToBlueTab } from '../../services/saved-tab-actions';
+import { saveTabsToBlueTab, unchangedBrowserTabs } from '../../services/saved-tab-actions';
 
 const listVariants: Variants = {
     visible: {
@@ -67,15 +67,11 @@ export type SaveSuspendedResult =
  * explicitly asked for "save & close" by picking that menu item.
  */
 export async function saveSuspendedAsGroup(
-    group: BrowserGroup,
+    _group: BrowserGroup,
     groupTabs: BrowserTab[],
     now: number = Date.now(),
 ): Promise<SaveSuspendedResult> {
-    return saveSuspendedTabsAs(
-        group.title || translate('sidepanel.tabsPanel.unnamedGroup'),
-        groupTabs,
-        now,
-    );
+    return saveSuspendedFromUngrouped(groupTabs, now);
 }
 
 /**
@@ -123,59 +119,23 @@ async function saveSuspendedTabsAs(
         time: formatTime(now),
     });
 
-    const blueTabGroupId = crypto.randomUUID();
-    const tabItems: TabItem[] = suspendedTabs.map((t) => ({
-        id: crypto.randomUUID(),
-        url: t.url,
-        title: t.title,
-        favicon: t.favIconUrl,
-        timestamp: now,
-        groupId: blueTabGroupId,
-        pinned: t.pinned,
-    }));
-
-    const newGroup: TabGroup = {
-        id: blueTabGroupId,
-        name: groupName,
-        tabs: tabItems,
-        created: now,
-        modified: now,
-    };
-
     try {
-        const existing = (await Storage.get<TabGroup[]>('groups')) || [];
-        await Storage.set('groups', [...existing, newGroup]);
-        await StatsService.recordGroupSaved();
+        let closeFailed = false;
+        let closeError: unknown;
+        const result = await saveTabsToBlueTab(suspendedTabs, groupName, {
+            closeSourceTabs: true,
+            now,
+            mode: 'preserve_set',
+            onCloseError: error => { closeFailed = true; closeError = error; },
+        });
+        if (!result.processedCount) return { kind: 'empty' };
+        const names = result.savedGroups.filter(group => group.modified === now).map(group => group.name);
+        const name = names.length ? new Intl.ListFormat(getLocaleTag()).format(names) : groupName;
+        return closeFailed
+            ? { kind: 'saved-but-close-failed', count: result.processedCount, groupName: name, error: closeError }
+            : { kind: 'saved', count: result.processedCount, groupName: name, closedCount: result.closedCount };
     } catch (error) {
         return { kind: 'error', error };
-    }
-
-    // Save succeeded — now close the source Chrome tabs. User-initiated
-    // remove, explicitly outside the AutoSuspendService SAFETY-01 scope.
-    const tabIdsToClose = suspendedTabs
-        .map((t) => t.id)
-        .filter((id): id is number => typeof id === 'number');
-
-    if (tabIdsToClose.length === 0) {
-        return { kind: 'saved', count: suspendedTabs.length, groupName, closedCount: 0 };
-    }
-
-    try {
-        await chrome.tabs.remove(tabIdsToClose);
-        return {
-            kind: 'saved',
-            count: suspendedTabs.length,
-            groupName,
-            closedCount: tabIdsToClose.length,
-        };
-    } catch (error) {
-        console.error('[BlueTab] Saved group but failed to close source tabs:', error);
-        return {
-            kind: 'saved-but-close-failed',
-            count: suspendedTabs.length,
-            groupName,
-            error,
-        };
     }
 }
 
@@ -562,10 +522,11 @@ export function TabsPanel() {
         navigator.clipboard.writeText(text);
     };
 
-    const handleSaveToBlueTab = async (sectionTabs: BrowserTab[], groupName?: string) => {
+    const handleSaveToBlueTab = async (sectionTabs: BrowserTab[], groupName?: string, preserveBrowserGroups = true) => {
         try {
             await saveTabsToBlueTab(sectionTabs, groupName || t('sidepanel.tabsPanel.defaultSavedGroup', { date: formatDate(Date.now()) }), {
                 closeSourceTabs: browserSettings.closeOnSave,
+                preserveBrowserGroups,
                 isPro,
             });
         } catch (error) {
@@ -575,8 +536,8 @@ export function TabsPanel() {
         }
     };
 
-    const handleSaveGroupToBlueTab = async (group: BrowserGroup, groupTabs: BrowserTab[]) => {
-        await handleSaveToBlueTab(groupTabs, group.title || t('sidepanel.tabsPanel.unnamedGroup'));
+    const handleSaveGroupToBlueTab = async (_group: BrowserGroup, groupTabs: BrowserTab[]) => {
+        await handleSaveToBlueTab(groupTabs);
     };
 
     /**
@@ -598,10 +559,9 @@ export function TabsPanel() {
         if (result.kind === 'empty') {
             toast.info(t('sidepanel.tabsPanel.noSuspendedInGroup'));
         } else if (result.kind === 'saved') {
-            toast.success(t('sidepanel.tabsPanel.savedAndClosed', {
-                count: result.count,
-                name: result.groupName,
-            }));
+            toast.success(result.closedCount === result.count
+                ? t('sidepanel.tabsPanel.savedAndClosed', { count: result.count, name: result.groupName })
+                : t('notifications.savedTabsFallback', { count: result.count }));
         } else if (result.kind === 'saved-but-close-failed') {
             toast.warning(t('sidepanel.tabsPanel.savedCloseFailed', {
                 count: result.count,
@@ -624,10 +584,9 @@ export function TabsPanel() {
         if (result.kind === 'empty') {
             toast.info(t('sidepanel.tabsPanel.noSuspendedInUngrouped'));
         } else if (result.kind === 'saved') {
-            toast.success(t('sidepanel.tabsPanel.savedAndClosed', {
-                count: result.count,
-                name: result.groupName,
-            }));
+            toast.success(result.closedCount === result.count
+                ? t('sidepanel.tabsPanel.savedAndClosed', { count: result.count, name: result.groupName })
+                : t('notifications.savedTabsFallback', { count: result.count }));
         } else if (result.kind === 'saved-but-close-failed') {
             toast.warning(t('sidepanel.tabsPanel.savedCloseFailed', {
                 count: result.count,
@@ -640,36 +599,38 @@ export function TabsPanel() {
     };
 
     const handleSaveTabToBlueTab = async (tab: BrowserTab) => {
-        await handleSaveToBlueTab([tab], tab.title || t('sidepanel.tabsPanel.defaultSavedTab'));
+        await handleSaveToBlueTab([tab], tab.title || t('sidepanel.tabsPanel.defaultSavedTab'), false);
     };
 
     const handleSaveToArchive = async (sectionTabs: BrowserTab[], groupName?: string) => {
-        const groupId = crypto.randomUUID();
-        const tabItems: TabItem[] = sectionTabs.map(t => ({
-            id: crypto.randomUUID(),
-            url: t.url,
-            title: t.title,
-            favicon: t.favIconUrl,
-            timestamp: Date.now(),
-            groupId,
-            pinned: t.pinned
-        }));
+        const now = Date.now();
+        const nativeGroups = await resolveBrowserTabGroups(sectionTabs);
+        const buckets = new Map<string, { name: string; tabs: BrowserTab[] }>();
+        for (const tab of [...sectionTabs].sort((a, b) => a.index - b.index)) {
+            const native = nativeGroups.get(tab);
+            const key = native?.key ?? '';
+            const name = native
+                ? native.title || t('sidepanel.tabsPanel.unnamedGroup')
+                : groupName || t('sidepanel.tabsPanel.defaultArchivedGroup', { date: formatDate(now) });
+            const bucket = buckets.get(key) ?? { name, tabs: [] };
+            bucket.tabs.push(tab);
+            buckets.set(key, bucket);
+        }
+        for (const { name, tabs } of buckets.values()) {
+            const id = crypto.randomUUID();
+            const tabItems: TabItem[] = tabs.map(tab => ({
+                id: crypto.randomUUID(), groupId: id, url: tab.url, title: tab.title,
+                favicon: tab.favIconUrl, timestamp: now, pinned: tab.pinned,
+            }));
+            const result = await ArchiveService.createArchive(
+                { id, name, tabs: tabItems, created: now, modified: now },
+                { groupId: id, reason: t('sidepanel.tabsPanel.archiveReason') },
+            );
+            if (!result.success) return;
+        }
 
-        const group: TabGroup = {
-            id: groupId,
-            name: groupName || t('sidepanel.tabsPanel.defaultArchivedGroup', { date: formatDate(Date.now()) }),
-            tabs: tabItems,
-            created: Date.now(),
-            modified: Date.now()
-        };
-
-        const result = await ArchiveService.createArchive(group, {
-            groupId: group.id,
-            reason: t('sidepanel.tabsPanel.archiveReason')
-        });
-
-        if (result.success && browserSettings.closeOnSave) {
-            const tabIdsToClose = sectionTabs.map(t => t.id).filter(id => id !== undefined);
+        if (browserSettings.closeOnSave) {
+            const tabIdsToClose = (await unchangedBrowserTabs(sectionTabs)).map(tab => tab.id);
             if (tabIdsToClose.length > 0) {
                 await chrome.tabs.remove(tabIdsToClose);
             }
@@ -815,7 +776,7 @@ export function TabsPanel() {
                                     onChangeGroupColor={handleChangeGroupColor}
                                     onSaveToBlueTab={handleSaveGroupToBlueTab}
                                     onSaveSuspendedAsGroup={handleSaveSuspendedAsGroup}
-                                    onSaveToArchive={(tabsToSave) => handleSaveToArchive(tabsToSave, group.title || t('sidepanel.tabsPanel.unnamedGroup'))}
+                                    onSaveToArchive={handleSaveToArchive}
                                     onCopyLinks={handleCopyLinks}
                                     onNewTab={() => handleNewTabInGroup(group.id)}
                                     onDeleteGroup={(id) => deleteGroup(id)}

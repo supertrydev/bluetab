@@ -17,8 +17,8 @@ jest.mock('../../../utils/group-memory-storage', () => ({
           id: 'group-1',
           name: 'Reading list',
           tabs: [
-            { url: 'https://example.com/a', title: 'Article A', originalId: 'tab-a' },
-            { url: 'https://example.com/b', title: 'Article B', originalId: 'tab-b' },
+            { url: 'https://example.com/a#access_token=private', title: 'Article A', originalId: 'tab-a' },
+            { url: 'https://example.com/b#page=12', title: 'Article B', originalId: 'tab-b' },
           ],
           created: 1,
           rememberedAt: 2,
@@ -153,7 +153,8 @@ describe('Discord adapter', () => {
       const embed = body.embeds[0];
       expect(embed.title).toBe('Reading list');
       expect(embed.description).toContain('[Article A](https://example.com/a)');
-      expect(embed.description).toContain('[Article B](https://example.com/b)');
+      expect(embed.description).toContain('[Article B](https://example.com/b#page=12)');
+      expect(embed.description).not.toContain('private');
       expect(embed.color).toBe(0x3b82f6);
     });
 

@@ -1,3 +1,4 @@
+import { defaultQuickSearchSettings, QUICK_SEARCH_ORDER_KEY } from '@/quick-search/preferences';
 import { createHash, randomUUID } from 'node:crypto';
 import { initI18n } from '@/i18n';
 import { CryptoService } from '@/utils/crypto-service';
@@ -7,6 +8,7 @@ import { textSizeService } from '@/utils/TextSizeService';
 import { canAccessFeature } from '@/utils/feature-gate';
 import { ALARM_NAMES } from '@/config/alarms';
 import { ReminderService } from './reminder-service';
+import type { TabGroup } from '@/types/models';
 import type { BackupSnapshot, Reminder } from '@/types/productivity';
 import type { ArchivedGroup, ArchiveStorage } from '@/types/archive';
 import { analyzeImportFile } from './import-format-service';
@@ -28,7 +30,7 @@ const tag = { id: 'old-tag', name: 'Work', color: '#000', created: 1 };
 const project = { id: 'project-id', name: 'Saved project', created: 1, modified: 2, color: 'blue', icon: 'folder', searchScope: 'project' } as const;
 const rule = {
   id: 'rule-id', name: 'Saved rule', enabled: true, created: 1, modified: 2, priority: 1,
-  conditions: [], action: { type: 'add_to_existing_group' as const, targetGroupId: group.id, tags: [tag.id] },
+  conditions: [], action: { type: 'add_to_or_create' as const, newGroupName: group.name, projectId: project.id, tags: [tag.id] },
 };
 const archive: ArchivedGroup = {
   id: 'archive-id', originalGroup: group, metadata: { archivedDate: 5, accessCount: 0, restoredCount: 0 },
@@ -175,7 +177,7 @@ it.each([
   ['session history', true],
 ] as const)('%s keeps later tabs and restores missing tabs with replaceMatching=%s', async (path, replaceMatching) => {
   const alias = { ...tab, id: 'local-tab', url: 'https://example.test/tab?b=2&a=1#local', title: 'Edited tab title' };
-  const savedAlias = { ...tab, url: 'https://example.test/tab?a=1&b=2#backup' };
+  const savedAlias = { ...tab, url: 'https://example.test/tab?a=1&b=2#local' };
   const after = { ...tab, id: 'later', url: 'https://example.test/later', title: 'Saved later' };
   const deleted = { ...tab, id: 'deleted', url: 'https://example.test/deleted', pinned: true, title: 'Deleted tab' };
   const secondDeleted = { ...deleted, id: 'second-deleted', url: 'https://example.test/deleted-too' };
@@ -236,7 +238,8 @@ it('matches tabs by ID even if their URL changed, without touching a group that 
 it('preserves edited projects, tags, rules, archives, memory, shared links and reminder schedules by default', async () => {
   const reminder = {
     id: 'rem', fireAt: NOW + 60_000, targetType: 'tab', targetId: tab.id, targetName: 'Saved',
-    targetUrls: [tab.url], createdAt: 1, alarmName: ALARM_NAMES.REMINDER_PREFIX + 'rem',
+    targetUrls: [], noteId: 'note-id', notificationOnly: true, notificationBody: 'Saved thought',
+    createdAt: 1, alarmName: ALARM_NAMES.REMINDER_PREFIX + 'rem',
   };
   const editedReminder = { ...reminder, targetName: 'New name', fireAt: NOW + 120_000 };
   const editedArchive = { ...archive, metadata: { ...archive.metadata, archiveReason: 'Edited' } };
@@ -543,4 +546,97 @@ describe('nothing added after the backup is lost', () => {
     await importBlueTabBackup({ version: '2.4.0', groups: [{ ...group, projectId: 'gone' }, { ...group, id: 'second', projectId: project.id }], projects: [project] });
     expect((data.groups as { projectId?: string }[]).map(item => item.projectId)).toEqual([undefined, project.id]);
   });
+});
+
+it('keeps snapshot browser groups separate when saving tabs as Bluetab groups', async () => {
+  const grouped = { ...sessionTab, title: 'Grouped', url: 'https://grouped.test', groupId: 3, index: 1 };
+  const hidden = { ...sessionTab, title: 'Hidden', url: 'https://hidden.test', groupId: 4, index: 2 };
+  const file = sessionFile([{
+    ...sessionWindow, tabs: [sessionTab, grouped, hidden],
+    tabGroups: [
+      { id: 3, title: 'Work', collapsed: false, color: 'blue' },
+      { id: 4, title: 'Hidden', collapsed: true, color: 'grey' },
+    ],
+  }]);
+  expect(await importBlueTabBackup(file, 'group')).toMatchObject({ groupsImported: 2, tabCount: 3 });
+  const groups = data.groups as Array<{ name: string; tabs: Array<{ url: string }> }>;
+  expect(groups[0].tabs.map(tab => tab.url)).toEqual([sessionTab.url, hidden.url]);
+  expect(groups[1]).toMatchObject({ name: 'Work', tabs: [{ url: grouped.url }] });
+  expect(await importBlueTabBackup(file, 'group')).toMatchObject({ groupsImported: 0 });
+});
+
+it('continues a window restore after file access is denied and returns the skipped address', async () => {
+  const url = 'file:///tmp/notes.txt';
+  const file = sessionFile([{ ...sessionWindow, tabs: [{ ...sessionTab, url }, { ...sessionTab, index: 1 }] }]);
+  Object.assign(chrome, {
+    extension: { isAllowedFileSchemeAccess: (callback: (allowed: boolean) => void) => callback(false) },
+  });
+  try {
+    (chrome.windows.create as jest.Mock).mockResolvedValue({ id: 30, tabs: [] });
+    (chrome.tabs.create as jest.Mock).mockResolvedValue({ id: 31 });
+    expect(await importBlueTabBackup(file, 'window')).toMatchObject({
+      sessionWindowsOpened: 1, addressFailures: [{ url, reason: 'fileAccess' }],
+    });
+    expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+    expect(chrome.tabs.create).toHaveBeenCalledWith(expect.objectContaining({ url: sessionTab.url, active: true, index: 0 }));
+  } finally {
+    Reflect.deleteProperty(chrome, 'extension');
+  }
+});
+
+it('restores launcher preferences only when restoring settings and leaves local learning alone', async () => {
+  const quickSearchSettings = { ...defaultQuickSearchSettings(), links: [], history: true };
+  const learned = { rows: [{ key: 'learned', count: 1, last: 5 }], queries: [] };
+  data[QUICK_SEARCH_ORDER_KEY] = learned;
+  await importBlueTabBackup({ groups: [], quickSearchSettings }, 'none', { restoreSettings: false });
+  expect(data.quickSearchSettings).toBeUndefined();
+  await importBlueTabBackup({ groups: [], quickSearchSettings, [QUICK_SEARCH_ORDER_KEY]: {} });
+  expect(data.quickSearchSettings).toEqual(quickSearchSettings);
+  expect(data[QUICK_SEARCH_ORDER_KEY]).toBe(learned);
+});
+
+it('rejects unsafe Quick Search links inside otherwise valid backups', async () => {
+  const defaults = defaultQuickSearchSettings();
+  const result = await importBlueTabBackup({ groups: [], quickSearchSettings: {
+    ...defaults, links: [{ ...defaults.links[0], template: 'javascript:{query}' }],
+  } });
+  expect(result.failedSections).toContain('quickSearchSettings');
+  expect(data.quickSearchSettings).toBeUndefined();
+});
+
+it.each([
+  [false, '#/a'], [true, '#/a'], [false, ''], [true, ''],
+])('keeps the current route and restores backup routes with replaceMatching=%s and first fragment %j', async (replaceMatching, firstFragment) => {
+  const base = 'https://app.example/';
+  const current = { ...tab, id: 'current-route', url: base + '#/b' };
+  const saved = [
+    { ...tab, id: 'backup-route', url: base + firstFragment },
+    { ...tab, id: 'another-route', url: base + '#/c' },
+  ];
+  data.groups = [{ ...group, tabs: [current] }];
+  await importBlueTabBackup({ groups: [{ ...group, tabs: saved }] }, 'none', { replaceMatching });
+  expect((data.groups as TabGroup[])[0].tabs).toHaveLength(3);
+  expect((data.groups as TabGroup[])[0].tabs).toEqual(expect.arrayContaining([current, ...saved]));
+});
+
+it('round-trips full saved addresses in local backup files', async () => {
+  const url = 'https://app.example/?b=a%20b&a=1#/callback?token=local-only';
+  data.groups = [{ ...group, tags: [], tabs: [{ ...tab, tags: [], url }] }];
+  const { savedData } = await collectBackupPayload();
+  const file = JSON.parse(serializeBackupFile(savedData));
+  expect(file.groups[0].tabs[0].url).toBe(url);
+  data.groups = [];
+  await importBlueTabBackup(file, 'none');
+  expect((data.groups as TabGroup[])[0].tabs[0].url).toBe(url);
+});
+
+it('restores the new-tab focus with the home switches and defaults an unknown stored focus', async () => {
+  const backup = { groups: [], settings: { customNewTabEnabled: true, newTabHome: { focus: 'addressBar', clock: false } } };
+  await importBlueTabBackup(backup, 'none', { restoreSettings: false });
+  expect(data.settings).toBeUndefined();
+  await importBlueTabBackup(backup);
+  expect(data.settings).toMatchObject(backup.settings);
+
+  await importBlueTabBackup({ ...backup, settings: { newTabHome: { focus: 'unknown', clock: true } } });
+  expect(data.settings).toMatchObject({ customNewTabEnabled: true, newTabHome: { focus: 'searchBox', clock: true } });
 });

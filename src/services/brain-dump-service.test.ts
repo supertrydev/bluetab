@@ -7,12 +7,14 @@
  * Storage IO is mocked via @/utils/storage.
  */
 
+import { BRAIN_DUMP_MERGE_SEPARATOR } from '@/utils/brain-dump-text';
 import {
   BrainDumpService,
-  BRAIN_DUMP_MERGE_SEPARATOR,
+  InvalidNoteReminderTime,
   skipsConfiguredRouting,
 } from './brain-dump-service';
 import { Storage } from '@/utils/storage';
+import type { Reminder } from '@/types/productivity';
 import {
   BRAIN_DUMP_INBOX_KEY,
   BRAIN_DUMP_PREFS_KEY,
@@ -23,6 +25,7 @@ jest.mock('@/utils/storage', () => ({
   Storage: {
     get: jest.fn(),
     set: jest.fn(),
+    withKeyLock: (_key: string, write: () => Promise<unknown>) => write(),
   },
 }));
 
@@ -36,6 +39,84 @@ beforeEach(() => {
   mockStorageGet.mockReset();
   mockStorageSet.mockReset();
   mockStorageSet.mockResolvedValue(undefined);
+});
+
+describe('capture with an optional reminder', () => {
+  const tabContext = { url: 'https://example.com/page', title: 'Page' };
+
+  function useStoredData(entries: BrainDumpEntry[] = [], reminders: Partial<Reminder>[] = []) {
+    const data = new Map<string, unknown>([[BRAIN_DUMP_INBOX_KEY, entries], ['reminders', reminders]]);
+    mockStorageGet.mockImplementation(async key => data.get(key) ?? null);
+    mockStorageSet.mockImplementation(async (key, value) => { data.set(key, value); });
+    return data;
+  }
+
+  it('saves only a note when no reminder is selected', async () => {
+    useStoredData();
+    const result = await BrainDumpService.capture({ text: 'Thought', skipConfiguredRouting: true });
+    expect(result).toMatchObject({ entries: [{ text: 'Thought' }], reminderMissing: false });
+    expect(mockStorageSet).toHaveBeenCalledTimes(1);
+  });
+
+  it('links the merged note and includes only the new text in the reminder', async () => {
+    const data = useStoredData([{ id: 'original', text: 'Previous thought', tabContext, createdAt: 1 }]);
+    const result = await BrainDumpService.capture({ text: 'New thought', tabContext, skipConfiguredRouting: true }, { preset: 'hour1' });
+    expect(result.entries).toEqual([expect.objectContaining({
+      id: 'original', text: `Previous thought${BRAIN_DUMP_MERGE_SEPARATOR}New thought`,
+    })]);
+    expect(result.reminderMissing).toBe(false);
+    expect(data.get('reminders')).toEqual([expect.objectContaining({
+      noteId: 'original', targetUrls: [], notificationOnly: true, notificationBody: 'New thought',
+    })]);
+    expect(data.get(BRAIN_DUMP_PREFS_KEY)).toMatchObject({ reminderPreset: 'hour1' });
+  });
+
+  it('reports the reminder limit after saving the note exactly once', async () => {
+    const reminders = Array.from({ length: 50 }, (_, index) => ({ id: String(index) }));
+    const data = useStoredData([], reminders);
+    const result = await BrainDumpService.capture({ text: 'Keep this', skipConfiguredRouting: true }, { preset: 'hour1' });
+    expect(result.reminderMissing).toBe(true);
+    expect(data.get(BRAIN_DUMP_INBOX_KEY)).toEqual([expect.objectContaining({ text: 'Keep this' })]);
+    expect(data.get('reminders')).toEqual(reminders);
+    expect(mockStorageSet).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([Date.now() - 60_000, NaN])('rejects invalid or past time %s before writing the note', async fireAt => {
+    useStoredData();
+    await expect(BrainDumpService.capture({ text: 'Keep the draft' }, { fireAt }))
+      .rejects.toBeInstanceOf(InvalidNoteReminderTime);
+    expect(mockStorageSet).not.toHaveBeenCalled();
+  });
+
+  it('creates a linked reminder directly for Convert to reminder on a linkless note', async () => {
+    const data = useStoredData([{ id: 'linkless', text: 'A thought', createdAt: 1 }]);
+    const fireAt = Date.now() + 60_000;
+    await BrainDumpService.setNoteReminder('linkless', fireAt, { interval: 'weekly' });
+    expect(data.get('reminders')).toEqual([expect.objectContaining({
+      noteId: 'linkless', targetName: 'A thought', targetUrls: [], fireAt, recurring: { interval: 'weekly' },
+    })]);
+    expect(mockStorageSet).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the page-opening reminder for Convert to reminder on a note with a URL', async () => {
+    const data = useStoredData([{ id: 'linked', text: 'A thought', tabContext, createdAt: 1 }]);
+    await BrainDumpService.setNoteReminder('linked', Date.now() + 60_000, undefined, { id: 'stub', name: 'Page' });
+    expect(data.get('reminders')).toEqual([expect.objectContaining({
+      noteId: 'linked', targetId: 'stub', targetName: 'Page', targetUrls: [tabContext.url],
+    })]);
+    expect((data.get('reminders') as Reminder[])[0].notificationOnly).toBeUndefined();
+  });
+
+  it('deletes pending reminders and their alarms with the note', async () => {
+    const note = { id: 'note', text: 'Delete this', createdAt: 1 };
+    const pending = { id: 'pending', noteId: 'note', alarmName: 'pending-alarm', fireAt: Date.now() + 60_000 };
+    const unrelated = { id: 'unrelated', targetId: 'note', fireAt: pending.fireAt };
+    const data = useStoredData([note], [pending, unrelated]);
+    await BrainDumpService.delete(note.id);
+    expect(data.get(BRAIN_DUMP_INBOX_KEY)).toEqual([]);
+    expect(data.get('reminders')).toEqual([unrelated]);
+    expect(chrome.alarms.clear).toHaveBeenCalledWith(pending.alarmName);
+  });
 });
 
 // ============================================================================

@@ -506,3 +506,12 @@ describe('Phase 12 §Sync deviation — new sub-objects sync via adhd_settings O
     expect(isObjectKey('adhd_settings')).toBe(true);
   });
 });
+
+it('includes Flow action project links in Cloud Sync rule deltas', () => {
+  const deltas: GeneratedDelta[] = [];
+  const unsubscribe = onDeltasGenerated(batch => deltas.push(...batch));
+  const rules = [{ id: 'review', action: { type: 'create_group', projectId: 'work' } }];
+  processStorageChange({ flowSettings: { oldValue: { rules: [] }, newValue: { rules } } }, 'local');
+  unsubscribe();
+  expect(deltas).toMatchObject([{ storageKey: 'flowSettings', payload: { data: { rules } } }]);
+});

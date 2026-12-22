@@ -124,7 +124,7 @@ footer { margin-top: 1.5rem; color: var(--muted); font-size: .75rem; }
 /* Cards of a project: same values as the app. */
 .tint { --chip: var(--card); --border: var(--tint-light-border); --muted: hsl(222 16% 26%); background: color-mix(in srgb, var(--tint-light-bg) 50%, var(--card)); }
 .tint .project { color: var(--tint-light-text); }
-.dark .tint { --border: var(--tint-dark-border); --strong: hsl(220 14% 96%); --muted: hsl(220 16% 82%); --link: hsl(226 100% 88%); background: color-mix(in srgb, var(--tint-dark-bg) 50%, var(--card)); color: var(--strong); }
+.dark .tint { --border: var(--tint-dark-border); --strong: hsl(220 14% 96%); --muted: hsl(220 16% 82%); --link: hsl(226 100% 88%); background: color-mix(in srgb, var(--tint-dark-bg) 15%, var(--card)); color: var(--strong); }
 .dark .tint .project { color: var(--tint-dark-text); }
 @media print {
   .dark .tint { --border: var(--tint-light-border); --strong: #111; --muted: #333; background: color-mix(in srgb, var(--tint-light-bg) 50%, var(--card)); }

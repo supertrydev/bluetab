@@ -276,8 +276,8 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
         tabs: [
           {
             id: 't1',
-            url: 'https://example.com/?token=secret',
-            title: 'Page',
+            url: 'https://example.com/?token=secret#id_token=private',
+            title: 'https://example.com/?token=secret#id_token=private',
             timestamp: 1,
             groupId: 'g1',
           },
@@ -295,6 +295,8 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
     const snap = await buildSnapshot();
     expect(snap.groups[0].tabs[0].url).not.toContain('secret');
     expect(snap.groups[0].tabs[0].url).toMatch(/REDACTED/);
+    expect(snap.groups[0].tabs[0].url).not.toContain('#');
+    expect(snap.groups[0].tabs[0].title).toBe(snap.groups[0].tabs[0].url);
   });
 
   it('passes every brain-dump captured-tab URL through redactSensitiveParams', async () => {
@@ -304,7 +306,7 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
         text: 'note',
         createdAt: 1,
         tabContext: {
-          url: 'https://example.com/?session=top-secret',
+          url: 'https://example.com/?session=top-secret#id_token=private',
           title: 'Page',
         },
       },
@@ -318,6 +320,7 @@ describe('MCPServerService.buildSnapshot — scope + redaction', () => {
     const snap = await buildSnapshot();
     expect(snap.brain_dump[0].context?.url).not.toContain('top-secret');
     expect(snap.brain_dump[0].context?.url).toMatch(/REDACTED/);
+    expect(snap.brain_dump[0].context?.url).not.toContain('#');
   });
 
   it('emits projects with derived groupIds based on group.projectId pointers', async () => {
@@ -430,6 +433,75 @@ describe('MCPServerService.dispatchTool — write tools route through services (
 
     expect(mockAddProject).toHaveBeenCalledTimes(1);
     expect(mockAddProject.mock.calls[0][0].name).toBe('New');
+  });
+});
+
+describe('MCPServerService.dispatchTool — links read from Bluetab keep their saved address', () => {
+  const ctx = { source_client_id: 'claude', invocationId: 'inv-address' };
+  const mail = 'https://notes.example/view#k3Jd9PqLm2NvRtYw8ZsAbX';
+  const secret = 'https://files.example/a b?token=s3cret&page=2';
+  let store: Record<string, unknown>;
+
+  const saved = (id: string, ...tabs: Array<[string, string]>): TabGroup => ({
+    id, name: id, created: 1, modified: 1,
+    tabs: tabs.map(([title, url], i) => ({ id: `${id}-${i}`, title, url, groupId: id, timestamp: 1 })),
+  });
+  const addresses = (id: string) =>
+    (store.groups as TabGroup[]).find((g) => g.id === id || g.name === id)?.tabs.map((t) => t.url);
+  const shown = async (id: string, index = 0) =>
+    (await MCPServerService.dispatchTool('get_group', { id }, ctx) as TabGroup).tabs[index];
+
+  beforeEach(() => {
+    store = { groups: [saved('from', ['Invoice', mail], ['File', secret]), saved('to')] };
+    mockGet.mockImplementation(async (key: string) => store[key] ?? null);
+    mockSet.mockImplementation(async (key: string, value: unknown) => { store[key] = value; });
+  });
+
+  it.each([['fragment', 0, mail], ['secret value', 1, secret]])(
+    'moves a tab without losing its %s', async (_part, index, address) => {
+      const { id, title, url } = await shown('from', index);
+      expect(url).not.toBe(address);
+      await MCPServerService.dispatchTool('update_group', { id: 'to', addTabs: [{ title, url }] }, ctx);
+      await MCPServerService.dispatchTool('update_group', { id: 'from', removeTabIds: [id] }, ctx);
+      expect(addresses('to')).toEqual([address]);
+      expect(addresses('from')).not.toContain(address);
+      expect((await shown('to')).url).toBe(url);
+    });
+
+  it('shows a place in the page to AI apps and finds it in a search', async () => {
+    (store.groups as TabGroup[]).push(saved('app', ['Profile', 'https://app.example/#/settings/profile']));
+    expect((await shown('app')).url).toBe('https://app.example/#/settings/profile');
+    expect((await buildSnapshot()).groups.flatMap((g) => g.tabs.map((t) => t.url)))
+      .toEqual(['https://notes.example/view', expect.stringContaining('token=%5BREDACTED%5D'), 'https://app.example/#/settings/profile']);
+  });
+
+  it('copies links into a new group and into a note', async () => {
+    const tabs = [await shown('from', 0), { title: 'Renamed file', url: (await shown('from', 1)).url.replace(/%5B(.*)%5D/, '[$1]') }]
+      .map(({ title, url }) => ({ title, url }));
+    await MCPServerService.dispatchTool('save_tab_group', { name: 'copy', tabs }, ctx);
+    expect(addresses('copy')).toEqual([mail, secret]);
+
+    mockBDAdd.mockResolvedValue([{ id: 'b1', text: 'pay', createdAt: 1 }]);
+    await MCPServerService.dispatchTool('add_brain_dump', { text: 'pay', context: tabs[0] }, ctx);
+    expect(mockBDAdd).toHaveBeenCalledWith({ text: 'pay', tabContext: { title: 'Invoice', url: mail } });
+  });
+
+  it('finds the address of a page that is only linked to a note', async () => {
+    store.brain_dump_inbox = [{ id: 'n', text: 'read', createdAt: 1, tabContext: { title: 'Doc', url: 'https://doc.example/#key=part' } }];
+    await MCPServerService.dispatchTool('save_tab_group', { name: 'copy', tabs: [{ title: 'Doc', url: 'https://doc.example' }] }, ctx);
+    expect(addresses('copy')).toEqual(['https://doc.example/#key=part']);
+  });
+
+  it('does not guess: another title, several fitting tabs and a full address stay as sent', async () => {
+    (store.groups as TabGroup[]).push(saved('two', ['Mail', 'https://two.example/#key=a'], ['Mail', 'https://two.example/#key=b']));
+    const tabs = [
+      { title: 'Notes home', url: 'https://notes.example/view' },
+      { title: 'Mail', url: 'https://two.example/' },
+      { title: 'Invoice', url: 'https://notes.example/view#summary' },
+      { title: 'File', url: 'https://files.example/a b?token=mine&page=2' },
+    ];
+    await MCPServerService.dispatchTool('save_tab_group', { name: 'new', tabs }, ctx);
+    expect(addresses('new')).toEqual(tabs.map((tab) => tab.url));
   });
 });
 

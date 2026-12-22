@@ -1,3 +1,4 @@
+import { memoryPageKey } from '@/utils/group-memory-storage';
 import { useState, useRef, useEffect } from 'react';
 import {
     ChevronDown, ChevronRight, MoreHorizontal,
@@ -411,7 +412,7 @@ export function BrowserGroupCard({
                                 key={tab.id}
                                 tab={tab}
                                 containerId={`group-${group.id}`}
-                                isInGroupMemory={groupMemoryUrls?.has(tab.url)}
+                                isInGroupMemory={groupMemoryUrls?.has(memoryPageKey(tab.url))}
                                 isSelected={selectedTabIds?.has(tab.id)}
                                 isFocusHighlighted={focusHighlightTabId === tab.id}
                                 isSelectionMode={isSelectionMode}

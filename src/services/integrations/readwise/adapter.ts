@@ -1,3 +1,4 @@
+import { redactSharedUrl, redactTabAddress } from '@/utils/url-redaction';
 import type { IntegrationAdapter } from '../../../types/integrations';
 import { BrainDumpService } from '../../brain-dump-service';
 import { GroupMemoryStorageService } from '../../../utils/group-memory-storage';
@@ -69,7 +70,7 @@ async function saveArticle(
   accessToken: string
 ): Promise<ReturnType<typeof postHighlight>> {
   const title = asString(args.title);
-  const sourceUrl = asString(args.source_url);
+  const sourceUrl = redactSharedUrl(asString(args.source_url));
   const text = asString(args.text);
   if (!title) {
     throw new Error('missing_title');
@@ -134,7 +135,7 @@ async function sendGroupToReadwise(
   }
 
   const settled = await Promise.allSettled(
-    tabs.map((tab) =>
+    tabs.map(tab => redactTabAddress(tab)).map((tab) =>
       saveToReader(tab.url, tab.title?.trim() || undefined, accessToken)
     )
   );
@@ -174,7 +175,7 @@ async function pushBrainDumpToReadwise(
   }
 
   const text = asString(args.text) || entry.text;
-  const sourceUrl = entry.tabContext?.url || BRAIN_DUMP_FALLBACK_URL;
+  const sourceUrl = redactSharedUrl(entry.tabContext?.url) || BRAIN_DUMP_FALLBACK_URL;
   return postHighlight(
     { title: 'Brain dump', source_url: sourceUrl, text },
     accessToken
