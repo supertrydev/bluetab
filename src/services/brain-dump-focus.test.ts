@@ -10,7 +10,7 @@ beforeEach(() => jest.clearAllMocks());
 it('opens directly from the hint gesture and sends only the first related note to that window', async () => {
     const url = 'https://example.com/post';
     const readMatch = jest.mocked(getBrainDumpSiteMatchForUrl);
-    readMatch.mockResolvedValueOnce({ count: 2, preview: 'Example', entryId: 'first' });
+    readMatch.mockResolvedValueOnce({ count: 2, notes: [], entryId: 'first' });
     const openPanel = jest.fn(async () => {});
     const promise = openRelatedBrainDump({ id: 7, windowId: 9, url } as chrome.tabs.Tab, openPanel);
     expect(openPanel).toHaveBeenCalledWith({ tabId: 7 });
@@ -22,13 +22,21 @@ it('opens directly from the hint gesture and sends only the first related note t
     });
 });
 
+it('opens the note picked in the list', async () => {
+    await openRelatedBrainDump({ id: 7, windowId: 9, url: 'https://example.com/' } as chrome.tabs.Tab, async () => {}, undefined, 'picked');
+    expect(getBrainDumpSiteMatchForUrl).not.toHaveBeenCalled();
+    expect(chrome.storage.session.set).toHaveBeenCalledWith({
+        [brainDumpFocusKey(9)]: { entryId: 'picked', requestedAt: expect.any(Number) },
+    });
+});
+
 it('ignores an old focus request when opening the panel later', () => {
     expect(isCurrentBrainDumpFocus({ entryId: 'old', requestedAt: Date.now() - 60_000 })).toBe(false);
 });
 
 it('targets the manager tab returned by the opener and leaves the browser panel alone', async () => {
     const url = 'https://example.com/post';
-    jest.mocked(getBrainDumpSiteMatchForUrl).mockResolvedValueOnce({ count: 1, preview: 'Example', entryId: 'note' });
+    jest.mocked(getBrainDumpSiteMatchForUrl).mockResolvedValueOnce({ count: 1, notes: [], entryId: 'note' });
     const openPanel = jest.fn(async () => {});
     const openManager = jest.fn(async () => 32);
     await openRelatedBrainDump(

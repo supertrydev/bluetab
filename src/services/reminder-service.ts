@@ -1,3 +1,4 @@
+import { brainDumpLine } from '@/utils/brain-dump-text';
 import { activeReminders } from '@/utils/reminder-display';
 /**
  * @module services/reminder-service
@@ -190,7 +191,7 @@ export class ReminderService {
   }
 
   static async createForNote(noteId: string, text: string, fireAt: number, recurring?: Reminder['recurring']): Promise<void> {
-    const characters = Array.from(text.trim().replace(/\s+/g, ' '));
+    const characters = Array.from(brainDumpLine(text));
     const shorten = (max: number) => characters.length > max
       ? characters.slice(0, max - 1).join('') + '…'
       : characters.join('');

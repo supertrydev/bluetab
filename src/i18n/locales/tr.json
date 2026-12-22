@@ -3042,6 +3042,7 @@
       "relatedDumpBubble": "Bu sayfa için Brain Dump notu",
       "relatedDumpMore": "+{{n}} not daha",
       "relatedDumpOpen": "Brain Dump'ta aç",
+      "relatedDumpList": "Bu sayfadaki notların",
       "summarizeProblem": "Bu sayfa özetlenemedi. Biraz sonra tekrar deneyin."
     },
     "omnibox": {

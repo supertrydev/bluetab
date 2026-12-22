@@ -44,6 +44,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { splitBrainDumpText } from '@/utils/brain-dump-text';
 import { formatRelativeTime } from '@/utils/format-time';
 import type { BrainDumpEntry as BrainDumpEntryType } from '@/types/adhd';
 
@@ -66,6 +67,13 @@ export interface BrainDumpEntryProps {
 async function openInNewTab(url: string): Promise<void> {
   const result = await tryOpenSavedAddress(url, () => chrome.tabs.create({ url, active: true }));
   if (result.failure) showSavedAddressFailures([result.failure]);
+}
+
+/** The thoughts of a note, with a thin line between the ones written at different times. */
+function NoteText({ text }: { text: string }) {
+  return splitBrainDumpText(text).map((part, index) => (
+    <span key={index} dir="auto" className={cn('block', index > 0 && 'mt-3 border-t border-foreground/15 pt-3')}>{part}</span>
+  ));
 }
 
 export function BrainDumpEntry({
@@ -194,8 +202,8 @@ export function BrainDumpEntry({
           {selected && <Check className="h-3 w-3" />}
         </span>
         <span className="min-w-0 flex-1 space-y-1.5">
-          <span dir="auto" className="block whitespace-pre-wrap break-words text-sm leading-snug text-foreground">
-            {entry.text}
+          <span className="block whitespace-pre-wrap break-words text-sm leading-snug text-foreground">
+            <NoteText text={entry.text} />
           </span>
           {tabContext && (
             <span className="block truncate text-xs text-muted-foreground"><bdi dir="auto">{tabContext.title}</bdi></span>
@@ -282,7 +290,7 @@ export function BrainDumpEntry({
             title={t('sidepanel.brainDumpEntry.clickToEdit')}
             className="text-sm text-foreground whitespace-pre-wrap break-words leading-snug cursor-text rounded-sm hover:bg-bg-1/40 px-0.5 -mx-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           >
-            {entry.text}
+            <NoteText text={entry.text} />
           </p>
         )}
 

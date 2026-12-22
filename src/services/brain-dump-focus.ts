@@ -91,21 +91,24 @@ export async function openRelatedBrainDump(
     tab: chrome.tabs.Tab,
     openPanel: (options: { tabId: number }) => Promise<void>,
     openManager?: () => Promise<number | undefined>,
+    entryId?: string,
 ): Promise<void> {
     if (tab.id === undefined || !tab.url) return;
     const requestedAt = Date.now();
+    const { url } = tab;
+    const findNote = async () => entryId ?? (await getBrainDumpSiteMatchForUrl(url)).entryId;
     if (openManager) {
-        const [managerTabId, { entryId }] = await Promise.all([openManager(), getBrainDumpSiteMatchForUrl(tab.url)]);
+        const [managerTabId, note] = await Promise.all([openManager(), findNote()]);
         if (managerTabId !== undefined) {
-            await requestManagerBrainDump(managerTabId, { entryId, requestedAt });
+            await requestManagerBrainDump(managerTabId, { entryId: note, requestedAt });
         }
         return;
     }
     // Chrome requires this call to start synchronously during the button click.
     await Promise.all([
         openPanel({ tabId: tab.id }),
-        getBrainDumpSiteMatchForUrl(tab.url).then(({ entryId }) =>
-            chrome.storage.session.set({ [brainDumpFocusKey(tab.windowId)]: { entryId, requestedAt } }),
+        findNote().then(note =>
+            chrome.storage.session.set({ [brainDumpFocusKey(tab.windowId)]: { entryId: note, requestedAt } }),
         ),
     ]);
 }

@@ -7,9 +7,9 @@
  * Storage IO is mocked via @/utils/storage.
  */
 
+import { BRAIN_DUMP_MERGE_SEPARATOR } from '@/utils/brain-dump-text';
 import {
   BrainDumpService,
-  BRAIN_DUMP_MERGE_SEPARATOR,
   InvalidNoteReminderTime,
   skipsConfiguredRouting,
 } from './brain-dump-service';

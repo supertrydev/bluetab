@@ -3043,6 +3043,7 @@ export const EN_RESOURCES = {
       "relatedDumpBubble": "Brain Dump note for this page",
       "relatedDumpMore": "+{{n}} more",
       "relatedDumpOpen": "Open in Brain Dump",
+      "relatedDumpList": "Your notes on this page",
       "summarizeProblem": "Couldn't summarize this page. Try again in a moment."
     },
     "omnibox": {

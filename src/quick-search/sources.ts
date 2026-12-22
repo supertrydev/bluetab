@@ -1,4 +1,5 @@
 import { isNewTabPage } from '@/newtab/identity';
+import { brainDumpLine } from '@/utils/brain-dump-text';
 import { groupRecency } from '@/utils/group-recency';
 import { ArchiveStorageService } from '@/utils/archive-storage';
 import { BrainDumpService } from '@/services/brain-dump-service';
@@ -87,7 +88,7 @@ export async function loadLateRows(settings: QuickSearchSettings, showNotes = tr
     settings.bookmarks ? loadBookmarks() : undefined,
   ]);
   const rows: SearchCandidate[] = [];
-  for (const note of showNotes ? notes : []) rows.push(candidate({ kind: 'note', id: note.id }, note.text, note.tabContext?.title,
+  for (const note of showNotes ? notes : []) rows.push(candidate({ kind: 'note', id: note.id }, brainDumpLine(note.text), note.tabContext?.title,
     note.updatedAt ?? note.createdAt, { extra: note.text, url: note.tabContext?.url }, referenceKey('note', note.id)));
   for (const archive of archives) {
     const group = publicArchiveGroup(archive);

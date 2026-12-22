@@ -42,6 +42,7 @@ import {
   type BrainDumpEntry,
   type BrainDumpPrefs,
 } from '@/types/adhd';
+import { BRAIN_DUMP_MERGE_SEPARATOR } from '@/utils/brain-dump-text';
 import { getValidToken } from './integration-token-storage';
 import { trackUpdateWork } from '@/utils/update-work';
 import { getBrainDumpDestination, routeBrainDumpIfConfigured } from './integration-service';
@@ -58,14 +59,6 @@ const DEFAULT_PREFS: BrainDumpPrefs = {
   tabContextDefault: true,
   linkedPageIndicatorEnabled: true,
 };
-
-/**
- * Separator inserted between the existing text and the newly-captured
- * text when two captures on the same tabContext.url are merged. Picked
- * to read cleanly in the inline edit textarea: blank line, visual
- * divider, blank line. Exported for test assertions.
- */
-export const BRAIN_DUMP_MERGE_SEPARATOR = '\n\n---\n\n';
 
 function generateId(): string {
   const cryptoRef = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;

@@ -48,10 +48,10 @@ describe('floating button content script contract', () => {
     expect(source).toContain('const RELATED_DUMP_BUBBLE_MS = 6000;');
     expect(source).toContain("document.visibilityState !== 'visible'");
     // Note text is rendered as text, never as HTML.
-    expect(source).toContain('text.textContent = currentDumpMatch.preview');
-    expect(source).not.toMatch(/innerHTML\s*=\s*currentDumpMatch/);
+    expect(source).toContain('text.textContent = note.text');
+    expect(source).not.toMatch(/innerHTML\s*=\s*(?:note|currentDumpMatch)/);
     expect(source).toContain('-webkit-line-clamp: 3;');
-    expect(source).toContain("chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL_BRAIN_DUMP', showSidePanelInManager }");
+    expect(source).toContain("chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL_BRAIN_DUMP', showSidePanelInManager, entryId }");
     expect(source).toContain('@media (prefers-reduced-motion: reduce)');
   });
 

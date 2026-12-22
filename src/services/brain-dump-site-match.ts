@@ -1,4 +1,5 @@
 import type { BrainDumpEntry } from '@/types/adhd';
+import { splitBrainDumpText } from '@/utils/brain-dump-text';
 import { normalizeUrl } from '@/utils/normalize';
 
 export function normalizeBrainDumpLink(url: string | undefined | null): string | null {
@@ -17,10 +18,22 @@ export function hasMatchingBrainDumpSite(
 /** Longest preview sent to the page; the bubble clamps it further with CSS. */
 export const BRAIN_DUMP_PREVIEW_MAX_CHARS = 280;
 
+/** Most thoughts sent to the page at once. */
+export const BRAIN_DUMP_PAGE_NOTES = 5;
+
+export interface BrainDumpPageNote {
+  entryId: string;
+  /** Whitespace-collapsed and capped. */
+  text: string;
+  /** Unknown for a thought in the middle of a note. */
+  time?: number;
+}
+
 export interface BrainDumpSiteMatch {
+  /** Thoughts about the page; several can share one note. */
   count: number;
-  /** Text of the most recent matching entry, whitespace-collapsed and capped. */
-  preview: string;
+  /** Newest first. */
+  notes: BrainDumpPageNote[];
   entryId?: string;
 }
 
@@ -29,15 +42,19 @@ export function getBrainDumpSiteMatch(
   entries: BrainDumpEntry[],
 ): BrainDumpSiteMatch {
   const matches = relatedEntries(entries, currentUrl);
-  if (matches.length === 0) return { count: 0, preview: '' };
+  const notes = matches.flatMap(({ id, text, createdAt, updatedAt }) => splitBrainDumpText(text ?? '').map((part, index, parts) => ({
+    entryId: id,
+    text: preview(part),
+    time: index === parts.length - 1 ? updatedAt ?? createdAt : index === 0 ? createdAt : undefined,
+  })).reverse());
+  return { count: notes.length, notes: notes.slice(0, BRAIN_DUMP_PAGE_NOTES), entryId: matches[0]?.id };
+}
 
-  const newest = matches[0];
-  const text = (newest.text ?? '').replace(/\s+/g, ' ').trim();
-  const preview = text.length > BRAIN_DUMP_PREVIEW_MAX_CHARS
+function preview(note: string): string {
+  const text = note.replace(/\s+/g, ' ').trim();
+  return text.length > BRAIN_DUMP_PREVIEW_MAX_CHARS
     ? `${text.slice(0, BRAIN_DUMP_PREVIEW_MAX_CHARS - 1).trimEnd()}…`
     : text;
-
-  return { count: matches.length, preview, entryId: newest.id };
 }
 
 function relatedEntries(entries: BrainDumpEntry[], currentUrl: string): BrainDumpEntry[] {

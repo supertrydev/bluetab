@@ -45,6 +45,7 @@ import { getBrainDumpPresentation } from './brain-dump-presentation';
 import { openBrainDumpOnOwnPage } from '@/services/own-page-brain-dump';
 import { formatTime, getLocaleWeekInfo } from '@/i18n/format';
 import { getLanguageDirection, initI18n, t as translate } from '@/i18n';
+import { formatRelativeTime } from '@/utils/format-time';
 import { normalizeUrl } from '../utils/normalize';
 import { getDefaultSettings } from '../utils/sorting';
 import { AuthService } from '../services/auth-service';
@@ -218,6 +219,7 @@ async function getFloatingButtonPresentation() {
             // The content script cannot run i18next; it swaps __N__ for the count.
             relatedDumpMore: translate('components.floatingButton.relatedDumpMore', { n: '__N__' }),
             relatedDumpOpen: translate('components.floatingButton.relatedDumpOpen'),
+            relatedDumpList: translate('components.floatingButton.relatedDumpList'),
             summarizeProblem: translate('components.floatingButton.summarizeProblem'),
         },
     };
@@ -253,17 +255,20 @@ async function notifyFloatingButtonSettings(settings?: Settings | null): Promise
 
 async function getFloatingButtonDumpMatch(pageUrl: string): Promise<{
     hasRelatedDump: boolean;
-    relatedDumpPreview: string;
+    relatedDumpNotes: { entryId: string; text: string; when: string }[];
     relatedDumpCount: number;
 }> {
     const [prefs, match] = await Promise.all([
         BrainDumpService.getPrefs(),
         getBrainDumpSiteMatchForUrl(pageUrl),
+        initI18n(),
     ]);
     const show = prefs?.enabled !== false && prefs?.linkedPageIndicatorEnabled !== false && match.count > 0;
     return {
         hasRelatedDump: show,
-        relatedDumpPreview: show ? match.preview : '',
+        relatedDumpNotes: show ? match.notes.map(({ entryId, text, time }) => ({
+            entryId, text, when: time === undefined ? '' : formatRelativeTime(time),
+        })) : [],
         relatedDumpCount: show ? match.count : 0,
     };
 }
@@ -1254,7 +1259,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         getFloatingButtonDumpMatch(typeof message.pageUrl === 'string' ? message.pageUrl : '')
             .then((dumpMatch) => sendResponse(dumpMatch))
             .catch(() => {
-                sendResponse({ hasRelatedDump: false, relatedDumpPreview: '', relatedDumpCount: 0 });
+                sendResponse({ hasRelatedDump: false, relatedDumpNotes: [], relatedDumpCount: 0 });
             });
         return true;
     }
@@ -1262,7 +1267,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'OPEN_SIDEPANEL_BRAIN_DUMP' && sender.tab?.url) {
         const tab = sender.tab;
         const open = (inManager: boolean) => openRelatedBrainDump(tab, openSidePanel,
-            inManager ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false }) : undefined);
+            inManager ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false }) : undefined,
+            typeof message.entryId === 'string' ? message.entryId : undefined);
         // Chrome accepts the click only if the panel opens at once.
         (IS_FIREFOX ? isSidePanelInManager(tab.windowId).then(open) : open(message.showSidePanelInManager === true))
             .then(() => sendResponse({ success: true }))
