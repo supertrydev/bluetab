@@ -71,6 +71,15 @@ const SUMMARY_PROBLEM_MS = 6000;
 const SUMMARY_PROBLEM_CLASS = 'bluetab-fab-problem';
 let summaryProblemTimer: number | null = null;
 let showSidePanelInManager = false;
+// Bluetab's own theme setting; 'system' follows the browser.
+let theme: unknown = 'system';
+let builtSettings = '';
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+function applyTheme() {
+    const dark = theme === 'dark' || theme !== 'light' && systemDark.matches;
+    closedShadowRoot?.host.setAttribute('data-theme', dark ? 'dark' : 'light');
+}
 // Pages (without hash) that already showed the bubble in this page session.
 const relatedDumpBubbleShownFor = new Set<string>();
 let currentRelatedDumpBubble: HTMLElement | null = null;
@@ -172,10 +181,13 @@ async function initFloatingButton() {
         if (areaName !== 'local') return;
         if (changes.settings) {
             showSidePanelInManager = changes.settings.newValue?.showSidePanelInManager === true;
+            theme = changes.settings.newValue?.theme;
+            applyTheme();
         }
         if (changes.brain_dump_inbox || changes.brain_dump_prefs) void refreshMatchingDumpState();
     };
     chrome.storage.onChanged.addListener(onStorageChange);
+    systemDark.addEventListener('change', applyTheme, { signal: lifecycle.signal });
     lifecycle.signal.addEventListener('abort', () => {
         // Chrome has already detached these events if the context was invalidated.
         if (!chrome.runtime?.id) return;
@@ -193,6 +205,7 @@ async function getSettings(): Promise<FloatingButtonSettings> {
             if (response) {
                 rememberDumpMatch(response);
                 showSidePanelInManager = response.showSidePanelInManager === true;
+                theme = response.theme;
                 resolve({
                     enabled: response.floatingButtonEnabled ?? true,
                     position: response.floatingButtonPosition ?? 'bottom-right',
@@ -334,6 +347,7 @@ function showRelatedDumps(list: boolean) {
     bubble.setAttribute('role', 'group');
     bubble.setAttribute('aria-label', list ? currentButtonTitles.relatedDumpList : currentButtonTitles.relatedDumpBubble);
     if (list) {
+        bubble.classList.add('list');
         const heading = document.createElement('span');
         heading.className = 'bluetab-fab-bubble-heading';
         heading.textContent = currentButtonTitles.relatedDumpList;
@@ -341,37 +355,15 @@ function showRelatedDumps(list: boolean) {
     } else bubble.setAttribute('aria-live', 'polite');
 
     const shown = list ? notes : notes.slice(0, 1);
-    for (const note of shown) {
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'bluetab-fab-note';
-        row.title = currentButtonTitles.relatedDumpOpen;
-        const text = document.createElement('span');
-        text.className = 'bluetab-fab-bubble-text';
-        text.dir = 'auto';
-        text.textContent = note.text;
-        row.appendChild(text);
-        if (note.when) {
-            const when = document.createElement('span');
-            when.className = 'bluetab-fab-note-when';
-            when.textContent = note.when;
-            row.appendChild(when);
-        }
-        row.addEventListener('click', event => openRelatedDump(event, note.entryId));
-        bubble.appendChild(row);
-    }
-
+    bubble.append(...shown.map(createNoteRow));
     if (count > shown.length) {
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'bluetab-fab-more';
-        more.textContent = currentButtonTitles.relatedDumpMore.replace('__N__', String(count - shown.length));
+        const more = createMoreRow(count - shown.length);
         more.addEventListener('click', event => {
             if (list) openRelatedDump(event, notes[0].entryId);
             else {
                 event.preventDefault();
                 event.stopPropagation();
-                showRelatedDumps(true);
+                expandRelatedDumps(bubble, more);
             }
         });
         bubble.appendChild(more);
@@ -382,6 +374,63 @@ function showRelatedDumps(list: boolean) {
         scheduleRelatedDumpHide(list ? RELATED_DUMP_LIST_LEAVE_MS : RELATED_DUMP_BUBBLE_RESUME_MS));
     placeBubble(bubble, list);
     if (!list) scheduleRelatedDumpHide(RELATED_DUMP_BUBBLE_MS);
+}
+
+function createNoteRow(note: PageNote): HTMLButtonElement {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'bluetab-fab-note';
+    row.title = currentButtonTitles.relatedDumpOpen;
+    const text = document.createElement('span');
+    text.className = 'bluetab-fab-bubble-text';
+    text.dir = 'auto';
+    text.textContent = note.text;
+    row.appendChild(text);
+    if (note.when) {
+        const when = document.createElement('span');
+        when.className = 'bluetab-fab-note-when';
+        when.textContent = note.when;
+        row.appendChild(when);
+    }
+    row.addEventListener('click', event => openRelatedDump(event, note.entryId));
+    return row;
+}
+
+function createMoreRow(count: number): HTMLButtonElement {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'bluetab-fab-more';
+    const label = document.createElement('span');
+    label.textContent = currentButtonTitles.relatedDumpMore.replace('__N__', String(count));
+    more.appendChild(label);
+    more.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>');
+    return more;
+}
+
+/** The other notes slide open under the one already shown. */
+function expandRelatedDumps(bubble: HTMLElement, more: HTMLElement) {
+    const { notes, count } = currentDumpMatch;
+    const rest = document.createElement('div');
+    rest.className = 'bluetab-fab-rest';
+    rest.append(...notes.slice(1).map(createNoteRow));
+    if (count > notes.length) {
+        const last = createMoreRow(count - notes.length);
+        last.addEventListener('click', event => openRelatedDump(event, notes[0].entryId));
+        rest.appendChild(last);
+    }
+    const keyboard = more.matches(':focus-visible');
+    // Grows from the place of the "more" row, so the card never gets smaller first.
+    const from = more.offsetHeight + parseFloat(getComputedStyle(more).marginTop);
+    more.replaceWith(rest);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        rest.animate(
+            [{ height: `${from}px`, opacity: 0 }, { height: `${rest.offsetHeight}px`, opacity: 1 }],
+            { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        );
+    }
+    keepRelatedDumps();
+    if (keyboard) rest.querySelector('button')?.focus();
+    else if (!bubble.matches(':hover')) scheduleRelatedDumpHide(RELATED_DUMP_BUBBLE_MS);
 }
 
 function openRelatedDump(event: Event, entryId: string) {
@@ -408,7 +457,7 @@ function placeBubble(bubble: HTMLElement, clear: boolean) {
     if (!container || !closedShadowRoot) return;
     const box = container.getBoundingClientRect();
     const anchor = clear ? box : currentMainButton?.getBoundingClientRect() ?? box;
-    const gap = 13;
+    const gap = clear ? 16 : 12;
     const position = container.dataset.position || 'bottom-right';
     bubble.style.position = 'fixed';
     if (position.startsWith('top')) {
@@ -470,9 +519,15 @@ function syncObservedUrl(nextUrl: string, hasRelatedDump?: boolean) {
     void refreshMatchingDumpState(nextUrl);
 }
 
+function settingsKey(s: Omit<FloatingButtonSettings, 'hasRelatedDump'>): string {
+    return JSON.stringify([s.position, s.confirmSaveAll, s.canSummarizePageToDump, s.language, s.direction, s.titles]);
+}
+
 async function rebuildFloatingButton(
     settings: Omit<FloatingButtonSettings, 'hasRelatedDump'>,
 ) {
+    // Most settings do not concern the button; keep it, and an open note card, as they are.
+    if (settings.enabled && closedShadowRoot?.host.isConnected && settingsKey(settings) === builtSettings) return;
     const request = ++rebuildVersion;
     closedShadowRoot?.host.remove();
     currentMainButton = null;
@@ -552,6 +607,8 @@ function createFloatingButton(settings: FloatingButtonSettings) {
     host.dir = settings.direction;
     const shadow = host.attachShadow({ mode: 'closed' });
     closedShadowRoot = shadow;
+    builtSettings = settingsKey(settings);
+    applyTheme();
 
     // Inject styles
     const styles = document.createElement('style');
@@ -1072,26 +1129,17 @@ function getStyles(position: string, hasTopAction: boolean): string {
             }
         }
 
-        /* Dark mode support */
-        @media (prefers-color-scheme: dark) {
-            .bluetab-fab-sub {
-                background: #374151;
-                color: #e5e7eb;
-            }
-
-            .bluetab-fab-sub:hover {
-                background: #3b82f6;
-                color: white;
-            }
+        :host([data-theme='dark']) .bluetab-fab-sub:not(:hover, .${SUMMARY_PROBLEM_CLASS}) {
+            background: #374151;
+            color: #e5e7eb;
         }
 
-        /* Notes about this page: a card with the newest one, or the list */
         .bluetab-fab-bubble {
             --surface: #ffffff;
             --text: #1b1e26;
-            --muted: #5f6677;
-            --line: #e1e4eb;
-            --hover: #eef2fd;
+            --muted: #656c7d;
+            --line: #e3e6ec;
+            --hover: #f1f4fd;
             --accent: #2951d6;
             z-index: 2147483647;
             box-sizing: border-box;
@@ -1104,12 +1152,13 @@ function getStyles(position: string, hasTopAction: boolean): string {
             background: var(--surface);
             color: var(--text);
             border: 1px solid var(--line);
-            box-shadow: 0 1px 2px rgba(27, 30, 38, 0.08), 0 8px 24px rgba(27, 30, 38, 0.16);
-            font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            box-shadow: 0 1px 2px rgba(27, 30, 38, 0.08), 0 8px 24px rgba(27, 30, 38, 0.14);
+            font: 400 13px/1.4 Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             text-align: start;
             opacity: 0;
             transform: translateY(${position.startsWith('top') ? '-4px' : '4px'});
-            transition: opacity 0.18s ease, transform 0.18s ease;
+            transition: opacity 0.18s ease, transform 0.18s ease,
+                background-color 0.18s ease, border-color 0.18s ease;
         }
 
         .bluetab-fab-bubble.visible {
@@ -1131,7 +1180,7 @@ function getStyles(position: string, hasTopAction: boolean): string {
             display: block;
             width: 100%;
             margin: 0;
-            padding: 8px 9px;
+            padding: 7px 9px;
             border: none;
             border-radius: 9px;
             background: transparent;
@@ -1141,6 +1190,7 @@ function getStyles(position: string, hasTopAction: boolean): string {
             cursor: pointer;
         }
 
+        .list:not(:has(button:hover)) .bluetab-fab-bubble-heading + .bluetab-fab-note,
         .bluetab-fab-note:hover,
         .bluetab-fab-more:hover {
             background: var(--hover);
@@ -1154,28 +1204,69 @@ function getStyles(position: string, hasTopAction: boolean): string {
 
         .bluetab-fab-bubble-text {
             display: -webkit-box;
-            -webkit-line-clamp: 3;
+            -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
             overflow-wrap: anywhere;
         }
 
-        .bluetab-fab-bubble-heading ~ .bluetab-fab-note .bluetab-fab-bubble-text {
-            -webkit-line-clamp: 2;
+        .list .bluetab-fab-bubble-text {
+            -webkit-line-clamp: 1;
+        }
+
+        .bluetab-fab-notice .bluetab-fab-bubble-text {
+            -webkit-line-clamp: 4;
         }
 
         .bluetab-fab-note-when {
             display: block;
-            margin-top: 3px;
-            font-size: 12px;
+            margin-top: 2px;
+            font-size: 11.5px;
             color: var(--muted);
         }
 
         .bluetab-fab-more {
-            padding-block: 7px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 7px;
             font-size: 12.5px;
             font-weight: 600;
             color: var(--accent);
+        }
+
+        .bluetab-fab-more::before,
+        .bluetab-fab-rest::before {
+            content: '';
+            position: absolute;
+            inset: -4px 0 auto;
+            border-top: 1px solid var(--line);
+        }
+
+        .bluetab-fab-more svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        :host([dir='rtl']) .bluetab-fab-more svg {
+            transform: scaleX(-1);
+        }
+
+        .bluetab-fab-bubble:not(.list) > .bluetab-fab-more svg {
+            transform: rotate(90deg);
+        }
+
+        .bluetab-fab-rest {
+            flex: none;
+            position: relative;
+            box-sizing: border-box;
+            padding-top: 7px;
+            overflow: hidden;
+        }
+
+        .bluetab-fab-rest::before {
+            top: 3px;
         }
 
         .bluetab-fab-notice {
@@ -1183,16 +1274,14 @@ function getStyles(position: string, hasTopAction: boolean): string {
             border-color: #f59e0b;
         }
 
-        @media (prefers-color-scheme: dark) {
-            .bluetab-fab-bubble {
-                --surface: #23262e;
-                --text: #eceef3;
-                --muted: #a9afbd;
-                --line: #3a3e49;
-                --hover: #2f3546;
-                --accent: #9db3f7;
-                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-            }
+        :host([data-theme='dark']) .bluetab-fab-bubble {
+            --surface: #23262e;
+            --text: #eceef3;
+            --muted: #a5abba;
+            --line: #3a3e49;
+            --hover: #2d3345;
+            --accent: #93acf5;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
         }
 
         @media (max-width: 768px) {

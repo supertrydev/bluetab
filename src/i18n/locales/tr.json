@@ -3040,7 +3040,7 @@
       "saveTabsRight": "Sekmeleri sağa kaydet",
       "hide": "Yüzen düğmeyi gizle (sayfa yeniden yüklendiğinde tekrar görünür)",
       "relatedDumpBubble": "Bu sayfa için Brain Dump notu",
-      "relatedDumpMore": "+{{n}} not daha",
+      "relatedDumpMore": "{{n}} not daha",
       "relatedDumpOpen": "Brain Dump'ta aç",
       "relatedDumpList": "Bu sayfadaki notların",
       "summarizeProblem": "Bu sayfa özetlenemedi. Biraz sonra tekrar deneyin."

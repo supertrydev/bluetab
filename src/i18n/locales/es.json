@@ -3040,7 +3040,7 @@
       "saveTabsRight": "Guardar las pestañas de la derecha",
       "hide": "Ocultar el botón flotante (vuelve a aparecer al recargar la página)",
       "relatedDumpBubble": "Nota de Brain Dump para esta página",
-      "relatedDumpMore": "+{{n}} más",
+      "relatedDumpMore": "{{n}} más",
       "relatedDumpOpen": "Abrir en Brain Dump",
       "relatedDumpList": "Tus notas en esta página",
       "summarizeProblem": "No se pudo resumir esta página. Inténtalo de nuevo en un momento."

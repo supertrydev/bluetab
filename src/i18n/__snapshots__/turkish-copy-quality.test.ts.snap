@@ -763,8 +763,8 @@ exports[`Turkish product copy quality records reviewed English and Turkish copy 
     "turkish": "Bu sayfadaki notların",
   },
   "components.floatingButton.relatedDumpMore": {
-    "english": "+{{n}} more",
-    "turkish": "+{{n}} not daha",
+    "english": "{{n}} more",
+    "turkish": "{{n}} not daha",
   },
   "components.floatingButton.relatedDumpOpen": {
     "english": "Open in Brain Dump",

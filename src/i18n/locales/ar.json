@@ -3356,7 +3356,7 @@
       "saveTabsRight": "حفظ علامات التبويب إلى اليمين",
       "hide": "إخفاء الزر العائم (سيظهر مجددًا عند إعادة تحميل الصفحة)",
       "relatedDumpBubble": "ملاحظة Brain Dump لهذه الصفحة",
-      "relatedDumpMore": "+{{n}} أخرى",
+      "relatedDumpMore": "{{n}} أخرى",
       "relatedDumpOpen": "فتح في Brain Dump",
       "relatedDumpList": "ملاحظاتك في هذه الصفحة",
       "summarizeProblem": "تعذّر تلخيص هذه الصفحة. حاول مرة أخرى بعد قليل."

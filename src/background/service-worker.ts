@@ -1245,6 +1245,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 floatingButtonPosition: settings.floatingButtonPosition ?? 'bottom-right',
                 floatingButtonConfirmSaveAll: settings.floatingButtonConfirmSaveAll ?? true,
                 showSidePanelInManager: settings.showSidePanelInManager === true,
+                theme: settings.theme,
                 canSummarizePageToDump,
                 ...dumpMatch,
                 floatingButtonTitles: floatingButtonPresentation.titles,

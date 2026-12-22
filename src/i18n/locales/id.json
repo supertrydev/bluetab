@@ -3040,7 +3040,7 @@
       "saveTabsRight": "Simpan tab di sebelah kanan",
       "hide": "Sembunyikan tombol mengambang (muncul lagi saat halaman dimuat ulang)",
       "relatedDumpBubble": "Catatan Brain Dump untuk halaman ini",
-      "relatedDumpMore": "+{{n}} lainnya",
+      "relatedDumpMore": "{{n}} lainnya",
       "relatedDumpOpen": "Buka di Brain Dump",
       "relatedDumpList": "Catatanmu di halaman ini",
       "summarizeProblem": "Halaman ini tidak dapat diringkas. Coba lagi sebentar lagi."

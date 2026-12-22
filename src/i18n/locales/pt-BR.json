@@ -3040,7 +3040,7 @@
       "saveTabsRight": "Salvar abas à direita",
       "hide": "Ocultar botão flutuante (reaparece ao recarregar a página)",
       "relatedDumpBubble": "Nota do Brain Dump para esta página",
-      "relatedDumpMore": "+{{n}} mais",
+      "relatedDumpMore": "{{n}} mais",
       "relatedDumpOpen": "Abrir no Brain Dump",
       "relatedDumpList": "Suas notas nesta página",
       "summarizeProblem": "Não foi possível resumir esta página. Tente de novo em instantes."

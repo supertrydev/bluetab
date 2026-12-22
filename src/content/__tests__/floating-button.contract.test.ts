@@ -39,6 +39,15 @@ describe('floating button content script contract', () => {
     expect(source).not.toContain("'Hide floating button (reappears on page reload)'");
   });
 
+  it('follows the Bluetab theme setting, not only the browser theme', () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), 'src/content/floating-button.ts'), 'utf8');
+
+    expect(source).toContain('theme = changes.settings.newValue?.theme;');
+    expect(source).toContain("systemDark.addEventListener('change', applyTheme");
+    expect(source).toContain(":host([data-theme='dark']) .bluetab-fab-bubble");
+    expect(source).not.toContain('@media (prefers-color-scheme: dark)');
+  });
+
   it('shows a short note bubble once per page that opens the Dump tab on click', () => {
     const sourcePath = path.resolve(process.cwd(), 'src/content/floating-button.ts');
     const source = fs.readFileSync(sourcePath, 'utf8');
@@ -50,7 +59,7 @@ describe('floating button content script contract', () => {
     // Note text is rendered as text, never as HTML.
     expect(source).toContain('text.textContent = note.text');
     expect(source).not.toMatch(/innerHTML\s*=\s*(?:note|currentDumpMatch)/);
-    expect(source).toContain('-webkit-line-clamp: 3;');
+    expect(source).toContain('-webkit-line-clamp: 2;');
     expect(source).toContain("chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL_BRAIN_DUMP', showSidePanelInManager, entryId }");
     expect(source).toContain('@media (prefers-reduced-motion: reduce)');
   });

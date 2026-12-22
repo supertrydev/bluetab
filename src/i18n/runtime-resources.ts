@@ -3041,7 +3041,7 @@ export const EN_RESOURCES = {
       "saveTabsRight": "Save tabs to the right",
       "hide": "Hide floating button (reappears on page reload)",
       "relatedDumpBubble": "Brain Dump note for this page",
-      "relatedDumpMore": "+{{n}} more",
+      "relatedDumpMore": "{{n}} more",
       "relatedDumpOpen": "Open in Brain Dump",
       "relatedDumpList": "Your notes on this page",
       "summarizeProblem": "Couldn't summarize this page. Try again in a moment."
