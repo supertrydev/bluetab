@@ -35,12 +35,16 @@ export function ManagerSidePanel({ enabled: enabledProp, children }: { enabled?:
     const panelId = useId();
     const [layout, setLayout] = useState(readLayout);
     const [storedEnabled, setStoredEnabled] = useState(false);
-    const enabled = enabledProp ?? storedEnabled;
+    const setting = enabledProp ?? storedEnabled;
+    const focusRequest = useBrainDumpFocusRequest('manager');
+    const [closedRequest, setClosedRequest] = useState<number>();
+    // A note sent to this tab shows the panel even when the setting is off, until it is closed.
+    const temporary = !setting && focusRequest !== undefined && focusRequest.requestedAt !== closedRequest;
+    const enabled = setting || temporary;
     const contentRef = useRef<HTMLDivElement>(null);
     const [contentWidth, setContentWidth] = useState<number>();
     const drag = useRef<{ x: number; width: number } | null>(null);
     const layoutRef = useRef(layout);
-    const focusRequest = useBrainDumpFocusRequest('manager', enabled);
     const { collapsed, width } = layout;
     const frameUrl = enabled ? chrome.runtime.getURL('src/sidepanel/index.html?embedded=manager') : undefined;
     const Icon = direction === 'rtl'
@@ -86,9 +90,9 @@ export function ManagerSidePanel({ enabled: enabledProp, children }: { enabled?:
 
     useEffect(() => {
         if (focusRequest && layoutRef.current.collapsed) {
-            update({ ...layoutRef.current, collapsed: false });
+            update({ ...layoutRef.current, collapsed: false }, setting);
         }
-    }, [focusRequest, update]);
+    }, [focusRequest, setting, update]);
 
     return (
         <div
@@ -119,7 +123,7 @@ export function ManagerSidePanel({ enabled: enabledProp, children }: { enabled?:
                             aria-controls={panelId}
                             aria-label={toggleLabel}
                             title={toggleLabel}
-                            onClick={() => update({ ...layout, collapsed: !collapsed })}
+                            onClick={() => temporary ? setClosedRequest(focusRequest.requestedAt) : update({ ...layout, collapsed: !collapsed })}
                         >
                             <Icon aria-hidden="true" />
                         </Button>

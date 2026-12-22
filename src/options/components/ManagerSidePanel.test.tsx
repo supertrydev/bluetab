@@ -67,8 +67,8 @@ describe('manager side panel', () => {
             expect(settings).toHaveBeenCalledWith('settings');
             expect(host.querySelector('iframe')).not.toBeNull();
 
-            const onChanged = jest.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
-            act(() => onChanged({ settings: { newValue: { showSidePanelInManager: false } } }, 'local'));
+            const listeners = jest.mocked(chrome.storage.onChanged.addListener).mock.calls;
+            act(() => listeners.forEach(([onChanged]) => onChanged({ settings: { newValue: { showSidePanelInManager: false } } }, 'local')));
             expect(host.querySelector('iframe')).toBeNull();
             expect(host.querySelector('main')?.textContent).toBe('Flow');
         } finally {
@@ -260,6 +260,25 @@ describe('manager side panel', () => {
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
         expect(host.querySelector('iframe')?.hidden).toBe(false);
         expect(host.querySelector('[role=separator]')?.getAttribute('aria-valuenow')).toBe('480');
+    });
+
+    it('shows the panel for one request while the setting is off, until it is closed', async () => {
+        const saved = JSON.stringify({ collapsed: true, width: 480 });
+        localStorage.setItem('bluetab.managerSidePanelLayout', saved);
+        await act(async () => render(false));
+        expect(host.querySelector('iframe')).toBeNull();
+        const listener = jest.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+        const send = (requestedAt: number) => act(() => listener({
+            'managerBrainDumpFocus:32': { newValue: { entryId: 'note', requestedAt } },
+        }, 'session'));
+        const now = Date.now();
+        send(now);
+        expect(host.querySelector('iframe')?.hidden).toBe(false);
+        act(() => host.querySelector<HTMLButtonElement>('[aria-expanded]')!.click());
+        expect(host.querySelector('iframe')).toBeNull();
+        expect(localStorage.getItem('bluetab.managerSidePanelLayout')).toBe(saved);
+        send(now + 1);
+        expect(host.querySelector('iframe')).not.toBeNull();
     });
 
     it('expands when a request was queued before the manager mounted', async () => {

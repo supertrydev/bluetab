@@ -189,7 +189,7 @@ export function createQuickSearchSession({ source, send, active, close, busy, tr
       try {
         const [initial, commands, prefs, learned, language, inManager] = await Promise.all([
           loadCoreRows(source), chrome.commands.getAll(), source.incognito ? undefined : getQuickSearchSettings(),
-          source.incognito ? EMPTY_ORDER : getQuickSearchOrder(), getResolvedLanguage(), isSidePanelInManager(),
+          source.incognito ? EMPTY_ORDER : getQuickSearchOrder(), getResolvedLanguage(), isSidePanelInManager(source.windowId),
         ]);
         if (!active() || generation !== version) return;
         for (const command of commands) if (command.name && command.shortcut) shortcuts.set(command.name, command.shortcut);

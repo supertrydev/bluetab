@@ -229,7 +229,9 @@ async function openNote(source: chrome.tabs.Tab, panel?: Promise<void>, note?: B
     await panel;
     return { learn: true, ...(isNewTabPage(source.url) && { response: { type: 'opened' } }) };
   }
-  const tab = await openPage(source, MANAGER);
+  const inManager = source.url?.split(/[?#]/, 1)[0] === chrome.runtime.getURL(MANAGER);
+  if (inManager) await chrome.windows.update(source.windowId, { focused: true });
+  const tab = inManager ? source : await openPage(source, MANAGER);
   if (tab?.id !== undefined) await requestManagerBrainDump(tab.id, { entryId: note?.id, requestedAt: Date.now() });
   return { learn: true };
 }

@@ -22,6 +22,7 @@ import { FIREFOX_OPTIONAL_DATA_COLLECTION } from './firefox-manifest';
 type FirefoxSidebarAction = {
   open: () => Promise<void>;
   toggle: () => Promise<void>;
+  isOpen: (details: { windowId?: number }) => Promise<boolean>;
 };
 
 type FirefoxExtras = {
@@ -85,24 +86,18 @@ export function configureToolbar(handlers: ToolbarHandlers, readSettings: () => 
   });
 }
 
-/**
- * Open the side panel for a tab or window. Firefox only opens the sidebar
- * from a user action in an extension page or the toolbar; when the request
- * comes from a content script it may be refused, so the panel page opens
- * in a tab instead.
- */
+/** Open the side panel for a tab or window. In Firefox, check `isFirefoxSidebarOpen` first. */
 export async function openSidePanel(options: { tabId: number } | { windowId: number }): Promise<void> {
-  if (!IS_FIREFOX) {
-    await chrome.sidePanel.open(options);
-    return;
-  }
-  const sidebar = firefoxApi().sidebarAction;
-  try {
-    if (!sidebar) throw new Error('sidebarAction unavailable');
-    await sidebar.open();
-  } catch {
-    await chrome.tabs.create({ url: chrome.runtime.getURL('src/sidepanel/index.html') });
-  }
+  if (!IS_FIREFOX) await chrome.sidePanel.open(options);
+}
+
+/**
+ * Firefox opens the sidebar only from a click on its own buttons or on an
+ * extension page, never from the background. The background can use it only
+ * when the user already has it open.
+ */
+export async function isFirefoxSidebarOpen(windowId?: number): Promise<boolean> {
+  return await firefoxApi().sidebarAction?.isOpen(windowId === undefined ? {} : { windowId }).catch(() => false) ?? false;
 }
 
 /** Open the browser UI directly during an onboarding click. */

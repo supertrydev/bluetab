@@ -419,6 +419,15 @@ describe('opening Brain Dump', () => {
     });
   });
 
+  it('uses the open manager instead of a second one', async () => {
+    const source = makeTab(1, { url: chrome.runtime.getURL('src/options/index.html') + '#project=a' });
+    await choose({ showSidePanelInManager: true }, source, row => row.kind === 'note');
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(chrome.storage.session.set).toHaveBeenCalledWith({
+      'managerBrainDumpFocus:1': { entryId: 'note', requestedAt: expect.any(Number) },
+    });
+  });
+
   it('leaves the new tab page open beside the panel', async () => {
     const source = makeTab(1, { url: chrome.runtime.getURL('src/newtab/app.html') });
     const { close, last } = await choose({}, source, row => row.kind === 'note');

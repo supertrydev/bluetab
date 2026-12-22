@@ -84,7 +84,7 @@ import { ADHDService } from '../services/adhd-service';
 import { BrainDumpService, InvalidNoteReminderTime, skipsConfiguredRouting } from '../services/brain-dump-service';
 import { getBrainDumpSiteMatchForUrl } from '../services/brain-dump-site-indicator';
 import type { NoteReminderTiming } from '../utils/reminder-presets';
-import { openBrainDumpNote, openRelatedBrainDump } from '../services/brain-dump-focus';
+import { isSidePanelInManager, openBrainDumpNote, openRelatedBrainDump } from '../services/brain-dump-focus';
 import { AIPageSummaryError, AIPageSummaryService } from '../services/ai-page-summary-to-dump';
 import { KillSwitchService } from '../services/kill-switch-service';
 import { VisibleTabLimitService, isHiddenGroupTitle, onHiddenGroupUserExpanded, forgetRemovedGroup } from '../services/visible-tab-limit-service';
@@ -1260,10 +1260,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === 'OPEN_SIDEPANEL_BRAIN_DUMP' && sender.tab?.url) {
-        const openManager = message.showSidePanelInManager === true
-            ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false })
-            : undefined;
-        openRelatedBrainDump(sender.tab, openSidePanel, openManager)
+        const tab = sender.tab;
+        const open = (inManager: boolean) => openRelatedBrainDump(tab, openSidePanel,
+            inManager ? () => openBlueTabPage(OPTIONS_PAGE, { closeDuplicates: false }) : undefined);
+        // Chrome accepts the click only if the panel opens at once.
+        (IS_FIREFOX ? isSidePanelInManager(tab.windowId).then(open) : open(message.showSidePanelInManager === true))
             .then(() => sendResponse({ success: true }))
             .catch((error: unknown) => {
                 console.warn('[BlueTab][FloatingButton] Could not open related Brain Dump:', error);

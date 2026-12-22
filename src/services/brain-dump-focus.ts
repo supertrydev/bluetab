@@ -1,5 +1,6 @@
 import { getBrainDumpSiteMatchForUrl } from './brain-dump-site-indicator';
-import { openSidePanel } from '@/platform/extension-platform';
+import { IS_FIREFOX } from '@/platform/browser-target';
+import { isFirefoxSidebarOpen, openSidePanel } from '@/platform/extension-platform';
 import type { Settings } from '@/types/models';
 import { Storage } from '@/utils/storage';
 import { createUncountedTab } from './stats-service';
@@ -29,9 +30,14 @@ export async function requestManagerBrainDump(tabId: number, request: BrainDumpF
     await chrome.storage.session.set({ [managerBrainDumpFocusKey(tabId)]: request });
 }
 
-/** True when the user keeps the side panel inside the manager page. */
-export async function isSidePanelInManager(): Promise<boolean> {
-    return (await Storage.get<Settings>('settings'))?.showSidePanelInManager === true;
+/**
+ * True when Brain Dump belongs in the manager page: the user keeps the side panel
+ * there, or Firefox would refuse to open its sidebar. In the second case the
+ * manager shows the panel only for that request.
+ */
+export async function isSidePanelInManager(windowId?: number): Promise<boolean> {
+    return (await Storage.get<Settings>('settings'))?.showSidePanelInManager === true
+        || IS_FIREFOX && !await isFirefoxSidebarOpen(windowId);
 }
 
 function requestBrowserBrainDump(windowId: number, entryId?: string): Promise<void> {
@@ -50,15 +56,20 @@ export async function openBrowserBrainDump(windowId: number, entryId?: string): 
     ]);
 }
 
-/** Open a note from its notification. */
-export async function openBrainDumpNote(entryId: string): Promise<void> {
-    const place = await new Promise<'manager' | 'panel' | 'tab'>(resolve => {
+async function openNotePlace(): Promise<'manager' | 'panel' | 'tab'> {
+    if (IS_FIREFOX) return await isSidePanelInManager() ? 'manager' : 'panel';
+    return new Promise(resolve => {
         // Chrome still accepts the click inside this callback, but not after an await.
         chrome.storage.local.get('settings', ({ settings }: { settings?: Settings }) => {
             if (settings?.showSidePanelInManager === true) resolve('manager');
             else openSidePanel({ windowId: chrome.windows.WINDOW_ID_CURRENT }).then(() => resolve('panel'), () => resolve('tab'));
         });
     });
+}
+
+/** Open a note from its notification. */
+export async function openBrainDumpNote(entryId: string): Promise<void> {
+    const place = await openNotePlace();
     if (place === 'panel') {
         const { id } = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
         if (id === undefined) return;
