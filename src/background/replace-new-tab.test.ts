@@ -132,7 +132,7 @@ it('intercepts only the native new tab and home in Firefox', async () => {
   } finally { firefox.restore(); }
 });
 
-it('switches to the page in Firefox only after it has loaded', async () => {
+it('switches to the page in Firefox only after it has started, in one step with closing the original', async () => {
   const firefox = jest.replaceProperty(browserTarget, 'IS_FIREFOX', true);
   try {
     tabs[0] = { ...native, url: 'about:newtab' };
@@ -140,12 +140,12 @@ it('switches to the page in Firefox only after it has loaded', async () => {
       tabs[2] = { ...app, active: false, status: 'loading', url: 'about:blank' };
       setTimeout(() => {
         expect(chrome.tabs.update).not.toHaveBeenCalled();
-        tabs[2] = { ...app, active: false, status: 'complete' };
+        tabs[2] = { ...app, active: false, status: 'loading' };
       }, 30);
     };
     await openCustomNewTab(tabs[0], () => 'searchBox');
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ active: false }));
-    expect(chrome.tabs.update).toHaveBeenCalledWith(2, { active: true });
+    expect(chrome.tabs.update).toHaveBeenCalledWith(1, { successorTabId: 2 });
     expect((chrome.tabs.update as jest.Mock).mock.invocationCallOrder[0])
       .toBeLessThan((chrome.tabs.remove as jest.Mock).mock.invocationCallOrder[0]);
     expect(chrome.tabs.remove).toHaveBeenCalledWith(1);

@@ -34,12 +34,11 @@ async function removeReplacementTab(tabId: number) {
   }
 }
 
-/** Waits for the page in a background tab, for a moment at most. */
-async function pageLoaded(tabId: number) {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const tab = await chrome.tabs.get(tabId);
-    if (tab.status === 'complete' && tab.url !== 'about:blank') return;
-    await new Promise(resolve => setTimeout(resolve, 20));
+/** Waits until a background tab has left its first blank page, for a moment at most. */
+async function pageStarted(tabId: number) {
+  for (let attempt = 0; attempt < 160; attempt++) {
+    if ((await chrome.tabs.get(tabId)).url !== 'about:blank') return;
+    await new Promise(resolve => setTimeout(resolve, 5));
   }
 }
 
@@ -77,7 +76,7 @@ export async function openCustomNewTab(tab: chrome.tabs.Tab, getMode: () => Open
     try {
       const { index, active, pinned, openerTabId } = current;
       // Firefox is still moving focus to the address bar of its own new tab. Switching
-      // to a page that has already loaded is what puts the cursor in the page.
+      // to a page that has already started is what puts the cursor in the page.
       created = await createUncountedTab({
         url: focusUrl, windowId, index, active: active && !IS_FIREFOX, pinned, openerTabId,
       });
@@ -96,12 +95,11 @@ export async function openCustomNewTab(tab: chrome.tabs.Tab, getMode: () => Open
         ? replacement : undefined;
     };
     try {
-      if (IS_FIREFOX) await pageLoaded(id);
+      if (IS_FIREFOX) await pageStarted(id);
       if (current.groupId >= 0 && created.groupId !== current.groupId) {
         await chrome.tabs.group({ groupId: current.groupId, tabIds: [id] });
       }
-      const replacement = await provisional();
-      const live = await original();
+      const [replacement, live] = await Promise.all([provisional(), original()]);
       if (replacement && live && live.groupId === current.groupId) {
         // Joining a group can shift the replacement to its end.
         const index = live.index - Number(replacement.index < live.index);
@@ -109,8 +107,11 @@ export async function openCustomNewTab(tab: chrome.tabs.Tab, getMode: () => Open
           await chrome.tabs.move(id, { index });
           if (!await provisional() || !await original()) throw new Error('Tab changed during replacement');
         }
-        if (IS_FIREFOX && live.active) await chrome.tabs.update(id, { active: true });
-        await removeReplacementTab(originalId);
+        // Firefox goes to the successor as it closes the original, so both changes show at once.
+        await Promise.all([
+          IS_FIREFOX && chrome.tabs.update(originalId, { successorTabId: id } as chrome.tabs.UpdateProperties),
+          removeReplacementTab(originalId),
+        ]);
         return;
       }
     } catch {
