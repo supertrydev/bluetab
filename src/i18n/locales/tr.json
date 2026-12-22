@@ -1738,6 +1738,10 @@
         "featureButton": "Özellik Öner"
       },
       "changelog": {
+        "v2_4_0_1": "Hızlı arama (Alt+K) açık sekmeleri, kayıtlı sekmeleri, notları ve arşivleri her sayfadan bulur; komutları da çalıştırır.",
+        "v2_4_0_2": "Özel yeni sekme sayfası yenilendi: yumuşak renkli arka planda hızlı arama, hızlı not, sıradaki hatırlatıcıların ve son grupların.",
+        "v2_4_0_3": "Kaydederken tarayıcındaki sekme grupları korunur; kayıtlı sekmelerin adresi eksiksiz saklanır.",
+        "v2_4_0_4": "Yüzen düğmenin üzerine gelince o sayfadaki notlarını görürsün; not yazarken hatırlatıcı da kurabilirsin.",
         "v2_3_0_1": "Yedekler artık notlarını, hatırlatıcılarını, parolalı arşivlerini ve ayarlarını da içerir; geri yüklediğinde sonradan eklediklerin silinmez.",
         "v2_3_0_2": "Bulut Senkronizasyonu (Pro) artık feed'leri, yıldızlı makaleleri ve parolasız arşivleri de kapsar.",
         "v2_3_0_3": "Chrome ve Brave'de güncellemeler tarayıcıyı yeniden başlatmadan uygulanır ve Bluetab bildirimleri yeniden görünür.",

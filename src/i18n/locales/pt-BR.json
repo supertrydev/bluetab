@@ -1738,6 +1738,10 @@
         "featureButton": "Sugerir um recurso"
       },
       "changelog": {
+        "v2_4_0_1": "A busca rápida (Alt+K) encontra abas abertas, abas salvas, notas e arquivos em qualquer página, e executa comandos.",
+        "v2_4_0_2": "A página de nova aba personalizada foi redesenhada: busca rápida, uma nota rápida, seus próximos lembretes e seus últimos grupos sobre um fundo de cores suaves.",
+        "v2_4_0_3": "Ao salvar, os grupos de abas do navegador são mantidos, e as abas salvas guardam o endereço completo.",
+        "v2_4_0_4": "Passe o cursor sobre o botão flutuante para ver suas notas daquela página e crie um lembrete enquanto escreve uma.",
         "v2_3_0_1": "Os backups agora incluem notas, lembretes, arquivos protegidos e configurações, e a restauração mantém tudo o que você adicionou depois.",
         "v2_3_0_2": "A sincronização na nuvem (Pro) agora inclui feeds, artigos com estrela e arquivos sem senha.",
         "v2_3_0_3": "O Chrome e o Brave aplicam atualizações sem reiniciar e voltam a mostrar as notificações do Bluetab.",

@@ -159,6 +159,15 @@ function ShortcutList() {
 
 const CHANGELOG = [
   {
+    version: '2.4.0',
+    changeKeys: [
+      'options.helpPage.changelog.v2_4_0_1',
+      'options.helpPage.changelog.v2_4_0_2',
+      'options.helpPage.changelog.v2_4_0_3',
+      'options.helpPage.changelog.v2_4_0_4',
+    ],
+  },
+  {
     version: '2.3.0',
     changeKeys: [
       'options.helpPage.changelog.v2_3_0_1',

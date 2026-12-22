@@ -1738,6 +1738,10 @@
         "featureButton": "Sarankan Fitur"
       },
       "changelog": {
+        "v2_4_0_1": "Pencarian cepat (Alt+K) menemukan tab terbuka, tab tersimpan, catatan, dan arsip dari halaman mana pun, serta menjalankan perintah.",
+        "v2_4_0_2": "Halaman tab baru kustom dirancang ulang: pencarian cepat, catatan cepat, pengingat berikutnya, dan grup terakhir Anda di atas latar berwarna lembut.",
+        "v2_4_0_3": "Grup tab browser tetap dipertahankan saat menyimpan, dan tab tersimpan menyimpan alamat lengkapnya.",
+        "v2_4_0_4": "Arahkan kursor ke tombol mengambang untuk melihat catatan Anda di halaman itu, dan atur pengingat saat menulis catatan.",
         "v2_3_0_1": "Cadangan kini mencakup catatan, pengingat, arsip terlindungi, dan pengaturan, dan memulihkannya tetap menyimpan semua yang Anda tambahkan setelahnya.",
         "v2_3_0_2": "Sinkronisasi Cloud (Pro) kini mencakup feed, artikel berbintang, dan arsip tanpa kata sandi.",
         "v2_3_0_3": "Chrome dan Brave menerapkan pembaruan tanpa memulai ulang dan kembali menampilkan notifikasi Bluetab.",

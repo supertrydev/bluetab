@@ -1738,6 +1738,10 @@
         "featureButton": "Suggest a Feature"
       },
       "changelog": {
+        "v2_4_0_1": "Quick search (Alt+K) finds open tabs, saved tabs, notes and archives from any page, and runs commands.",
+        "v2_4_0_2": "The custom new tab page is redesigned: quick search, a quick note, your next reminders and last groups on a soft colour background.",
+        "v2_4_0_3": "Saving keeps your browser tab groups, and saved tabs keep their full address.",
+        "v2_4_0_4": "Point at the floating button to see your notes for that page, and set a reminder while you write one.",
         "v2_3_0_1": "Backups now include notes, reminders, protected archives and settings, and restoring one keeps everything you added since.",
         "v2_3_0_2": "Cloud Sync (Pro) now covers feeds, starred articles and archives without a password.",
         "v2_3_0_3": "Chrome and Brave apply updates without a restart and show Bluetab's notifications again.",

@@ -82,6 +82,7 @@ Visible Tab Limit, Visual Time (a Pomodoro as a shrinking disc), Flowtime, Hard 
 
 **And more**
 
+- Quick search (<kbd>Alt</kbd>+<kbd>K</kbd>) from any page: tabs, groups, notes, archives and commands.
 - Search group names, tab titles, URLs and tags. Type `bt` in the address bar to search saved tabs.
 - Projects for ongoing work, tags to connect related ideas.
 - Reminders that bring a saved group back when it matters.

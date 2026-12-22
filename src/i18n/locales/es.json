@@ -1738,6 +1738,10 @@
         "featureButton": "Sugerir una función"
       },
       "changelog": {
+        "v2_4_0_1": "La búsqueda rápida (Alt+K) encuentra pestañas abiertas, pestañas guardadas, notas y archivos desde cualquier página, y ejecuta comandos.",
+        "v2_4_0_2": "La página de nueva pestaña personalizada tiene un nuevo diseño: búsqueda rápida, una nota rápida, tus próximos recordatorios y tus últimos grupos sobre un fondo de colores suaves.",
+        "v2_4_0_3": "Al guardar se conservan los grupos de pestañas del navegador, y las pestañas guardadas mantienen su dirección completa.",
+        "v2_4_0_4": "Pasa el cursor por el botón flotante para ver tus notas de esa página, y crea un recordatorio mientras escribes una.",
         "v2_3_0_1": "Las copias de seguridad ahora incluyen notas, recordatorios, archivos protegidos y ajustes, y al restaurarlas se conserva todo lo que añadiste después.",
         "v2_3_0_2": "La sincronización en la nube (Pro) ahora incluye feeds, artículos destacados y archivos sin contraseña.",
         "v2_3_0_3": "Chrome y Brave aplican las actualizaciones sin reiniciar y vuelven a mostrar las notificaciones de Bluetab.",

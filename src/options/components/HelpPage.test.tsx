@@ -59,15 +59,15 @@ describe('Help page', () => {
   }
 
   it.each<[SupportedLanguage, string, string]>([
-    ['en', 'Previous versions', 'Backups now include notes, reminders, protected archives and settings, and restoring one keeps everything you added since.'],
-    ['tr', '\u00d6nceki s\u00fcr\u00fcmler', 'Yedekler art\u0131k notlar\u0131n\u0131, hat\u0131rlat\u0131c\u0131lar\u0131n\u0131, parolal\u0131 ar\u015fivlerini ve ayarlar\u0131n\u0131 da i\u00e7erir; geri y\u00fckledi\u011finde sonradan eklediklerin silinmez.'],
-    ['es', 'Versiones anteriores', 'Las copias de seguridad ahora incluyen notas, recordatorios, archivos protegidos y ajustes, y al restaurarlas se conserva todo lo que añadiste después.'],
-    ['pt-BR', 'Versões anteriores', 'Os backups agora incluem notas, lembretes, arquivos protegidos e configura\u00e7ões, e a restaura\u00e7ão mantém tudo o que você adicionou depois.'],
-    ['id', 'Versi sebelumnya', 'Cadangan kini mencakup catatan, pengingat, arsip terlindungi, dan pengaturan, dan memulihkannya tetap menyimpan semua yang Anda tambahkan setelahnya.'],
-    ['ar', 'الإصدارات السابقة', 'تشمل النسخ الاحتياطية الآن الملاحظات والتذكيرات والأرشيفات المحمية والإعدادات، وتحافظ الاستعادة على كل ما أضفته بعدها.'],
+    ['en', 'Previous versions', 'Quick search (Alt+K) finds open tabs, saved tabs, notes and archives from any page, and runs commands.'],
+    ['tr', '\u00d6nceki s\u00fcr\u00fcmler', 'H\u0131zl\u0131 arama (Alt+K) a\u00e7\u0131k sekmeleri, kay\u0131tl\u0131 sekmeleri, notlar\u0131 ve ar\u015fivleri her sayfadan bulur; komutlar\u0131 da \u00e7al\u0131\u015ft\u0131r\u0131r.'],
+    ['es', 'Versiones anteriores', 'La búsqueda rápida (Alt+K) encuentra pestañas abiertas, pestañas guardadas, notas y archivos desde cualquier página, y ejecuta comandos.'],
+    ['pt-BR', 'Versões anteriores', 'A busca rápida (Alt+K) encontra abas abertas, abas salvas, notas e arquivos em qualquer página, e executa comandos.'],
+    ['id', 'Versi sebelumnya', 'Pencarian cepat (Alt+K) menemukan tab terbuka, tab tersimpan, catatan, dan arsip dari halaman mana pun, serta menjalankan perintah.'],
+    ['ar', 'الإصدارات السابقة', 'يعثر البحث السريع (Alt+K) على علامات التبويب المفتوحة والمحفوظة والملاحظات والأرشيفات من أي صفحة، وينفّذ الأوامر.'],
   ])('shows the releases newest first and localized notes in %s', async (language, label, firstItem) => {
     const panel = await openChangelog(language);
-    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v2.3.0', 'v2.2.0', 'v2.1.0', 'v2.0.0', 'v1.0.7']);
+    expect(Array.from(panel.querySelectorAll('h3'), heading => heading.textContent)).toEqual(['v2.4.0', 'v2.3.0', 'v2.2.0', 'v2.1.0', 'v2.0.0', 'v1.0.7']);
     expect(panel.textContent).toContain('2026-11');
     const items = Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent);
     expect(items).toHaveLength(4);
@@ -86,14 +86,14 @@ describe('Help page', () => {
   it('renders the user-facing notes of the newest release', async () => {
     const panel = await openChangelog('en');
     expect(Array.from(panel.querySelector('ul')!.querySelectorAll('li'), item => item.textContent)).toEqual([
-      'Backups now include notes, reminders, protected archives and settings, and restoring one keeps everything you added since.',
-      'Cloud Sync (Pro) now covers feeds, starred articles and archives without a password.',
-      'Chrome and Brave apply updates without a restart and show Bluetab\'s notifications again.',
-      'Items you delete on one device stay deleted on the others, and Visible Tab Limit always takes effect at once.',
+      'Quick search (Alt+K) finds open tabs, saved tabs, notes and archives from any page, and runs commands.',
+      'The custom new tab page is redesigned: quick search, a quick note, your next reminders and last groups on a soft colour background.',
+      'Saving keeps your browser tab groups, and saved tabs keep their full address.',
+      'Point at the floating button to see your notes for that page, and set a reminder while you write one.',
     ]);
   });
 
-  it.each(['2.3.0', '2.2.0', '2.1.0', '2.0.0', '1.0.7'])('opens Changes and focuses version %s from the notification URL', async (version) => {
+  it.each(['2.4.0', '2.3.0', '2.2.0', '2.1.0', '2.0.0', '1.0.7'])('opens Changes and focuses version %s from the notification URL', async (version) => {
     window.history.replaceState(null, '', `#help?tab=changelog&version=${version}`);
     await initI18n({ language: 'en' });
     await act(async () => root.render(<HelpPage sidebarTrigger={null} />));

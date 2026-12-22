@@ -3,6 +3,89 @@
 All notable changes to Bluetab. Versions are the same in the Chrome Web Store
 and Firefox Add-ons.
 
+## 2.4.0
+
+### Quick search
+
+- Alt+K opens a search box over the page you are on. It finds open tabs, saved
+  tabs, groups, projects, notes and archives.
+- It also runs commands, saves a note when you start with "+", filters when you
+  start with "/", calculates, and searches the web with your browser's own
+  search engine. Ctrl+K (⌘K on a Mac) shows what you can do with the selected
+  result.
+- Settings has a Quick search section for quick links, short names and
+  favourites. Bookmarks and history are searched only after you turn them on.
+- The Shortcuts tab in Help shows what you can type and the keys really assigned
+  in your browser.
+- This uses a new permission, "search", which starts a web search with your
+  default search engine. The browser does not ask you to approve anything.
+
+### Custom new tab page
+
+- A new layout: the clock and a Brain Dump note at the top, quick search in the
+  middle, your next three reminders under it and your last three groups at the
+  bottom. Each part can be turned off in Settings > General.
+- Six soft colour backgrounds and a plain one, for light and dark.
+- Choose where the cursor starts: Bluetab's search box or the address bar.
+- Web searches go to your browser's default search engine. They always went to
+  Google before.
+
+### Saving tabs
+
+- Saving keeps your browser tab groups. Each one is saved as its own group with
+  its name, and Flow rules leave those tabs where they are.
+- Saved tabs keep their full address, including what follows #. Pages that
+  differ only after # were treated as one, so a message could open the inbox
+  and a PDF lost its page.
+- On new installs, saving no longer opens the manager. The browser moves to the
+  next tab. Your own setting does not change.
+- When a saved address or file cannot open, Bluetab says why and lets you copy
+  the address.
+
+### Brain Dump
+
+- Point at the floating button to list your notes for the page you are on. The
+  card on page load shows the newest note and opens the others below it.
+- Set a reminder while you write a note. Its notification opens the note.
+- Select several notes to copy them, save their links as a group, or delete them.
+- The Alt+Q window also opens on Bluetab's own pages, and a site's own styles no
+  longer change how it looks.
+- Notes open where you keep the side panel: in the browser or in the manager.
+- Notes written on the same page are separated by a line instead of dashes.
+
+### Flow (Pro)
+
+- A new page with your rules in the order they run and a panel that shows which
+  rule catches a tab. You can run the rules on tabs you already saved, preview
+  the moves and undo them.
+- AI suggestions now see your saved groups. Password-protected groups and local
+  files are left out.
+
+### AI apps (Pro)
+
+- Addresses sent to connected AI apps keep headings, page numbers and app pages
+  after #. Sign-in codes, keys and anything unrecognised are still left out.
+- An AI app that moves or copies a saved tab no longer shortens its address.
+
+### Setup, import and backup
+
+- You can import saved tabs from OneTab, Session Buddy, Toby, bookmarks or
+  Bluetab while setting up.
+- Bookmark files exported by Chrome and Firefox can be imported again.
+- Restoring a backup during setup brings back every tab, also when a group has
+  the same address twice.
+
+### Fixes
+
+- Chrome no longer assigns Alt+T to Open Bluetab. Set your own key at
+  chrome://extensions/shortcuts. Firefox keeps Alt+T.
+- The side panel, manager, Flow, feeds and Settings switch language at once.
+- Cloud Sync: a new device could miss a change made while another device was
+  uploading.
+- Firefox: Statistics keeps the icons of the sites you visited.
+- Project colors and the highlight for notes of the current site are calmer in
+  the dark theme.
+
 ## 2.3.0
 
 ### Updates
