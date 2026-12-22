@@ -272,11 +272,21 @@
           "searchBox": "Busca do Bluetab",
           "addressBar": "Barra de endereços"
         },
+        "background": {
+          "title": "Fundo",
+          "plain": "Liso",
+          "pearl": "Pérola",
+          "prism": "Prisma",
+          "peach": "Pêssego",
+          "lagoon": "Lagoa",
+          "orchid": "Orquídea",
+          "meadow": "Campina"
+        },
         "sections": {
           "clock": "Relógio",
           "recentGroups": "Grupos recentes",
           "quickNote": "Nota rápida do Brain Dump",
-          "nextReminder": "Próximo lembrete"
+          "reminders": "Próximos lembretes"
         },
         "title": "Página de nova aba personalizada",
         "enableLabel": "Ativar página de nova aba personalizada",
@@ -1404,7 +1414,7 @@
     "searchPlaceholder": "Pesquise no Bluetab ou na web",
     "recentGroups": "Continue de onde parou",
     "openAll": "Abrir todas as abas",
-    "quickNote": "Anote algo",
+    "reminders": "Próximos lembretes",
     "noteSaved": "Nota salva",
     "noteFailed": "Não foi possível salvar a nota",
     "groupFailed": "Não foi possível abrir o grupo",

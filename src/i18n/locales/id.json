@@ -272,11 +272,21 @@
           "searchBox": "Kotak pencarian Bluetab",
           "addressBar": "Bilah alamat browser"
         },
+        "background": {
+          "title": "Latar belakang",
+          "plain": "Polos",
+          "pearl": "Mutiara",
+          "prism": "Prisma",
+          "peach": "Persik",
+          "lagoon": "Laguna",
+          "orchid": "Anggrek",
+          "meadow": "Padang rumput"
+        },
         "sections": {
           "clock": "Jam",
           "recentGroups": "Grup terbaru",
           "quickNote": "Catatan cepat Brain Dump",
-          "nextReminder": "Pengingat berikutnya"
+          "reminders": "Pengingat mendatang"
         },
         "title": "Halaman Tab Baru Khusus",
         "enableLabel": "Aktifkan Halaman Tab Baru Khusus",
@@ -1404,7 +1414,7 @@
     "searchPlaceholder": "Cari di Bluetab atau di web",
     "recentGroups": "Lanjutkan dari terakhir kali",
     "openAll": "Buka semua tab",
-    "quickNote": "Catat sesuatu",
+    "reminders": "Pengingat mendatang",
     "noteSaved": "Catatan disimpan",
     "noteFailed": "Catatan gagal disimpan",
     "groupFailed": "Grup gagal dibuka",

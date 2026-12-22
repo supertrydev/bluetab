@@ -1,0 +1,15 @@
+/* Colour fields for the new tab page and its picker in Settings. The files are tiny on
+   purpose: only smooth colour, so scaling them up loses nothing. */
+[data-new-tab-background] { background-size: cover; background-position: center; }
+[data-new-tab-background="pearl"] { background-image: url("./backgrounds/pearl-light.webp"); }
+:is(.dark, .dark *)[data-new-tab-background="pearl"] { background-image: url("./backgrounds/pearl-dark.webp"); }
+[data-new-tab-background="prism"] { background-image: url("./backgrounds/prism-light.webp"); }
+:is(.dark, .dark *)[data-new-tab-background="prism"] { background-image: url("./backgrounds/prism-dark.webp"); }
+[data-new-tab-background="peach"] { background-image: url("./backgrounds/peach-light.webp"); }
+:is(.dark, .dark *)[data-new-tab-background="peach"] { background-image: url("./backgrounds/peach-dark.webp"); }
+[data-new-tab-background="lagoon"] { background-image: url("./backgrounds/lagoon-light.webp"); }
+:is(.dark, .dark *)[data-new-tab-background="lagoon"] { background-image: url("./backgrounds/lagoon-dark.webp"); }
+[data-new-tab-background="orchid"] { background-image: url("./backgrounds/orchid-light.webp"); }
+:is(.dark, .dark *)[data-new-tab-background="orchid"] { background-image: url("./backgrounds/orchid-dark.webp"); }
+[data-new-tab-background="meadow"] { background-image: url("./backgrounds/meadow-light.webp"); }
+:is(.dark, .dark *)[data-new-tab-background="meadow"] { background-image: url("./backgrounds/meadow-dark.webp"); }

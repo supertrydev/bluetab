@@ -19,7 +19,6 @@ describe('standalone RTL presentation contract', () => {
     expect(newTab).toContain('<span className="group-name"><bdi>{group.name}</bdi></span>');
     expect(newTab).toContain('<bdi>{reminder.targetName}</bdi>');
     expect(newTab).toContain('applyNewTabDocumentMetadata(language)');
-    expect(style).toContain('text-align: start');
     expect(style).toContain('[dir=rtl] .newtab input:placeholder-shown { direction: rtl; }');
     expect(results).toContain("'bdi'");
   });

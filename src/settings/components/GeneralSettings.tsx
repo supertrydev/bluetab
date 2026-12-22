@@ -1,4 +1,6 @@
-import { NEW_TAB_FOCUS_OPTIONS, NEW_TAB_SECTIONS, resolveNewTabFocus, validateNewTabHome } from '@/config/new-tab';
+import {
+    NEW_TAB_BACKGROUNDS, NEW_TAB_FOCUS_OPTIONS, NEW_TAB_SECTIONS, resolveNewTabBackground, resolveNewTabFocus, validateNewTabHome,
+} from '@/config/new-tab';
 import { AlertTriangle, Archive, Globe, Link, MousePointer, Rocket, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToastManager } from '@/components/Toast';
@@ -218,6 +220,29 @@ export function GeneralSettings({ settings, onSettingsChange }: SettingsSectionP
                                 </SelectContent>
                             </Select>
                         </div>
+                    )}
+                    {settings.customNewTabEnabled && (
+                        <fieldset className="px-4">
+                            <legend className="mb-2 text-sm font-medium">{t('settings.general.customNewTab.background.title')}</legend>
+                            <div className="flex flex-wrap gap-3">
+                                {NEW_TAB_BACKGROUNDS.map(name => (
+                                    <label key={name} className="relative cursor-pointer text-center text-xs text-text">
+                                        <input
+                                            type="radio"
+                                            name="new-tab-background"
+                                            className="peer sr-only"
+                                            checked={resolveNewTabBackground(home.background) === name}
+                                            onChange={() => updateSetting('newTabHome', { ...home, background: name })}
+                                        />
+                                        <span
+                                            data-new-tab-background={name}
+                                            className="mb-1.5 block h-[3.25rem] w-20 rounded-md border border-border bg-bg-0 outline-offset-2 outline-primary-text peer-checked:outline peer-checked:outline-2 peer-focus-visible:ring-4 peer-focus-visible:ring-primary-muted"
+                                        />
+                                        {t(`settings.general.customNewTab.background.${name}`)}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
                     )}
                     {settings.customNewTabEnabled && NEW_TAB_SECTIONS.map(section => (
                         <label key={section} className="flex items-center justify-between gap-4 px-4 py-2 text-sm">

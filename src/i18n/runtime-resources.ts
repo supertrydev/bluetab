@@ -273,11 +273,21 @@ export const EN_RESOURCES = {
           "searchBox": "Bluetab search box",
           "addressBar": "Browser address bar"
         },
+        "background": {
+          "title": "Background",
+          "plain": "Plain",
+          "pearl": "Pearl",
+          "prism": "Prism",
+          "peach": "Peach",
+          "lagoon": "Lagoon",
+          "orchid": "Orchid",
+          "meadow": "Meadow"
+        },
         "sections": {
           "clock": "Clock",
           "recentGroups": "Recent groups",
           "quickNote": "Brain Dump quick note",
-          "nextReminder": "Next reminder"
+          "reminders": "Upcoming reminders"
         },
         "title": "Custom New Tab Page",
         "enableLabel": "Enable Custom New Tab Page",
@@ -1405,7 +1415,7 @@ export const EN_RESOURCES = {
     "searchPlaceholder": "Search Bluetab or the web",
     "recentGroups": "Pick up where you left off",
     "openAll": "Open all tabs",
-    "quickNote": "Jot something down",
+    "reminders": "Upcoming reminders",
     "noteSaved": "Note saved",
     "noteFailed": "Could not save the note",
     "groupFailed": "Could not open the group",

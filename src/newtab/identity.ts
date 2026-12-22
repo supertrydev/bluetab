@@ -1,7 +1,7 @@
 export const NEW_TAB_PAGE = 'src/newtab/app.html';
 export const NEW_TAB_UPDATE_PAGE = 'src/newtab/index.html';
 export const NEW_TAB_SEARCH_HASH = '#focus-search';
-export const NEW_TAB_FOCUS = 'bluetab:newtab-focus';
+export const NEW_TAB_FOCUS = 'bluetab:newtab-start';
 export const NEW_TAB_GROUP = 'bluetab:newtab-group';
 
 export function isNewTabPage(url?: string): boolean {

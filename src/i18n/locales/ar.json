@@ -276,11 +276,21 @@
           "searchBox": "مربع بحث Bluetab",
           "addressBar": "شريط عناوين المتصفح"
         },
+        "background": {
+          "title": "الخلفية",
+          "plain": "سادة",
+          "pearl": "لؤلؤ",
+          "prism": "منشور",
+          "peach": "خوخ",
+          "lagoon": "بحيرة",
+          "orchid": "أوركيد",
+          "meadow": "مرج"
+        },
         "sections": {
           "clock": "الساعة",
           "recentGroups": "المجموعات الأخيرة",
           "quickNote": "ملاحظة سريعة في Brain Dump",
-          "nextReminder": "التذكير التالي"
+          "reminders": "التذكيرات القادمة"
         },
         "title": "صفحة علامة تبويب جديدة مخصصة",
         "enableLabel": "تفعيل صفحة علامة تبويب جديدة مخصصة",
@@ -1520,7 +1530,7 @@
     "searchPlaceholder": "ابحث في Bluetab أو على الويب",
     "recentGroups": "تابع من حيث توقفت",
     "openAll": "افتح كل علامات التبويب",
-    "quickNote": "دوّن شيئًا",
+    "reminders": "التذكيرات القادمة",
     "noteSaved": "حُفظت الملاحظة",
     "noteFailed": "تعذّر حفظ الملاحظة",
     "groupFailed": "تعذّر فتح المجموعة",

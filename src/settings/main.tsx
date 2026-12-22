@@ -45,6 +45,7 @@ import { useSimplifyMode } from '@/hooks/useSimplifyMode';
 import { ENABLE_READINGS } from '@/config/feature-flags';
 import { useTranslation } from 'react-i18next';
 import '../styles/tailwind.css';
+import '../newtab/backgrounds.css';
 import '../styles/options-layout.css';
 
 function buildSettingsTabs(t: (key: string, options?: Record<string, unknown>) => string) {

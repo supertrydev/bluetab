@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { validateNewTabHome } from '@/config/new-tab';
+import { Folder, PanelTop, RotateCcw, StickyNote } from 'lucide-react';
+import { resolveNewTabBackground, validateNewTabHome } from '@/config/new-tab';
 import { localFaviconUrl } from '@/platform/local-favicon';
 import { BRAIN_DUMP_PREFS_KEY } from '@/services/brain-dump-keys';
 import { GROUP_ACTIVITY_KEY } from '@/utils/group-recency';
@@ -10,10 +11,17 @@ import {
     getNewTabStrings, resolveNewTabLanguage,
 } from './localization';
 import { PomodoroStatusDeferred } from './PomodoroStatusDeferred';
-import { applyNewTabTheme, watchHome, type HomeData } from './runtime';
+import { applyNewTabLook, watchHome, type HomeData } from './runtime';
 import { useNewTabSimplifyMode } from './useNewTabSimplifyMode';
-import { nextReminder, recentGroups } from './home-data';
+import { recentGroups, upcomingReminders } from './home-data';
 import { NEW_TAB_GROUP } from './identity';
+
+function SiteIcon({ url, favicon }: { url?: string; favicon?: string }) {
+    const src = localFaviconUrl(url, favicon);
+    const [failed, setFailed] = useState(false);
+    if (!src || failed) return <PanelTop aria-hidden="true" />;
+    return <img src={src} alt="" width={16} height={16} onError={() => setFailed(true)} />;
+}
 
 function useMinute() {
     const [now, setNow] = useState(Date.now);
@@ -58,6 +66,7 @@ export default function NewTab() {
     const language = resolveNewTabLanguage(settings?.language);
     const strings = getNewTabStrings(language);
     const sections = validateNewTabHome(settings?.newTabHome);
+    const background = resolveNewTabBackground(sections.background);
 
     useEffect(() => {
         applyNewTabDocumentMetadata(language);
@@ -67,12 +76,13 @@ export default function NewTab() {
     }, [language, strings.searchPlaceholder]);
 
     useEffect(() => {
+        if (!settings) return;
         const media = window.matchMedia('(prefers-color-scheme: dark)');
-        const apply = () => applyNewTabTheme(settings?.theme);
+        const apply = () => applyNewTabLook(settings.theme, background);
         apply();
         media.addEventListener('change', apply);
         return () => media.removeEventListener('change', apply);
-    }, [settings?.theme]);
+    }, [settings, background]);
 
     useEffect(() => {
         if (noteStatus !== 'noteSaved') return;
@@ -121,48 +131,53 @@ export default function NewTab() {
     };
     const time = (value: number | Date) => formatNewTabTime(value, language, undefined, settings?.timeFormat);
     const groups = sections.recentGroups === false ? [] : recentGroups(data.groups ?? [], data[GROUP_ACTIVITY_KEY]);
-    const reminder = sections.nextReminder === false ? undefined : nextReminder(data.reminders ?? [], now);
+    const reminders = sections.reminders === false ? [] : upcomingReminders(data.reminders ?? [], now);
     return <>
-        {createPortal(<PomodoroStatusDeferred />, document.getElementById('newtab-pomodoro')!)}
+        {data.pomodoroState?.isActive && createPortal(<PomodoroStatusDeferred />, document.getElementById('newtab-pomodoro')!)}
         {sections.clock !== false && createPortal(
             <time dateTime={new Date(now).toISOString()}><bdi>{time(now)}</bdi> <span>{formatNewTabDate(now, language)}</span></time>,
             document.getElementById('newtab-clock')!,
         )}
-        {!!groups.length && <section aria-labelledby="newtab-recent-heading">
-            <h2 id="newtab-recent-heading">{strings.recentGroups}</h2>
-            <ul>
-                {groups.map(group => <li key={group.id} className="recent-group">
-                    <button className="row group-open" type="button" onClick={() => void openGroup(group.id, false)}>
-                        <span className="group-name"><bdi>{group.name}</bdi></span>
-                        {group.tabCount !== undefined && <>
-                            <span className="group-icons">
-                                {group.sites?.map(tab => {
-                                    const src = localFaviconUrl(tab.url, tab.favicon);
-                                    return src && <img key={tab.id} src={src} alt="" width={16} height={16}
-                                        onError={event => { event.currentTarget.hidden = true; }} />;
-                                })}
-                            </span>
-                            <span className="group-detail">{strings.tabsCount(group.tabCount)} · {countBack(group.recent)}</span>
-                        </>}
-                    </button>
-                    {!!group.tabCount && <button type="button" className="restore-group"
-                        aria-label={strings.openAll + ' · ' + group.name}
-                        onClick={() => void openGroup(group.id, true)}>{strings.openAll}</button>}
-                </li>)}
-            </ul>
-            {groupFailed && <p role="status">{strings.groupFailed}</p>}
-        </section>}
-        {sections.quickNote !== false && data[BRAIN_DUMP_PREFS_KEY]?.enabled !== false &&
+        {sections.quickNote !== false && data[BRAIN_DUMP_PREFS_KEY]?.enabled !== false && createPortal(
             <form className="quick-note" onSubmit={saveNote}>
+                <StickyNote aria-hidden="true" />
                 <input dir="auto" aria-label={strings.quickNote} placeholder={strings.quickNote}
                     value={note} onChange={event => { setNote(event.target.value); setNoteStatus(undefined); }} />
                 <span role="status">{noteStatus && strings[noteStatus]}</span>
-            </form>}
-        {reminder && <a className="row next-reminder" href={chrome.runtime.getURL('src/settings/index.html') + '#reminders'}>
-            <bdi>{reminder.targetName}</bdi>
-            <span className="group-detail">{formatReminderWhen(reminder.fireAt, new Date(now), time,
-                date => formatNewTabDate(date, language, { month: 'short', day: 'numeric' }),
-                value => strings.todayAt.replace('{{time}}', value), value => strings.tomorrowAt.replace('{{time}}', value))}</span>
-        </a>}
+            </form>,
+            document.getElementById('newtab-dump')!,
+        )}
+        {!!reminders.length && <ul className="reminders" aria-label={strings.reminders}>
+            {reminders.map(reminder => <li key={reminder.id}>
+                <a href={chrome.runtime.getURL('src/settings/index.html') + '#reminders'}>
+                    {reminder.noteId ? <StickyNote aria-hidden="true" />
+                        : reminder.targetType === 'group' ? <Folder aria-hidden="true" />
+                            : <SiteIcon url={reminder.targetUrls?.[0]} />}
+                    <span className="reminder-name"><bdi>{reminder.targetName}</bdi></span>
+                    <span className="reminder-time">{formatReminderWhen(reminder.fireAt, new Date(now), time,
+                        date => formatNewTabDate(date, language, { month: 'short', day: 'numeric' }),
+                        value => strings.todayAt.replace('{{time}}', value),
+                        value => strings.tomorrowAt.replace('{{time}}', value))}</span>
+                </a>
+            </li>)}
+        </ul>}
+        {!!groups.length && <section className="recent-groups" aria-label={strings.recentGroups}>
+            {groupFailed && <p role="status">{strings.groupFailed}</p>}
+            <ul>
+                {groups.map(group => <li key={group.id}>
+                    <button type="button" className="group-open" onClick={() => void openGroup(group.id, false)}
+                        title={[group.name, group.tabCount !== undefined && strings.tabsCount(group.tabCount), countBack(group.recent)]
+                            .filter(Boolean).join(' · ')}>
+                        {!!group.sites?.length && <span className="group-icons">
+                            {group.sites.map(tab => <SiteIcon key={tab.id} url={tab.url} favicon={tab.favicon} />)}
+                        </span>}
+                        <span className="group-name"><bdi>{group.name}</bdi></span>
+                    </button>
+                    {!!group.tabCount && <button type="button" className="group-restore" title={strings.openAll}
+                        aria-label={strings.openAll + ' · ' + group.name}
+                        onClick={() => void openGroup(group.id, true)}><RotateCcw aria-hidden="true" /></button>}
+                </li>)}
+            </ul>
+        </section>}
     </>;
 }

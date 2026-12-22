@@ -14,6 +14,7 @@ export const input = document.querySelector<HTMLInputElement>('#query')!;
 export const note = document.querySelector<HTMLTextAreaElement>('#note')!;
 export const box = document.querySelector('main')!;
 const lead = document.querySelector<HTMLElement>('#lead')!;
+const mark = lead.querySelector('img') ?? new Image(23, 23);
 const tools = document.querySelector<HTMLElement>('#tools')!;
 const context = document.querySelector<HTMLElement>('#context')!;
 export const status = document.querySelector<HTMLElement>('#status')!;
@@ -87,11 +88,10 @@ export function renderView({
         icon(filterIcon(filter), 15), element('name', filterTitle(filter)), icon('X', 14));
       chip.className = 'chip';
       lead.append(chip);
-    } else if (!inline) {
-      const logo = new Image(23, 23);
-      logo.alt = '';
-      logo.src = chrome.runtime.getURL('src/assets/icon48.png');
-      lead.append(logo);
+    } else {
+      mark.alt = '';
+      if (!mark.src) mark.src = chrome.runtime.getURL('src/assets/icon48.png');
+      lead.append(mark);
     }
     if (input.value) tools.append(button(label('clear'), () => setFilter(filter), icon('X', 17)));
     else if (!filter) tools.append(button(label('filters'), pick, icon('ListFilter', 16), label('all'), keys('/')));

@@ -4,10 +4,11 @@ export const NEW_TAB_STRINGS = {
     "searchPlaceholder": "Search Bluetab or the web",
     "recentGroups": "Pick up where you left off",
     "openAll": "Open all tabs",
-    "quickNote": "Jot something down",
+    "reminders": "Upcoming reminders",
     "noteSaved": "Note saved",
     "noteFailed": "Could not save the note",
     "groupFailed": "Could not open the group",
+    "quickNote": "What's on your mind?",
     "tabsCount": {
       "one": "{{count}} tab",
       "other": "{{count}} tabs"
@@ -19,10 +20,11 @@ export const NEW_TAB_STRINGS = {
     "searchPlaceholder": "Bluetab'de veya web'de ara",
     "recentGroups": "Kald\u0131\u011f\u0131n yerden devam et",
     "openAll": "T\u00fcm sekmeleri a\u00e7",
-    "quickNote": "Bir \u015fey not et",
+    "reminders": "Yakla\u015fan hat\u0131rlat\u0131c\u0131lar",
     "noteSaved": "Not kaydedildi",
     "noteFailed": "Not kaydedilemedi",
     "groupFailed": "Grup a\u00e7\u0131lamad\u0131",
+    "quickNote": "Akl\u0131nda ne var?",
     "tabsCount": {
       "one": "{{count}} sekme",
       "other": "{{count}} sekme"
@@ -34,10 +36,11 @@ export const NEW_TAB_STRINGS = {
     "searchPlaceholder": "Busca en Bluetab o en la web",
     "recentGroups": "Retoma donde lo dejaste",
     "openAll": "Abrir todas las pesta\u00f1as",
-    "quickNote": "Anota algo",
+    "reminders": "Pr\u00f3ximos recordatorios",
     "noteSaved": "Nota guardada",
     "noteFailed": "No se pudo guardar la nota",
     "groupFailed": "No se pudo abrir el grupo",
+    "quickNote": "\u00bfQu\u00e9 tienes en mente?",
     "tabsCount": {
       "one": "{{count}} pesta\u00f1a",
       "other": "{{count}} pesta\u00f1as"
@@ -49,10 +52,11 @@ export const NEW_TAB_STRINGS = {
     "searchPlaceholder": "Pesquise no Bluetab ou na web",
     "recentGroups": "Continue de onde parou",
     "openAll": "Abrir todas as abas",
-    "quickNote": "Anote algo",
+    "reminders": "Pr\u00f3ximos lembretes",
     "noteSaved": "Nota salva",
     "noteFailed": "N\u00e3o foi poss\u00edvel salvar a nota",
     "groupFailed": "N\u00e3o foi poss\u00edvel abrir o grupo",
+    "quickNote": "O que voc\u00ea est\u00e1 pensando?",
     "tabsCount": {
       "one": "{{count}} aba",
       "other": "{{count}} abas"
@@ -64,10 +68,11 @@ export const NEW_TAB_STRINGS = {
     "searchPlaceholder": "Cari di Bluetab atau di web",
     "recentGroups": "Lanjutkan dari terakhir kali",
     "openAll": "Buka semua tab",
-    "quickNote": "Catat sesuatu",
+    "reminders": "Pengingat mendatang",
     "noteSaved": "Catatan disimpan",
     "noteFailed": "Catatan gagal disimpan",
     "groupFailed": "Grup gagal dibuka",
+    "quickNote": "Apa yang sedang Anda pikirkan?",
     "tabsCount": {
       "one": "{{count}} tab",
       "other": "{{count}} tab"
@@ -79,10 +84,11 @@ export const NEW_TAB_STRINGS = {
     "searchPlaceholder": "\u0627\u0628\u062d\u062b \u0641\u064a Bluetab \u0623\u0648 \u0639\u0644\u0649 \u0627\u0644\u0648\u064a\u0628",
     "recentGroups": "\u062a\u0627\u0628\u0639 \u0645\u0646 \u062d\u064a\u062b \u062a\u0648\u0642\u0641\u062a",
     "openAll": "\u0627\u0641\u062a\u062d \u0643\u0644 \u0639\u0644\u0627\u0645\u0627\u062a \u0627\u0644\u062a\u0628\u0648\u064a\u0628",
-    "quickNote": "\u062f\u0648\u0651\u0646 \u0634\u064a\u0626\u064b\u0627",
+    "reminders": "\u0627\u0644\u062a\u0630\u0643\u064a\u0631\u0627\u062a \u0627\u0644\u0642\u0627\u062f\u0645\u0629",
     "noteSaved": "\u062d\u064f\u0641\u0638\u062a \u0627\u0644\u0645\u0644\u0627\u062d\u0638\u0629",
     "noteFailed": "\u062a\u0639\u0630\u0651\u0631 \u062d\u0641\u0638 \u0627\u0644\u0645\u0644\u0627\u062d\u0638\u0629",
     "groupFailed": "\u062a\u0639\u0630\u0651\u0631 \u0641\u062a\u062d \u0627\u0644\u0645\u062c\u0645\u0648\u0639\u0629",
+    "quickNote": "\u0628\u0645\u0627\u0630\u0627 \u062a\u0641\u0643\u0631\u061f",
     "tabsCount": {
       "zero": "{{count}} \u0639\u0644\u0627\u0645\u0629 \u062a\u0628\u0648\u064a\u0628",
       "one": "{{count}} \u0639\u0644\u0627\u0645\u0629 \u062a\u0628\u0648\u064a\u0628",

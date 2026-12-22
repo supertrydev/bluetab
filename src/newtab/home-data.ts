@@ -10,7 +10,6 @@ export function recentGroups(groups: TabGroup[], activity?: GroupActivityMap) {
   })).sort((a, b) => b.recent - a.recent).slice(0, 3);
 }
 
-export function nextReminder(reminders: Reminder[], now = Date.now()) {
-  const [first] = activeReminders(reminders, now);
-  return first && first.fireAt - now <= 86_400_000 ? first : undefined;
+export function upcomingReminders(reminders: Reminder[], now = Date.now()) {
+  return activeReminders(reminders, now).slice(0, 3);
 }

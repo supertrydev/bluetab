@@ -272,11 +272,21 @@
           "searchBox": "Bluetab arama kutusu",
           "addressBar": "Tarayıcı adres çubuğu"
         },
+        "background": {
+          "title": "Arka plan",
+          "plain": "Düz",
+          "pearl": "İnci",
+          "prism": "Prizma",
+          "peach": "Şeftali",
+          "lagoon": "Lagün",
+          "orchid": "Orkide",
+          "meadow": "Çayır"
+        },
         "sections": {
           "clock": "Saat",
           "recentGroups": "Son gruplar",
           "quickNote": "Hızlı Brain Dump notu",
-          "nextReminder": "Sıradaki hatırlatıcı"
+          "reminders": "Yaklaşan hatırlatıcılar"
         },
         "title": "Özel Yeni Sekme Sayfası",
         "enableLabel": "Özel Yeni Sekme Sayfasını Etkinleştir",
@@ -1404,7 +1414,7 @@
     "searchPlaceholder": "Bluetab'de veya web'de ara",
     "recentGroups": "Kaldığın yerden devam et",
     "openAll": "Tüm sekmeleri aç",
-    "quickNote": "Bir şey not et",
+    "reminders": "Yaklaşan hatırlatıcılar",
     "noteSaved": "Not kaydedildi",
     "noteFailed": "Not kaydedilemedi",
     "groupFailed": "Grup açılamadı",

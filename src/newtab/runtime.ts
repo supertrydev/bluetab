@@ -1,7 +1,8 @@
 import type { Settings, TabGroup } from '@/types/models';
+import type { NewTabBackground } from '@/config/new-tab';
 import { BRAIN_DUMP_PREFS_KEY } from '@/services/brain-dump-keys';
 import type { BrainDumpPrefs } from '@/types/adhd';
-import type { Reminder } from '@/types/productivity';
+import type { PomodoroState, Reminder } from '@/types/productivity';
 import { GROUP_ACTIVITY_KEY, type GroupActivityMap } from '@/utils/group-recency';
 
 type NewTabSettings = Pick<Settings, 'customNewTabEnabled' | 'theme' | 'language' | 'timeFormat' | 'newTabHome'>;
@@ -11,9 +12,10 @@ export interface HomeData {
   [GROUP_ACTIVITY_KEY]?: GroupActivityMap;
   [BRAIN_DUMP_PREFS_KEY]?: BrainDumpPrefs;
   reminders?: Reminder[];
+  pomodoroState?: PomodoroState;
 }
 
-const HOME_KEYS = ['settings', 'groups', GROUP_ACTIVITY_KEY, BRAIN_DUMP_PREFS_KEY, 'reminders'] as const;
+const HOME_KEYS = ['settings', 'groups', GROUP_ACTIVITY_KEY, BRAIN_DUMP_PREFS_KEY, 'reminders', 'pomodoroState'] as const;
 
 export function watchHome(update: (data: HomeData) => void): () => void {
   let data: HomeData = {};
@@ -50,7 +52,16 @@ export async function getLocalStorageValue<T>(key: string): Promise<T | null> {
   }
 }
 
-export function applyNewTabTheme(theme: Settings['theme'] | undefined): void {
+/** Read by scripts/newtab-start.js, so the next new tab starts in the right colours. */
+export const NEW_TAB_LOOK_KEY = 'bluetab-new-tab-look';
+
+export function applyNewTabLook(theme: Settings['theme'], background: NewTabBackground): void {
   const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
+  document.documentElement.dataset.newTabBackground = background;
+  try {
+    localStorage.setItem(NEW_TAB_LOOK_KEY, JSON.stringify({ theme, background }));
+  } catch {
+    // Only the first frame of the next new tab depends on it.
+  }
 }

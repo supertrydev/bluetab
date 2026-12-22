@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bluetab</title>
-  <script src="../scripts/newtab-focus.js"></script>
-  <script type="module" src="../scripts/theme-preload.js"></script>
+  <script src="../scripts/newtab-start.js"></script>
 </head>
 <body class="newtab">
   <div id="newtab-pomodoro"></div>
-  <div id="newtab-clock"></div>
+  <div id="newtab-top">
+    <div id="newtab-clock"></div>
+    <div id="newtab-dump"></div>
+  </div>
   <main id="newtab-search" class="home">
     <header>
-      <span id="lead"></span>
+      <span id="lead"><img src="../assets/icon48.png" width="23" height="23" alt=""></span>
       <input id="query" dir="auto" role="combobox" aria-autocomplete="list" aria-controls="results"
              aria-expanded="false" aria-label="Search Bluetab or the web" placeholder="Search Bluetab or the web"
              autocomplete="off" spellcheck="false" maxlength="2000">

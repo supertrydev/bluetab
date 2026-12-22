@@ -1,37 +1,72 @@
-html:root:has(body.newtab) { color-scheme: light; }
+@import './backgrounds.css';
+
+html:root:has(body.newtab) { color-scheme: light; background-color: var(--bg-0); background-attachment: fixed; }
 html.dark:root:has(body.newtab) { color-scheme: dark; }
 
 body.newtab {
-  /* Keeps the clock's top margin inside the page, so an empty page has no scrollbar. */
-  display: flow-root;
+  --ink: var(--text-strong);
+  --soft: var(--text-muted);
+  --edge: var(--border);
+  --thin: var(--bg-1);
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   height: auto;
   min-height: 100dvh;
-  padding: 0 12px 24px;
-  background: var(--bg-0);
-  color: var(--text-strong);
+  padding: 1.75rem 2rem;
+  background: none;
+  color: var(--ink);
+}
+
+/* Text sits directly on the colour fields, so it is darker or lighter than usual there. */
+html:not([data-new-tab-background=plain], [data-simplify]) .newtab {
+  --ink: hsl(228 28% 13%);
+  --soft: hsl(228 25% 23%);
+  --edge: hsl(228 30% 20% / .18);
+  --thin: hsl(0 0% 100% / .62);
+}
+html.dark:not([data-new-tab-background=plain], [data-simplify]) .newtab {
+  --ink: hsl(230 25% 95%);
+  --soft: hsl(230 18% 84%);
+  --edge: hsl(230 40% 92% / .2);
+  --thin: hsl(230 22% 8% / .42);
 }
 
 #newtab-pomodoro { position: fixed; inset: 0 0 auto; z-index: 50; }
-#newtab-clock, #newtab-search, #newtab-home {
-  width: min(100%, 40rem);
-  margin-inline: auto;
-}
+#newtab-pomodoro :is(span, button, svg) { color: var(--ink); }
+.newtab:has(#newtab-pomodoro > *) { padding-block-start: 3.25rem; }
 
-#newtab-clock {
-  margin-block-start: clamp(1.5rem, 10vh, 6rem);
-  margin-block-end: .65rem;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
+#newtab-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.5rem; }
+#newtab-clock { color: var(--soft); font-weight: 500; overflow-wrap: anywhere; }
+#newtab-clock time > bdi { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+#newtab-dump { flex: 0 1 16.5rem; min-width: 9rem; }
 
-#newtab-clock time > bdi { color: var(--text-strong); font-variant-numeric: tabular-nums; font-weight: 600; }
-#newtab-clock:empty { margin-block-end: 0; }
-.newtab:has(#newtab-search:not(.home)) #newtab-clock { visibility: hidden; }
+.newtab .quick-note { position: relative; }
+.quick-note svg { position: absolute; inset-block: 0; margin-block: auto; inset-inline-start: .75rem; color: var(--soft); pointer-events: none; }
+.newtab .quick-note input {
+  width: 100%;
+  height: auto;
+  padding: .55rem .75rem;
+  padding-inline-start: 2.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--thin);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.quick-note [role=status] { position: absolute; inset-block-start: calc(100% + .35rem); inset-inline-start: .75rem; font-size: var(--text-xs); }
+.quick-note [role=status]:empty { display: none; }
+.newtab :is(input, textarea)::placeholder { color: var(--soft); }
+
+#newtab-search, .reminders { width: min(100%, 38.75rem); }
 
 #newtab-search {
+  flex-shrink: 0;
   max-height: none;
-  border-radius: 12px;
+  margin: clamp(1.25rem, 18dvh, 9.5rem) auto 0;
+  border-color: var(--edge);
+  border-radius: 14px;
   box-shadow: none;
 }
 
@@ -59,54 +94,50 @@ body.newtab {
 #newtab-search [role=option] { font-size: var(--text-sm); }
 #newtab-search :is(.detail, .alias, .head, button, kbd) { font-size: var(--text-xs); }
 
-#newtab-home { margin-block-start: 1.5rem; display: grid; gap: 1rem; }
-#newtab-home h2 { margin-block-end: .45rem; font-size: var(--text-sm); font-weight: 600; }
+#newtab-home { flex: 1; display: flex; flex-direction: column; }
 #newtab-home ul { list-style: none; margin: 0; padding: 0; }
-.recent-group { display: flex; align-items: center; flex-wrap: wrap; gap: .15rem .5rem; }
-.newtab .group-open {
-  flex: 1 1 13rem;
-  padding-inline: 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .2rem .65rem;
-  text-align: start;
-  font-size: var(--text-sm);
-}
-.group-name { flex: 1 1 8rem; overflow-wrap: anywhere; }
-.group-detail { color: var(--text-muted); font-size: var(--text-xs); }
-.group-icons { display: flex; align-self: center; gap: .2rem; }
-.newtab .restore-group {
-  line-height: inherit;
-  font-size: var(--text-xs);
-  color: var(--primary-text);
-  text-align: start;
-  margin-inline-start: auto;
-}
+:is(#newtab-home, .quick-note) svg { width: 16px; height: 16px; flex-shrink: 0; }
 
-.newtab .quick-note input {
-  width: 100%;
-  height: auto;
-  padding: .5rem .65rem;
-  border: var(--line);
+#newtab-home .reminders { margin: .75rem auto 0; }
+.reminders a {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .4rem calc(.9rem + 1px);
   border-radius: 9px;
-  background: var(--bg-1);
+  color: var(--ink);
   font-size: var(--text-sm);
-  line-height: 1.5;
-}
-.quick-note [role=status]:empty { display: none; }
-.newtab .next-reminder {
-  padding-inline: 0;
-  flex-wrap: wrap;
-  gap: .2rem .65rem;
-  color: var(--text-strong);
+  font-weight: 500;
   text-decoration: none;
 }
-.next-reminder:hover { text-decoration: underline; }
-.next-reminder bdi { overflow-wrap: anywhere; }
-.newtab :is(a, .quick-note input):focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+.reminders a:hover { background: var(--thin); }
+.reminder-name { overflow-wrap: anywhere; }
+.reminder-time { flex-shrink: 0; color: var(--soft); font-size: var(--text-xs); }
+.reminders svg { color: var(--soft); }
 
-[data-simplify] :is(#newtab-clock, #newtab-home, #newtab-search.home #tools) { display: none; }
-[data-simplify] #newtab-search { margin-block-start: clamp(1.5rem, 10vh, 6rem); }
+.recent-groups { margin-block-start: auto; padding-block-start: 2rem; text-align: center; }
+.recent-groups p { margin: 0 0 .6rem; font-size: var(--text-sm); }
+.recent-groups ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+.recent-groups li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.newtab .group-open { gap: .55rem; min-width: 0; padding: .45rem .75rem; border-radius: 9px; font-size: var(--text-sm); line-height: 1.5; }
+.newtab .group-restore { padding: .55rem; margin-inline-start: -.35rem; border-radius: 9px; color: var(--soft); line-height: 0; }
+.newtab :is(.group-open, .group-restore):hover { background: var(--thin); color: var(--ink); }
+.group-icons { display: flex; flex-shrink: 0; gap: .2rem; }
+.group-name { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.newtab :is(a, .group-open, .group-restore, .quick-note input):focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+[data-simplify]:root { background-image: none; }
+[data-simplify] :is(#newtab-top, #newtab-home, #newtab-search.home #tools) { display: none; }
+
+@media (max-width: 560px) {
+  body.newtab { padding: 1rem .75rem; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .newtab *, .newtab *::before, .newtab *::after { scroll-behavior: auto !important; transition: none !important; }

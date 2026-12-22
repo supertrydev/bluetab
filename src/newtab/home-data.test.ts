@@ -1,7 +1,7 @@
-import { resolveNewTabFocus, validateNewTabHome } from '@/config/new-tab';
+import { resolveNewTabBackground, resolveNewTabFocus, validateNewTabHome } from '@/config/new-tab';
 import type { TabGroup } from '@/types/models';
 import type { Reminder } from '@/types/productivity';
-import { nextReminder, recentGroups } from './home-data';
+import { recentGroups, upcomingReminders } from './home-data';
 
 const makeGroup = (id: string, modified: number, locked = false): TabGroup => ({
   id, name: id, created: 0, modified, locked,
@@ -18,20 +18,18 @@ it('returns the three most recent groups and omits all tab information for locke
   expect(recentGroups([])).toEqual([]);
 });
 
-it('selects the earliest future reminder and uses an inclusive 24-hour horizon', () => {
+it('returns the next three reminders in order and leaves out the past ones', () => {
   const now = 1000;
   const at = (fireAt: number) => ({ fireAt } as Reminder);
-  const edge = at(now + 86_400_000);
-  expect(nextReminder([at(500), at(now), edge, at(edge.fireAt + 1)], now)).toBe(edge);
-  expect(nextReminder([at(edge.fireAt + 1)], now)).toBeUndefined();
-  const soon = at(now + 1);
-  expect(nextReminder([edge, soon], now)).toBe(soon);
+  const [first, second, third] = [at(now + 1), at(now + 5), at(now + 90_000_000)];
+  expect(upcomingReminders([at(500), at(now), third, at(third.fireAt + 1), second, first], now)).toEqual([first, second, third]);
+  expect(upcomingReminders([at(now)], now)).toEqual([]);
 });
 
 it('keeps only supported boolean settings and treats missing values as defaults', () => {
   expect(validateNewTabHome(undefined)).toEqual({});
   expect(validateNewTabHome([false])).toEqual({});
-  expect(validateNewTabHome({ clock: false, quickNote: true, recentGroups: 'false', nextReminder: null, unknown: false }))
+  expect(validateNewTabHome({ clock: false, quickNote: true, recentGroups: 'false', reminders: null, unknown: false }))
     .toEqual({ clock: false, quickNote: true });
 });
 
@@ -43,4 +41,10 @@ it.each([undefined, null, 1, '', 'address-bar', {}])('defaults invalid or missin
 it('keeps the address-bar preference with the home switches through validation', () => {
   expect(validateNewTabHome({ focus: 'addressBar', clock: false })).toEqual({ focus: 'addressBar', clock: false });
   expect(resolveNewTabFocus('addressBar')).toBe('addressBar');
+});
+
+it('starts with the pearl background and keeps only known ones', () => {
+  expect(resolveNewTabBackground(undefined)).toBe('pearl');
+  expect(validateNewTabHome({ background: 'https://site.test/a.png' })).toEqual({ background: 'pearl' });
+  expect(validateNewTabHome({ background: 'plain' })).toEqual({ background: 'plain' });
 });
